@@ -1,12 +1,12 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://b7mud1v5yxh88"]
 
-[ext_resource type="PackedScene" path="res://engine/ui/list_row/list_row.tscn" id="card"]
-[ext_resource type="PackedScene" path="res://engine/ui/confirm_box/confirm_box.tscn" id="confirm_box"]
-[ext_resource type="PackedScene" path="res://game/prime/pages/text_page_view/text_page_view.tscn" id="method"]
-[ext_resource type="PackedScene" path="res://engine/ui/region_buttons/region_buttons.tscn" id="regions"]
-[ext_resource type="Script" path="res://game/battle/presentation/sys_menu/sys_menu.gd" id="script"]
-[ext_resource type="PackedScene" path="res://game/prime/settings/settings_view/settings_view.tscn" id="settings"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
+[ext_resource type="PackedScene" uid="uid://bsr8n7n8fatjh" path="res://engine/ui/list_row/list_row.tscn" id="card"]
+[ext_resource type="PackedScene" uid="uid://b1651su83r0d2" path="res://engine/ui/confirm_box/confirm_box.tscn" id="confirm_box"]
+[ext_resource type="PackedScene" uid="uid://c1cu46kgxlmjb" path="res://game/prime/pages/text_page_view/text_page_view.tscn" id="method"]
+[ext_resource type="PackedScene" uid="uid://bh4uqfcwq10p6" path="res://engine/ui/region_buttons/region_buttons.tscn" id="regions"]
+[ext_resource type="Script" uid="uid://wig7nvqjml7t" path="res://game/battle/presentation/sys_menu/sys_menu.gd" id="script"]
+[ext_resource type="PackedScene" uid="uid://d3h5nfaip1e2" path="res://game/prime/settings/settings_view/settings_view.tscn" id="settings"]
+[ext_resource type="PackedScene" uid="uid://c7f2aowxfsohv" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 
 [node name="SysMenu" type="Control" unique_id=748170684]
 custom_minimum_size = Vector2(400, 240)
@@ -20,6 +20,8 @@ script = ExtResource("script")
 [node name="List" parent="." unique_id=444808341 instance=ExtResource("window")]
 visible = false
 layout_mode = 0
+offset_top = 16.0
+offset_bottom = 224.0
 window_size = Vector2i(228, 208)
 
 [node name="Body" type="Control" parent="." unique_id=90476732]
@@ -60,7 +62,7 @@ offset_right = 259.0
 offset_bottom = 183.0
 
 [node name="Settings" parent="." unique_id=144729634 instance=ExtResource("settings")]
-anchors_preset = 0
+layout_mode = 0
 
 [node name="Method" parent="." unique_id=269640872 instance=ExtResource("method")]
 
@@ -70,5 +72,3 @@ layout_mode = 0
 
 [node name="SettingsRegions" parent="." unique_id=2114197653 instance=ExtResource("regions")]
 layout_mode = 1
-grow_horizontal = 2
-grow_vertical = 2

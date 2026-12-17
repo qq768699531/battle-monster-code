@@ -1,11 +1,11 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://b4pnwwwp7hw80"]
 
-[ext_resource type="Script" path="res://game/menu/item/item_discard/item_discard.gd" id="1"]
-[ext_resource type="PackedScene" path="res://game/menu/item/item_cell/item_cell.tscn" id="3"]
-[ext_resource type="Theme" path="res://engine/ui/native_label/ui_theme.tres" id="9"]
-[ext_resource type="Script" path="res://game/menu/item/item_select/item_select_body.gd" id="body_script"]
-[ext_resource type="PackedScene" path="res://engine/ui/confirm_box/confirm_box.tscn" id="confirm_box"]
-[ext_resource type="Texture2D" path="res://engine/ui/plus_minus/plus_minus.webp" id="part_plus_minus"]
+[ext_resource type="Script" uid="uid://c0bv047uk88e3" path="res://game/menu/item/item_discard/item_discard.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://dy4p8erfubjgf" path="res://game/menu/item/item_cell/item_cell.tscn" id="3"]
+[ext_resource type="Theme" uid="uid://b8bw4ulfejuvu" path="res://engine/ui/native_label/ui_theme.tres" id="9"]
+[ext_resource type="Script" uid="uid://dfg61l06d7vh6" path="res://game/menu/item/item_select/item_select_body.gd" id="body_script"]
+[ext_resource type="PackedScene" uid="uid://b1651su83r0d2" path="res://engine/ui/confirm_box/confirm_box.tscn" id="confirm_box"]
+[ext_resource type="Texture2D" uid="uid://c2ejgtt13g7bg" path="res://engine/ui/plus_minus/plus_minus.webp" id="part_plus_minus"]
 
 [sub_resource type="AtlasTexture" id="Minus"]
 atlas = ExtResource("part_plus_minus")

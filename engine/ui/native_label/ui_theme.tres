@@ -1,6 +1,6 @@
-[gd_resource type="Theme" format=3]
+[gd_resource type="Theme" format=3 uid="uid://b8bw4ulfejuvu"]
 
-[ext_resource type="FontFile" path="res://engine/ui/theme/boutique-bitmap-regular-proportional-10px-round.ttf" id="1_font"]
+[ext_resource type="FontFile" uid="uid://bpawo20obg65h" path="res://engine/ui/theme/boutique-bitmap-regular-proportional-10px-round.ttf" id="1_font"]
 
 [resource]
 default_font = ExtResource("1_font")

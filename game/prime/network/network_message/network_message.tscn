@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bdpg4b3mnoiva"]
 
-[ext_resource type="Script" path="res://game/prime/network/network_message/network_message.gd" id="1"]
-[ext_resource type="PackedScene" path="res://engine/ui/confirm_box/confirm_box.tscn" id="2"]
+[ext_resource type="Script" uid="uid://uvvmjku5t75c" path="res://game/prime/network/network_message/network_message.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://b1651su83r0d2" path="res://engine/ui/confirm_box/confirm_box.tscn" id="2"]
 
 [node name="Message" type="Node2D" unique_id=1744826510]
 visible = false

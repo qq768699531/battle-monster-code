@@ -1,9 +1,9 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://6g8huk2mb6jq"]
 
-[ext_resource type="PackedScene" path="res://engine/ui/currency_amount/currency_amount.tscn" id="money"]
-[ext_resource type="PackedScene" path="res://engine/ui/number/number_default.tscn" id="number"]
-[ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
-[ext_resource type="Script" path="res://game/field/runtime/item_grid_window/item_grid_frame.gd" id="script"]
+[ext_resource type="PackedScene" uid="uid://nsvy70a6kagi" path="res://engine/ui/currency_amount/currency_amount.tscn" id="money"]
+[ext_resource type="PackedScene" uid="uid://b6ne6ttwlglln" path="res://engine/ui/number/number_default.tscn" id="number"]
+[ext_resource type="PackedScene" uid="uid://bwhcyydhcmqdn" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
+[ext_resource type="Script" uid="uid://da75v87wbo4kd" path="res://game/field/runtime/item_grid_window/item_grid_frame.gd" id="script"]
 
 [node name="ItemGridFrame" type="Control" unique_id=1962544962]
 layout_mode = 3

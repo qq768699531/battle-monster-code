@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dygjdssjlo77e"]
 
-[ext_resource type="PackedScene" path="res://engine/ui/icon_result_row/icon_result_row.tscn" id="row"]
-[ext_resource type="Script" path="res://game/prime/pages/battle_pages/battle_log_row.gd" id="script"]
-[ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="sheet"]
+[ext_resource type="PackedScene" uid="uid://duot85gtqa53o" path="res://engine/ui/icon_result_row/icon_result_row.tscn" id="row"]
+[ext_resource type="Script" uid="uid://617vlj8sgyfv" path="res://game/prime/pages/battle_pages/battle_log_row.gd" id="script"]
+[ext_resource type="Texture2D" uid="uid://dkfj23yopccmx" path="res://game/battle/presentation/hud/ui_battle.webp" id="sheet"]
 
 [sub_resource type="AtlasTexture" id="Rank"]
 atlas = ExtResource("sheet")

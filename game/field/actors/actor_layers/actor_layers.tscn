@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dj01pgvcqcyba"]
 
-[ext_resource type="Script" path="res://game/field/actors/actor_layers/actor_layers.gd" id="1"]
-[ext_resource type="PackedScene" path="res://engine/anim/monster_animation/monster_animation.tscn" id="2"]
+[ext_resource type="Script" uid="uid://bw6fc7i1280oj" path="res://game/field/actors/actor_layers/actor_layers.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://b70y05x2j8w0b" path="res://engine/anim/monster_animation/monster_animation.tscn" id="2"]
 
 [node name="ActorLayers" type="Node2D" unique_id=1824477820]
 script = ExtResource("1")

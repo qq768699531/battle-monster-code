@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cq84oqyjiwugo"]
 
-[ext_resource type="Script" path="res://game/prime/pages/market_buy_attr/market_buy_attr.gd" id="1"]
-[ext_resource type="PackedScene" path="res://game/field/monsters/mastery_view/mastery_view.tscn" id="2"]
+[ext_resource type="Script" uid="uid://b0yd3rkdj1r0k" path="res://game/prime/pages/market_buy_attr/market_buy_attr.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://btfs5sfyruvfm" path="res://game/field/monsters/mastery_view/mastery_view.tscn" id="2"]
 
 [node name="BuyAttr" type="Node2D" unique_id=166566565]
 script = ExtResource("1")

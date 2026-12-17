@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="EventScripts" format=3]
+[gd_resource type="Resource" script_class="EventScripts" format=3 uid="uid://d23a6v5hqgj08"]
 
-[ext_resource type="Script" path="res://engine/data/event_scripts/event_scripts.gd" id="1"]
+[ext_resource type="Script" uid="uid://xeya27l4okxv" path="res://engine/data/event_scripts/event_scripts.gd" id="1"]
 
 [resource]
 script = ExtResource("1")

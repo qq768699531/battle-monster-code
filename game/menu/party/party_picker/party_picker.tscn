@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://d1keg8wtx5bsh"]
 
-[ext_resource type="PackedScene" path="res://game/menu/party/party.tscn" id="party"]
-[ext_resource type="Script" path="res://game/menu/party/party_picker/party_picker.gd" id="script"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
+[ext_resource type="PackedScene" uid="uid://vctw7ieu43p3" path="res://game/menu/party/party.tscn" id="party"]
+[ext_resource type="Script" uid="uid://dk8t4u4a2jhws" path="res://game/menu/party/party_picker/party_picker.gd" id="script"]
+[ext_resource type="PackedScene" uid="uid://c7f2aowxfsohv" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 
 [node name="PartyPicker" type="Control" unique_id=963729630]
 layout_mode = 3
@@ -14,6 +14,8 @@ script = ExtResource("script")
 
 [node name="Frame" parent="." unique_id=2084257425 instance=ExtResource("window")]
 layout_mode = 0
+offset_top = 13.0
+offset_bottom = 227.0
 window_size = Vector2i(228, 214)
 
 [node name="Party" parent="." unique_id=559600254 instance=ExtResource("party")]

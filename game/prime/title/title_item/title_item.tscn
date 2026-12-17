@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://do784n8fquv2e"]
 
-[ext_resource type="Script" path="res://game/prime/title/title_item/title_item.gd" id="1"]
-[ext_resource type="Texture2D" path="res://game/prime/title/title_visual/title_bar_0.webp" id="2"]
+[ext_resource type="Script" uid="uid://1a4oo8nwodly" path="res://game/prime/title/title_item/title_item.gd" id="1"]
+[ext_resource type="Texture2D" uid="uid://ci0uqoa57ynlc" path="res://game/prime/title/title_visual/title_bar_0.webp" id="2"]
 
 [sub_resource type="Animation" id="Highlight"]
 resource_name = "highlight"

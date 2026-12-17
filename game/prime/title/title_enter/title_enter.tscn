@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cg8th7qid181r"]
 
-[ext_resource type="Texture2D" path="res://game/prime/title/title_enter/title_enter.webp" id="Sheet_title"]
+[ext_resource type="Texture2D" uid="uid://8hntcvkktxrq" path="res://game/prime/title/title_enter/title_enter.webp" id="Sheet_title"]
 
 [sub_resource type="AtlasTexture" id="Tex_Frame020"]
 atlas = ExtResource("Sheet_title")

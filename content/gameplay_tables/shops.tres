@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="ShopTable" format=3]
+[gd_resource type="Resource" script_class="ShopTable" format=3 uid="uid://ctekmtm1eaa2h"]
 
-[ext_resource type="Script" path="res://game/field/shops/shop_table/shop_table.gd" id="1_shop_table"]
+[ext_resource type="Script" uid="uid://b2p8p6h2fqv1q" path="res://game/field/shops/shop_table/shop_table.gd" id="1_shop_table"]
 
 [resource]
 script = ExtResource("1_shop_table")

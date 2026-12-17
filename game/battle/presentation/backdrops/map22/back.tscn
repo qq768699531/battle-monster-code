@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://ea8uiguiradc"]
 
-[ext_resource type="Texture2D" path="res://game/battle/presentation/backdrops/atlas/map1_a_3.webp" id="Sheet_map1_a_3"]
+[ext_resource type="Texture2D" uid="uid://cc88fbd42borw" path="res://game/battle/presentation/backdrops/atlas/map1_a_3.webp" id="Sheet_map1_a_3"]
 
 [sub_resource type="AtlasTexture" id="Atlas_000"]
 atlas = ExtResource("Sheet_map1_a_3")

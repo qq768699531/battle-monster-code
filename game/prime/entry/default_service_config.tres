@@ -1,4 +1,4 @@
-[gd_resource type="Resource" format=3]
+[gd_resource type="Resource" format=3 uid="uid://b6vbxovnujgs6"]
 
 [resource]
 metadata/service_url = "https://api-bm.vorga.cn/api/v1"

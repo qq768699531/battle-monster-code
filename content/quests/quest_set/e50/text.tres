@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="TextTables" format=3]
+[gd_resource type="Resource" script_class="TextTables" format=3 uid="uid://beo78f57ss54i"]
 
-[ext_resource type="Script" path="res://engine/data/text_tables/text_tables.gd" id="1_cv5wq"]
+[ext_resource type="Script" uid="uid://1ga6cfs2uih5" path="res://engine/data/text_tables/text_tables.gd" id="1_cv5wq"]
 
 [resource]
 script = ExtResource("1_cv5wq")

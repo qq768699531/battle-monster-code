@@ -1,14 +1,14 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cykcquadvuh5p"]
 
 [ext_resource type="PackedScene" path="res://game/field/shops/shop_select/shop_select.tscn" id="amount"]
-[ext_resource type="PackedScene" path="res://game/debug/debug_items/debug_items.tscn" id="items"]
-[ext_resource type="PackedScene" path="res://game/debug/debug_money/debug_money.tscn" id="money"]
+[ext_resource type="PackedScene" uid="uid://cn7wjt8hvott1" path="res://game/debug/debug_items/debug_items.tscn" id="items"]
+[ext_resource type="PackedScene" uid="uid://bc58uytlacmp8" path="res://game/debug/debug_money/debug_money.tscn" id="money"]
 [ext_resource type="PackedScene" path="res://game/menu/book/book_monster/book_monster.tscn" id="monster"]
-[ext_resource type="PackedScene" path="res://game/menu/party/party_picker/party_picker.tscn" id="party"]
-[ext_resource type="PackedScene" path="res://engine/ui/list_row/list_row.tscn" id="row"]
-[ext_resource type="Script" path="res://game/debug/debug_menu/debug_menu.gd" id="script"]
-[ext_resource type="PackedScene" path="res://game/menu/book/book_skill/book_skill.tscn" id="skill"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
+[ext_resource type="PackedScene" uid="uid://d1keg8wtx5bsh" path="res://game/menu/party/party_picker/party_picker.tscn" id="party"]
+[ext_resource type="PackedScene" uid="uid://bsr8n7n8fatjh" path="res://engine/ui/list_row/list_row.tscn" id="row"]
+[ext_resource type="Script" uid="uid://c6oolwkbwj26" path="res://game/debug/debug_menu/debug_menu.gd" id="script"]
+[ext_resource type="PackedScene" uid="uid://bac74yxeb8q0h" path="res://game/menu/book/book_skill/book_skill.tscn" id="skill"]
+[ext_resource type="PackedScene" uid="uid://c7f2aowxfsohv" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 
 [node name="DebugMenu" type="Control" unique_id=1579027547]
 visible = false
@@ -19,6 +19,8 @@ script = ExtResource("script")
 
 [node name="Window" parent="." unique_id=1708273827 instance=ExtResource("window")]
 layout_mode = 0
+offset_top = 16.0
+offset_bottom = 224.0
 window_size = Vector2i(228, 208)
 
 [node name="Body" type="Control" parent="." unique_id=887753621]
@@ -63,21 +65,21 @@ offset_right = 259.0
 offset_bottom = 182.0
 
 [node name="Monster" parent="." unique_id=2063601449 instance=ExtResource("monster")]
-anchors_preset = 0
+layout_mode = 0
 
 [node name="Items" parent="." unique_id=1192186762 instance=ExtResource("items")]
 layout_mode = 0
 
 [node name="Skill" parent="." unique_id=722119639 instance=ExtResource("skill")]
-anchors_preset = 0
+layout_mode = 0
 
 [node name="Party" parent="." unique_id=1472532213 instance=ExtResource("party")]
 visible = false
-anchors_preset = 0
+layout_mode = 0
 
 [node name="Amount" parent="." unique_id=297406702 instance=ExtResource("amount")]
 visible = false
-anchors_preset = 0
+layout_mode = 0
 
 [node name="Money" parent="." unique_id=755186332 instance=ExtResource("money")]
-anchors_preset = 0
+layout_mode = 0

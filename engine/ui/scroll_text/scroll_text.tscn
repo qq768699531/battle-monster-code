@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bq1qd1s8rhdwc"]
 
-[ext_resource type="Script" path="res://engine/ui/scroll_text/scroll_text.gd" id="1"]
+[ext_resource type="Script" uid="uid://b552pmdqvxfpk" path="res://engine/ui/scroll_text/scroll_text.gd" id="1"]
 
 [sub_resource type="Animation" id="Delay"]
 resource_name = "delay"

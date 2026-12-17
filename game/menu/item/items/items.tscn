@@ -1,19 +1,19 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dovpk77thnrkq"]
 
-[ext_resource type="Script" path="res://game/menu/item/items/items.gd" id="1"]
-[ext_resource type="PackedScene" path="res://game/menu/item/item_cell/item_cell.tscn" id="2"]
-[ext_resource type="PackedScene" path="res://game/menu/item/item_category/item_category.tscn" id="3"]
-[ext_resource type="PackedScene" path="res://game/menu/item/item_actions/item_actions.tscn" id="actions"]
-[ext_resource type="PackedScene" path="res://game/menu/item/item_description/item_description.tscn" id="description"]
-[ext_resource type="PackedScene" path="res://engine/ui/typed_item_grid/typed_item_grid.tscn" id="grid"]
-[ext_resource type="Shader" path="res://engine/ui/number/native_number_palette.gdshader" id="key"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
-[ext_resource type="PackedScene" path="res://engine/ui/currency_amount/currency_amount.tscn" id="money"]
-[ext_resource type="PackedScene" path="res://engine/ui/number/number_default.tscn" id="num_default"]
-[ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="num_top"]
-[ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
-[ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
-[ext_resource type="Texture2D" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
+[ext_resource type="Script" uid="uid://2jd08lcl5b6g" path="res://game/menu/item/items/items.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://dy4p8erfubjgf" path="res://game/menu/item/item_cell/item_cell.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://bxe1w40u0lf4s" path="res://game/menu/item/item_category/item_category.tscn" id="3"]
+[ext_resource type="PackedScene" uid="uid://b2r672k5316ed" path="res://game/menu/item/item_actions/item_actions.tscn" id="actions"]
+[ext_resource type="PackedScene" uid="uid://duj68vtat0g7k" path="res://game/menu/item/item_description/item_description.tscn" id="description"]
+[ext_resource type="PackedScene" uid="uid://dj6std60252r6" path="res://engine/ui/typed_item_grid/typed_item_grid.tscn" id="grid"]
+[ext_resource type="Shader" uid="uid://b2l1xn4om2mik" path="res://engine/ui/number/native_number_palette.gdshader" id="key"]
+[ext_resource type="PackedScene" uid="uid://bo4krl0le6cad" path="res://engine/ui/native_label/native_label.tscn" id="label"]
+[ext_resource type="PackedScene" uid="uid://nsvy70a6kagi" path="res://engine/ui/currency_amount/currency_amount.tscn" id="money"]
+[ext_resource type="PackedScene" uid="uid://b6ne6ttwlglln" path="res://engine/ui/number/number_default.tscn" id="num_default"]
+[ext_resource type="PackedScene" uid="uid://cxub8ik57qttf" path="res://engine/ui/number/number_top.tscn" id="num_top"]
+[ext_resource type="PackedScene" uid="uid://bwhcyydhcmqdn" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
+[ext_resource type="Texture2D" uid="uid://dkfj23yopccmx" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
+[ext_resource type="Texture2D" uid="uid://bc2lgfc87nfad" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
 
 [sub_resource type="AtlasTexture" id="Atlas_bullet"]
 atlas = ExtResource("Sheet_common_ui_battle")
@@ -87,7 +87,7 @@ border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 
 [node name="DetailFrame" parent="." unique_id=398352886 instance=ExtResource("description")]
 show_behind_parent = true
-anchors_preset = 0
+layout_mode = 0
 offset_left = 94.0
 offset_top = 163.0
 offset_right = 306.0
@@ -251,7 +251,7 @@ offset_bottom = 88.0
 length = 48.0
 height = 9.0
 
-[node name="Summary" type="VBoxContainer" parent="."]
+[node name="Summary" type="VBoxContainer" parent="." unique_id=754644950]
 layout_mode = 0
 offset_top = 119.0
 offset_right = 303.0
@@ -259,12 +259,12 @@ offset_bottom = 126.0
 mouse_filter = 2
 theme_override_constants/separation = 0
 
-[node name="SecondRow" type="Control" parent="Summary"]
+[node name="SecondRow" type="Control" parent="Summary" unique_id=1537302860]
 custom_minimum_size = Vector2(0, 32)
 layout_mode = 2
 mouse_filter = 2
 
-[node name="Values" type="Control" parent="Summary"]
+[node name="Values" type="Control" parent="Summary" unique_id=2115051321]
 custom_minimum_size = Vector2(0, 7)
 layout_mode = 2
 mouse_filter = 2
@@ -273,14 +273,12 @@ mouse_filter = 2
 layout_mode = 0
 offset_left = 23.0
 offset_right = 123.0
-offset_bottom = 7.0
 mouse_filter = 2
 
 [node name="Money" parent="Summary/Values" unique_id=1856442042 instance=ExtResource("money")]
 layout_mode = 0
 offset_left = 211.0
 offset_right = 303.0
-offset_bottom = 7.0
 
 [node name="Categories" type="HBoxContainer" parent="." unique_id=1144395334]
 layout_mode = 0

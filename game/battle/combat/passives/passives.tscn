@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://1hku3it1oui"]
 
-[ext_resource type="Script" path="res://game/battle/combat/passives/passives.gd" id="1_passives"]
+[ext_resource type="Script" uid="uid://rjkmihe4vkku" path="res://game/battle/combat/passives/passives.gd" id="1_passives"]
 
 [node name="Passives" type="Node" unique_id=1221065709]
 script = ExtResource("1_passives")

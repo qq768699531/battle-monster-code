@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dj6std60252r6"]
 
-[ext_resource type="Script" path="res://engine/ui/typed_item_grid/typed_item_grid.gd" id="1"]
-[ext_resource type="PackedScene" path="res://engine/ui/slot_grid/slot_grid.tscn" id="2"]
+[ext_resource type="Script" uid="uid://dufwthahlly8i" path="res://engine/ui/typed_item_grid/typed_item_grid.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://c5l87w4i0hcd5" path="res://engine/ui/slot_grid/slot_grid.tscn" id="2"]
 
 [node name="TypedItemGrid" type="Control" unique_id=3648145]
 layout_mode = 3

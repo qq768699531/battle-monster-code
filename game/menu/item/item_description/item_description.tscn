@@ -1,11 +1,11 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://duj68vtat0g7k"]
 
-[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
-[ext_resource type="PackedScene" path="res://game/menu/status/status_metric/status_metric.tscn" id="metric"]
-[ext_resource type="Texture2D" path="res://engine/ui/stat_icon/stat_icon.webp" id="part_stat_icon"]
-[ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
-[ext_resource type="Script" path="res://game/menu/item/item_description/item_description.gd" id="script"]
-[ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
+[ext_resource type="PackedScene" uid="uid://bo4krl0le6cad" path="res://engine/ui/native_label/native_label.tscn" id="label"]
+[ext_resource type="PackedScene" uid="uid://col7ti7t23yb6" path="res://game/menu/status/status_metric/status_metric.tscn" id="metric"]
+[ext_resource type="Texture2D" uid="uid://bjbpt6rex21fw" path="res://engine/ui/stat_icon/stat_icon.webp" id="part_stat_icon"]
+[ext_resource type="PackedScene" uid="uid://bwhcyydhcmqdn" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
+[ext_resource type="Script" uid="uid://crhk20ld0tuei" path="res://game/menu/item/item_description/item_description.gd" id="script"]
+[ext_resource type="Texture2D" uid="uid://dkfj23yopccmx" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
 
 [sub_resource type="AtlasTexture" id="Atlas_arrows"]
 atlas = ExtResource("Sheet_common_ui_battle")
@@ -101,6 +101,8 @@ layout_mode = 1
 anchors_preset = 10
 anchor_right = 1.0
 offset_right = 0.0
+offset_bottom = 0.0
+grow_horizontal = 2
 color = Color(1, 1, 0.666667, 1)
 
 [node name="ExplanationArrow" type="TextureRect" parent="." unique_id=532586808]

@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://c6ijviu5s2c0o"]
 
-[ext_resource type="Script" path="res://game/inventory/bag_full_indicator/bag_full_indicator.gd" id="1"]
-[ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="2"]
+[ext_resource type="Script" uid="uid://cq0ebenj2l428" path="res://game/inventory/bag_full_indicator/bag_full_indicator.gd" id="1"]
+[ext_resource type="Texture2D" uid="uid://dkfj23yopccmx" path="res://game/battle/presentation/hud/ui_battle.webp" id="2"]
 
 [sub_resource type="AtlasTexture" id="Atlas_bag_full"]
 atlas = ExtResource("2")

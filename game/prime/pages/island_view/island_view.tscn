@@ -1,12 +1,12 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bibi7wgaw87ar"]
 
-[ext_resource type="Script" path="res://game/prime/pages/island_view/island_view.gd" id="1"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="2"]
-[ext_resource type="PackedScene" path="res://engine/ui/list_row/list_row.tscn" id="4"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="6"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="7"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_gradient/native_gradient.tscn" id="8"]
-[ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
+[ext_resource type="Script" uid="uid://cd6oajbubhrdf" path="res://game/prime/pages/island_view/island_view.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://c7f2aowxfsohv" path="res://engine/ui/window_transition/window_transition.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://bsr8n7n8fatjh" path="res://engine/ui/list_row/list_row.tscn" id="4"]
+[ext_resource type="PackedScene" uid="uid://diiyepuiwluu7" path="res://engine/ui/native_panel/native_panel.tscn" id="6"]
+[ext_resource type="PackedScene" uid="uid://bo4krl0le6cad" path="res://engine/ui/native_label/native_label.tscn" id="7"]
+[ext_resource type="PackedScene" uid="uid://b167u28pdhi6t" path="res://engine/ui/native_gradient/native_gradient.tscn" id="8"]
+[ext_resource type="PackedScene" uid="uid://bwhcyydhcmqdn" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
 
 [sub_resource type="Gradient" id="Gradient_43ilv"]
 colors = PackedColorArray(0.0627451, 0.290196, 0.388235, 1, 0.0862745, 0.431373, 0.576471, 1)
@@ -60,6 +60,10 @@ height = 1
 script = ExtResource("1")
 
 [node name="Frame" parent="." unique_id=1817077481 instance=ExtResource("2")]
+offset_left = 172.0
+offset_top = 30.0
+offset_right = 400.0
+offset_bottom = 210.0
 window_size = Vector2i(228, 180)
 
 [node name="Bounds" type="Control" parent="." unique_id=1111237529]
@@ -177,6 +181,8 @@ offset_left = 3.0
 offset_top = 37.0
 offset_right = 43.0
 offset_bottom = 45.0
+grow_horizontal = 1
+grow_vertical = 1
 bg_color = Color(0.00784314, 0.270588, 0.384314, 1)
 border_width = 0
 
@@ -216,6 +222,8 @@ offset_left = 3.0
 offset_top = 55.0
 offset_right = 43.0
 offset_bottom = 63.0
+grow_horizontal = 1
+grow_vertical = 1
 bg_color = Color(0.00784314, 0.270588, 0.384314, 1)
 border_width = 0
 

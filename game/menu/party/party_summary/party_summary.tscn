@@ -1,11 +1,11 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bijmg1nhtkikv"]
 
-[ext_resource type="PackedScene" path="res://game/menu/party/party_ball/party_ball.tscn" id="ball"]
-[ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="battle"]
-[ext_resource type="Texture2D" path="res://engine/ui/party_heading/party_heading.webp" id="heading"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
-[ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="number"]
-[ext_resource type="Script" path="res://game/menu/party/party_summary/party_summary.gd" id="script"]
+[ext_resource type="PackedScene" uid="uid://bs4f1pddttfx6" path="res://game/menu/party/party_ball/party_ball.tscn" id="ball"]
+[ext_resource type="Texture2D" uid="uid://dkfj23yopccmx" path="res://game/battle/presentation/hud/ui_battle.webp" id="battle"]
+[ext_resource type="Texture2D" uid="uid://c6gb52k1rj4pe" path="res://engine/ui/party_heading/party_heading.webp" id="heading"]
+[ext_resource type="PackedScene" uid="uid://bo4krl0le6cad" path="res://engine/ui/native_label/native_label.tscn" id="label"]
+[ext_resource type="PackedScene" uid="uid://cxub8ik57qttf" path="res://engine/ui/number/number_top.tscn" id="number"]
+[ext_resource type="Script" uid="uid://bje7jvkaidus1" path="res://game/menu/party/party_summary/party_summary.gd" id="script"]
 
 [sub_resource type="AtlasTexture" id="Level"]
 atlas = ExtResource("battle")
@@ -85,6 +85,7 @@ offset_left = 1.0
 offset_top = 4.0
 offset_right = 13.0
 offset_bottom = 11.0
+grow_horizontal = 2
 
 [node name="BrainIcon" type="TextureRect" parent="Stats" unique_id=151049325]
 texture_filter = 1
@@ -105,4 +106,5 @@ anchor_right = 1.0
 offset_top = 21.0
 offset_right = 0.0
 offset_bottom = 28.0
+grow_horizontal = 2
 alignment = 1

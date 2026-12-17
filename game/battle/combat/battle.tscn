@@ -1,19 +1,19 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://c1yydevlem7by"]
 
-[ext_resource type="Script" path="res://game/battle/presentation/battle_view/battle_view.gd" id="1"]
+[ext_resource type="Script" uid="uid://b7urpr7gamlwq" path="res://game/battle/presentation/battle_view/battle_view.gd" id="1"]
 [ext_resource type="PackedScene" path="res://game/battle/field/field.tscn" id="2"]
-[ext_resource type="PackedScene" path="res://game/battle/combat/actions/actions.tscn" id="4"]
-[ext_resource type="PackedScene" path="res://game/battle/presentation/battle_action/battle_action.tscn" id="action"]
+[ext_resource type="PackedScene" uid="uid://ohxeyhuw7xi3" path="res://game/battle/combat/actions/actions.tscn" id="4"]
+[ext_resource type="PackedScene" uid="uid://ed0rvio76ane" path="res://game/battle/presentation/battle_action/battle_action.tscn" id="action"]
 [ext_resource type="PackedScene" path="res://game/field/runtime/box2_prompt/box2_prompt.tscn" id="box2"]
-[ext_resource type="PackedScene" path="res://engine/ui/touch_button/touch_button.tscn" id="button"]
+[ext_resource type="PackedScene" uid="uid://sgkus30dheop" path="res://engine/ui/touch_button/touch_button.tscn" id="button"]
 [ext_resource type="PackedScene" path="res://game/battle/presentation/defeat/defeat.tscn" id="defeat"]
-[ext_resource type="PackedScene" path="res://game/battle/presentation/info/info.tscn" id="details"]
+[ext_resource type="PackedScene" uid="uid://d4f1232hf8mwf" path="res://game/battle/presentation/info/info.tscn" id="details"]
 [ext_resource type="PackedScene" path="res://game/battle/combat/flee/flee.tscn" id="flee"]
-[ext_resource type="PackedScene" path="res://game/battle/combat/items/items.tscn" id="items"]
+[ext_resource type="PackedScene" uid="uid://c2a8cj0iwv3tp" path="res://game/battle/combat/items/items.tscn" id="items"]
 [ext_resource type="PackedScene" path="res://game/battle/presentation/result/result.tscn" id="result"]
-[ext_resource type="Texture2D" path="res://engine/ui/touch_button/touch_button.webp" id="Sheet_touch_ui_button"]
-[ext_resource type="PackedScene" path="res://game/battle/presentation/sys_menu/sys_menu.tscn" id="sysmenu"]
-[ext_resource type="PackedScene" path="res://game/field/runtime/touch_controls/touch_controls.tscn" id="touch"]
+[ext_resource type="Texture2D" uid="uid://ctfmrugd2v0ht" path="res://engine/ui/touch_button/touch_button.webp" id="Sheet_touch_ui_button"]
+[ext_resource type="PackedScene" uid="uid://b7mud1v5yxh88" path="res://game/battle/presentation/sys_menu/sys_menu.tscn" id="sysmenu"]
+[ext_resource type="PackedScene" uid="uid://ciwrhqf0u4snb" path="res://game/field/runtime/touch_controls/touch_controls.tscn" id="touch"]
 
 [sub_resource type="Animation" id="PoisonWait"]
 resource_name = "poison"
@@ -125,11 +125,11 @@ libraries/ = SubResource("PoisonLibrary")
 libraries/ = SubResource("ObjectFadeLibrary")
 
 [node name="Field" parent="." unique_id=1200887458 instance=ExtResource("2")]
-anchors_preset = 0
+layout_mode = 0
 
 [node name="Actions" parent="." unique_id=1251753154 instance=ExtResource("4")]
 z_index = 3
-anchors_preset = 0
+layout_mode = 0
 
 [node name="BattleAction" parent="." unique_id=1137857678 instance=ExtResource("action")]
 
@@ -138,32 +138,32 @@ libraries/ = SubResource("ShakeLibrary")
 
 [node name="Flee" parent="." unique_id=1513747126 instance=ExtResource("flee")]
 z_index = 5
-anchors_preset = 0
+layout_mode = 0
 
 [node name="Info" parent="." unique_id=588072924 instance=ExtResource("details")]
 z_index = 5
-anchors_preset = 0
+layout_mode = 0
 
 [node name="Items" parent="." unique_id=2028347146 instance=ExtResource("items")]
 z_index = 5
-anchors_preset = 0
+layout_mode = 0
 
 [node name="Result" parent="." unique_id=1399038425 instance=ExtResource("result")]
 z_index = 5
-anchors_preset = 0
+layout_mode = 0
 
 [node name="CaptureBox" parent="." unique_id=1348252196 instance=ExtResource("box2")]
 visible = false
 z_index = 5
-anchors_preset = 0
+layout_mode = 0
 
 [node name="Defeat" parent="." unique_id=678818879 instance=ExtResource("defeat")]
 z_index = 5
-anchors_preset = 0
+layout_mode = 0
 
 [node name="SysMenu" parent="." unique_id=714402502 instance=ExtResource("sysmenu")]
 z_index = 6
-anchors_preset = 0
+layout_mode = 0
 
 [node name="TouchControls" parent="." unique_id=1012504834 instance=ExtResource("touch")]
 

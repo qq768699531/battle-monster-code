@@ -1,16 +1,16 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cuvqvyow8wx4e"]
 
-[ext_resource type="Script" path="res://game/menu/status/status.gd" id="1"]
-[ext_resource type="PackedScene" path="res://game/menu/item/item_category/item_category.tscn" id="2"]
+[ext_resource type="Script" uid="uid://xeo2px3ig207" path="res://game/menu/status/status.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://bxe1w40u0lf4s" path="res://game/menu/item/item_category/item_category.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://game/menu/status/status_card/status_card.tscn" id="3"]
 [ext_resource type="PackedScene" path="res://game/menu/status/status_growth/status_growth.tscn" id="4"]
-[ext_resource type="PackedScene" path="res://game/menu/status/status_metric/status_metric.tscn" id="5"]
-[ext_resource type="Shader" path="res://engine/ui/number/native_number_palette.gdshader" id="7"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="8"]
+[ext_resource type="PackedScene" uid="uid://col7ti7t23yb6" path="res://game/menu/status/status_metric/status_metric.tscn" id="5"]
+[ext_resource type="Shader" uid="uid://b2l1xn4om2mik" path="res://engine/ui/number/native_number_palette.gdshader" id="7"]
+[ext_resource type="PackedScene" uid="uid://bo4krl0le6cad" path="res://engine/ui/native_label/native_label.tscn" id="8"]
 [ext_resource type="PackedScene" path="res://game/menu/status/status_monster/status_monster.tscn" id="9"]
-[ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="num_top"]
-[ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
-[ext_resource type="PackedScene" path="res://game/menu/status/status_portrait/status_portrait.tscn" id="portrait"]
+[ext_resource type="PackedScene" uid="uid://cxub8ik57qttf" path="res://engine/ui/number/number_top.tscn" id="num_top"]
+[ext_resource type="PackedScene" uid="uid://bwhcyydhcmqdn" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
+[ext_resource type="PackedScene" uid="uid://bvcs5rvyr5sun" path="res://game/menu/status/status_portrait/status_portrait.tscn" id="portrait"]
 
 [sub_resource type="Gradient" id="Gradient"]
 colors = PackedColorArray(0.0431373, 0.25098, 0.372549, 1, 0.215686, 0.470588, 0.584314, 1)
@@ -143,6 +143,7 @@ anchor_right = 1.0
 offset_top = 2.0
 offset_right = -2.0
 offset_bottom = 9.0
+grow_horizontal = 2
 mouse_filter = 2
 
 [node name="GrowthFrame" type="Control" parent="." unique_id=1298995141]
@@ -187,7 +188,7 @@ layout_mode = 2
 layout_mode = 2
 
 [node name="Portrait" parent="." unique_id=1730099736 instance=ExtResource("portrait")]
-anchors_preset = 0
+layout_mode = 0
 
 [node name="MasteryIcon" type="TextureRect" parent="." unique_id=45274776]
 texture_filter = 1
@@ -216,7 +217,7 @@ offset_bottom = 78.0
 horizontal_alignment = 2
 
 [node name="Monster" parent="." unique_id=700499923 instance=ExtResource("9")]
-anchors_preset = 0
+layout_mode = 0
 
 [node name="Error" type="Label" parent="." unique_id=42136003]
 layout_mode = 0

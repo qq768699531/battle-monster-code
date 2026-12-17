@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://b167u28pdhi6t"]
 
-[ext_resource type="Script" path="res://engine/ui/native_gradient/native_gradient.gd" id="1"]
+[ext_resource type="Script" uid="uid://pummcasr4gu1" path="res://engine/ui/native_gradient/native_gradient.gd" id="1"]
 
 [sub_resource type="Gradient" id="Gradient_4nuwp"]
 colors = PackedColorArray(0.003921569, 0.14509805, 0.20392157, 1, 0.007843138, 0.3137255, 0.44313726, 1)

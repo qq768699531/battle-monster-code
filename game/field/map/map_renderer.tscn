@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bypo6dn3cc38w"]
 
-[ext_resource type="Script" path="res://game/field/map/map_renderer.gd" id="1"]
+[ext_resource type="Script" uid="uid://c5puw227sjkif" path="res://game/field/map/map_renderer.gd" id="1"]
 
 [node name="MapRenderer" type="Node2D" unique_id=2133300197]
 texture_filter = 1

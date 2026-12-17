@@ -1,29 +1,29 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://btormf8b1bwrp"]
 
-[ext_resource type="Script" path="res://game/prime/startup/prime_view/prime_view.gd" id="1"]
-[ext_resource type="PackedScene" path="res://game/prime/title/title_view/title_view.tscn" id="2"]
-[ext_resource type="PackedScene" path="res://game/prime/startup/startup_view/startup_view.tscn" id="3"]
-[ext_resource type="PackedScene" path="res://game/prime/settings/settings_view/settings_view.tscn" id="4"]
-[ext_resource type="PackedScene" path="res://game/prime/network/dialog_view/dialog_view.tscn" id="5"]
-[ext_resource type="PackedScene" path="res://game/prime/pages/text_page_view/text_page_view.tscn" id="6"]
-[ext_resource type="PackedScene" path="res://game/prime/network/notice_view/notice_view.tscn" id="7"]
-[ext_resource type="PackedScene" path="res://game/prime/network/network_message/network_message.tscn" id="8"]
-[ext_resource type="PackedScene" path="res://game/prime/slots/slot_view/slot_view.tscn" id="9"]
-[ext_resource type="PackedScene" path="res://game/prime/title/battle_zone/battle_zone.tscn" id="10"]
-[ext_resource type="PackedScene" path="res://game/prime/pages/info_view/info_view.tscn" id="11"]
-[ext_resource type="PackedScene" path="res://game/prime/pages/market_view/market_view.tscn" id="12"]
-[ext_resource type="PackedScene" path="res://game/prime/pages/island_view/island_view.tscn" id="13"]
-[ext_resource type="PackedScene" path="res://game/prime/pages/mail_view/mail_view.tscn" id="14"]
-[ext_resource type="PackedScene" path="res://engine/ui/region_buttons/region_buttons.tscn" id="15"]
-[ext_resource type="PackedScene" path="res://game/prime/pages/island_target_view/island_target_view.tscn" id="16"]
-[ext_resource type="PackedScene" path="res://game/prime/pages/island_favorite_view/island_favorite_view.tscn" id="17"]
-[ext_resource type="PackedScene" path="res://game/prime/pages/island_log_view/island_log_view.tscn" id="18"]
-[ext_resource type="PackedScene" path="res://game/prime/pages/market_sell_item/market_sell_item.tscn" id="19"]
-[ext_resource type="PackedScene" path="res://game/prime/pages/market_buy_attr/market_buy_attr.tscn" id="20"]
-[ext_resource type="PackedScene" path="res://game/prime/pages/market_buy_kind/market_buy_kind.tscn" id="21"]
-[ext_resource type="PackedScene" path="res://game/prime/pages/market_buy_list/market_buy_list.tscn" id="22"]
-[ext_resource type="PackedScene" path="res://game/prime/pages/market_sell_list/market_sell_list.tscn" id="23"]
-[ext_resource type="PackedScene" path="res://game/prime/pages/battle_pages/battle_pages.tscn" id="24"]
+[ext_resource type="Script" uid="uid://chdklycluhucr" path="res://game/prime/startup/prime_view/prime_view.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://bbu8pqkatuoun" path="res://game/prime/title/title_view/title_view.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://bsb1e7qacqd4e" path="res://game/prime/startup/startup_view/startup_view.tscn" id="3"]
+[ext_resource type="PackedScene" uid="uid://d3h5nfaip1e2" path="res://game/prime/settings/settings_view/settings_view.tscn" id="4"]
+[ext_resource type="PackedScene" uid="uid://nniu4t64wthb" path="res://game/prime/network/dialog_view/dialog_view.tscn" id="5"]
+[ext_resource type="PackedScene" uid="uid://c1cu46kgxlmjb" path="res://game/prime/pages/text_page_view/text_page_view.tscn" id="6"]
+[ext_resource type="PackedScene" uid="uid://odjt8wihmajj" path="res://game/prime/network/notice_view/notice_view.tscn" id="7"]
+[ext_resource type="PackedScene" uid="uid://bdpg4b3mnoiva" path="res://game/prime/network/network_message/network_message.tscn" id="8"]
+[ext_resource type="PackedScene" uid="uid://v12csw4abecp" path="res://game/prime/slots/slot_view/slot_view.tscn" id="9"]
+[ext_resource type="PackedScene" uid="uid://x2ft4us6ejak" path="res://game/prime/title/battle_zone/battle_zone.tscn" id="10"]
+[ext_resource type="PackedScene" uid="uid://dvak1ied5aps4" path="res://game/prime/pages/info_view/info_view.tscn" id="11"]
+[ext_resource type="PackedScene" uid="uid://ba58ddiyvv3s5" path="res://game/prime/pages/market_view/market_view.tscn" id="12"]
+[ext_resource type="PackedScene" uid="uid://bibi7wgaw87ar" path="res://game/prime/pages/island_view/island_view.tscn" id="13"]
+[ext_resource type="PackedScene" uid="uid://bds0a8mlth1kh" path="res://game/prime/pages/mail_view/mail_view.tscn" id="14"]
+[ext_resource type="PackedScene" uid="uid://bh4uqfcwq10p6" path="res://engine/ui/region_buttons/region_buttons.tscn" id="15"]
+[ext_resource type="PackedScene" uid="uid://yrlq0fgksolu" path="res://game/prime/pages/island_target_view/island_target_view.tscn" id="16"]
+[ext_resource type="PackedScene" uid="uid://bmqlnfyophb6l" path="res://game/prime/pages/island_favorite_view/island_favorite_view.tscn" id="17"]
+[ext_resource type="PackedScene" uid="uid://dhafhnwds1mps" path="res://game/prime/pages/island_log_view/island_log_view.tscn" id="18"]
+[ext_resource type="PackedScene" uid="uid://8wrjyb6q8b78" path="res://game/prime/pages/market_sell_item/market_sell_item.tscn" id="19"]
+[ext_resource type="PackedScene" uid="uid://cq84oqyjiwugo" path="res://game/prime/pages/market_buy_attr/market_buy_attr.tscn" id="20"]
+[ext_resource type="PackedScene" uid="uid://d0l6cm1ydtvqd" path="res://game/prime/pages/market_buy_kind/market_buy_kind.tscn" id="21"]
+[ext_resource type="PackedScene" uid="uid://b73b52oqihx6f" path="res://game/prime/pages/market_buy_list/market_buy_list.tscn" id="22"]
+[ext_resource type="PackedScene" uid="uid://c45r13xyn1u7f" path="res://game/prime/pages/market_sell_list/market_sell_list.tscn" id="23"]
+[ext_resource type="PackedScene" uid="uid://b00dq352xv6dl" path="res://game/prime/pages/battle_pages/battle_pages.tscn" id="24"]
 
 [node name="PrimeView" type="Node2D" unique_id=299865074]
 visibility_layer = 2
@@ -49,8 +49,6 @@ z_index = 2
 [node name="BattleZone" parent="." unique_id=1459445889 instance=ExtResource("10")]
 visible = false
 z_index = 1
-layout_mode = 3
-anchors_preset = 0
 
 [node name="BattlePages" parent="." unique_id=1481438683 instance=ExtResource("24")]
 visible = false
@@ -103,8 +101,6 @@ visible = false
 z_index = 1
 
 [node name="RegionButtons" parent="." unique_id=1598258431 instance=ExtResource("15")]
-grow_horizontal = 2
-grow_vertical = 2
 
 [connection signal="region_pressed" from="Settings" to="." method="_on_region_activated"]
 [connection signal="region_released" from="Settings" to="." method="_on_slot_released"]

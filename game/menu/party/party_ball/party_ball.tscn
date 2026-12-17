@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bs4f1pddttfx6"]
 
-[ext_resource type="PackedScene" path="res://game/menu/item/item_cell/item_cell_content.tscn" id="content"]
-[ext_resource type="Texture2D" path="res://engine/ui/mix_marker/mix_marker.webp" id="part_mix_marker"]
-[ext_resource type="Script" path="res://game/menu/item/item_cell/item_cell.gd" id="script"]
+[ext_resource type="PackedScene" uid="uid://iin01g24xtdc" path="res://game/menu/item/item_cell/item_cell_content.tscn" id="content"]
+[ext_resource type="Texture2D" uid="uid://bncmjhgx3hcit" path="res://engine/ui/mix_marker/mix_marker.webp" id="part_mix_marker"]
+[ext_resource type="Script" uid="uid://cxwur0rad6fqp" path="res://game/menu/item/item_cell/item_cell.gd" id="script"]
 
 [sub_resource type="StyleBoxEmpty" id="Empty"]
 

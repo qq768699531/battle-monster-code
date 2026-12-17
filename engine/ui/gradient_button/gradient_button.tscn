@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://efmpo8wss75c"]
 
-[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
-[ext_resource type="Script" path="res://engine/ui/gradient_button/gradient_button.gd" id="script"]
+[ext_resource type="PackedScene" uid="uid://bo4krl0le6cad" path="res://engine/ui/native_label/native_label.tscn" id="label"]
+[ext_resource type="Script" uid="uid://d3rts5oj31ncx" path="res://engine/ui/gradient_button/gradient_button.gd" id="script"]
 
 [sub_resource type="StyleBoxEmpty" id="empty"]
 

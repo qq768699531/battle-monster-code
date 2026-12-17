@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cxub8ik57qttf"]
 
-[ext_resource type="Script" path="res://engine/ui/atlas_number/atlas_number.gd" id="1"]
-[ext_resource type="Texture2D" path="res://engine/ui/number/number.webp" id="Sheet_number"]
+[ext_resource type="Script" uid="uid://devynxtxj41t" path="res://engine/ui/atlas_number/atlas_number.gd" id="1"]
+[ext_resource type="Texture2D" uid="uid://bc2lgfc87nfad" path="res://engine/ui/number/number.webp" id="Sheet_number"]
 
 [node name="AtlasNumber" type="Control" unique_id=1711557608]
 texture_filter = 1
@@ -20,7 +20,6 @@ layout_mode = 0
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
-grow_vertical = 1
 mouse_filter = 2
 theme_override_constants/separation = 0
 alignment = 2

@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://2sdebhhdu1wr"]
 
-[ext_resource type="Script" path="res://engine/ui/text_page_line/text_page_line.gd" id="1"]
-[ext_resource type="PackedScene" path="res://engine/ui/plain_label/plain_label.tscn" id="2"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="3"]
+[ext_resource type="Script" uid="uid://cdpi3j8w825vw" path="res://engine/ui/text_page_line/text_page_line.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://deuok6x0lkcke" path="res://engine/ui/plain_label/plain_label.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://bo4krl0le6cad" path="res://engine/ui/native_label/native_label.tscn" id="3"]
 
 [node name="TextPageLine" type="VBoxContainer" unique_id=255773500]
 custom_minimum_size = Vector2(173, 12)

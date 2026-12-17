@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://ca6rxulqjm1hj"]
 
-[ext_resource type="Script" path="res://game/field/runtime/save_view/save_view.gd" id="1"]
-[ext_resource type="PackedScene" path="res://game/field/runtime/box2_prompt/box2_prompt.tscn" id="2"]
+[ext_resource type="Script" uid="uid://dlns4ge2ft23" path="res://game/field/runtime/save_view/save_view.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://bdcde6u0lt0i0" path="res://game/field/runtime/box2_prompt/box2_prompt.tscn" id="2"]
 
 [node name="SaveView" type="Control" unique_id=1194987241]
 visible = false

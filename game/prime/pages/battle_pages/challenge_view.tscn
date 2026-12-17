@@ -1,9 +1,9 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bm6jre0pdvvxt"]
 
-[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="panel"]
-[ext_resource type="Script" path="res://game/prime/pages/battle_pages/challenge_view.gd" id="script"]
-[ext_resource type="PackedScene" path="res://engine/ui/text_line_list/text_line_list.tscn" id="text"]
+[ext_resource type="PackedScene" uid="uid://bo4krl0le6cad" path="res://engine/ui/native_label/native_label.tscn" id="label"]
+[ext_resource type="PackedScene" uid="uid://diiyepuiwluu7" path="res://engine/ui/native_panel/native_panel.tscn" id="panel"]
+[ext_resource type="Script" uid="uid://dg6nd62ew28pk" path="res://game/prime/pages/battle_pages/challenge_view.gd" id="script"]
+[ext_resource type="PackedScene" uid="uid://djd4h0ux5hu3v" path="res://engine/ui/text_line_list/text_line_list.tscn" id="text"]
 
 [node name="ChallengeView" type="Control" unique_id=521563271]
 layout_mode = 3
@@ -17,6 +17,8 @@ script = ExtResource("script")
 layout_mode = 0
 offset_right = 212.0
 offset_bottom = 136.0
+grow_horizontal = 1
+grow_vertical = 1
 bg_color = Color(0, 0, 0, 0)
 
 [node name="Description" parent="." unique_id=662430632 instance=ExtResource("text")]
@@ -32,6 +34,8 @@ layout_mode = 0
 offset_top = 139.0
 offset_right = 212.0
 offset_bottom = 169.0
+grow_horizontal = 1
+grow_vertical = 1
 bg_color = Color(0, 0, 0, 0)
 
 [node name="Status" parent="." unique_id=2049207289 instance=ExtResource("label")]

@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://b5lanwc7esfxh"]
 
-[ext_resource type="PackedScene" path="res://engine/anim/monster_animation/monster_animation.tscn" id="ani"]
-[ext_resource type="Script" path="res://game/battle/presentation/hit_effect/hit_effect.gd" id="script"]
+[ext_resource type="PackedScene" uid="uid://b70y05x2j8w0b" path="res://engine/anim/monster_animation/monster_animation.tscn" id="ani"]
+[ext_resource type="Script" uid="uid://ctrbrs35ge8rb" path="res://game/battle/presentation/hit_effect/hit_effect.gd" id="script"]
 
 [node name="HitEffect" type="Node2D" unique_id=1698046448]
 script = ExtResource("script")

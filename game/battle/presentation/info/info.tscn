@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://d4f1232hf8mwf"]
 
 [ext_resource type="PackedScene" path="res://game/menu/party/party_detail/party_detail.tscn" id="layout"]
-[ext_resource type="Script" path="res://game/battle/presentation/info/info.gd" id="script"]
+[ext_resource type="Script" uid="uid://btnoh8tdadcux" path="res://game/battle/presentation/info/info.gd" id="script"]
 
 [node name="Info" type="Control" unique_id=1676946968]
 visible = false
@@ -13,6 +13,11 @@ mouse_filter = 2
 script = ExtResource("script")
 
 [node name="Detail" parent="." unique_id=44547299 instance=ExtResource("layout")]
+layout_mode = 0
 anchors_preset = 0
+anchor_right = 0.0
+anchor_bottom = 0.0
+grow_horizontal = 1
+grow_vertical = 1
 
 [connection signal="closed" from="Detail" to="." method="_on_closed"]

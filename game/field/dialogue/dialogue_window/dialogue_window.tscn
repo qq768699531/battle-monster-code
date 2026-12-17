@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bi8nxcsr661tl"]
 
-[ext_resource type="Script" path="res://game/field/dialogue/dialogue_window/dialogue_window.gd" id="1"]
+[ext_resource type="Script" uid="uid://c0458v6caapnj" path="res://game/field/dialogue/dialogue_window/dialogue_window.gd" id="1"]
 
 [node name="DialogueWindow" type="Node2D" unique_id=1027951048]
 script = ExtResource("1")

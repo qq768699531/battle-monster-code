@@ -1,6 +1,6 @@
-[gd_resource type="Resource" format=3]
+[gd_resource type="Resource" format=3 uid="uid://cqc558q8rv7pg"]
 
-[ext_resource type="Script" path="res://game/field/treasure/box_drop_tables/box_drop_tables.gd" id="1"]
+[ext_resource type="Script" uid="uid://bmm5bsm4hf4jb" path="res://game/field/treasure/box_drop_tables/box_drop_tables.gd" id="1"]
 
 [resource]
 script = ExtResource("1")

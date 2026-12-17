@@ -1,11 +1,11 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://c5l87w4i0hcd5"]
 
-[ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_empty.tres" id="empty"]
-[ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_empty_focused.tres" id="empty_focused"]
-[ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_filled.tres" id="filled"]
-[ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_filled_focused.tres" id="filled_focused"]
-[ext_resource type="Script" path="res://engine/ui/slot_grid/slot_grid.gd" id="script"]
-[ext_resource type="PackedScene" path="res://engine/ui/scrollbar/scrollbar.tscn" id="scroll"]
+[ext_resource type="Texture2D" uid="uid://fvofgfe7h1ow" path="res://engine/ui/window_frame/slot_empty.tres" id="empty"]
+[ext_resource type="Texture2D" uid="uid://e2cfh7e1rucg" path="res://engine/ui/window_frame/slot_empty_focused.tres" id="empty_focused"]
+[ext_resource type="Texture2D" uid="uid://dop1islcbarld" path="res://engine/ui/window_frame/slot_filled.tres" id="filled"]
+[ext_resource type="Texture2D" uid="uid://ci5ogv0n8ljsm" path="res://engine/ui/window_frame/slot_filled_focused.tres" id="filled_focused"]
+[ext_resource type="Script" uid="uid://b8pk3fdi58uj" path="res://engine/ui/slot_grid/slot_grid.gd" id="script"]
+[ext_resource type="PackedScene" uid="uid://c4pckrle21m7v" path="res://engine/ui/scrollbar/scrollbar.tscn" id="scroll"]
 
 [node name="SlotGrid" type="Control" unique_id=6853744]
 layout_mode = 3

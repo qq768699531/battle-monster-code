@@ -1,9 +1,9 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dkwi3hc7f0ngf"]
 
-[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_add.gdshader" id="NativeBlendAdd"]
-[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mul.gdshader" id="NativeBlendMul"]
-[ext_resource type="Texture2D" path="res://engine/anim/actor_shadow/battle.webp" id="Sheet_hero_c_b_shadow"]
-[ext_resource type="Texture2D" path="res://content/monsters/mon2/m_b_000_1/m_b_000_1.webp" id="Sheet_mon2_m_b_000_1"]
+[ext_resource type="Shader" uid="uid://du33rbdhc50d0" path="res://engine/anim/native_blend/native_blend_add.gdshader" id="NativeBlendAdd"]
+[ext_resource type="Shader" uid="uid://bchv3mlt4yqut" path="res://engine/anim/native_blend/native_blend_mul.gdshader" id="NativeBlendMul"]
+[ext_resource type="Texture2D" uid="uid://di2hsasxgtj22" path="res://engine/anim/actor_shadow/battle.webp" id="Sheet_hero_c_b_shadow"]
+[ext_resource type="Texture2D" uid="uid://c4jif7qdkdruo" path="res://content/monsters/mon2/m_b_000_1/m_b_000_1.webp" id="Sheet_mon2_m_b_000_1"]
 
 [sub_resource type="ShaderMaterial" id="Blend4"]
 shader = ExtResource("NativeBlendMul")

@@ -1,10 +1,10 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://8wrjyb6q8b78"]
 
-[ext_resource type="PackedScene" path="res://game/field/runtime/touch_controls/touch_controls.tscn" id="keys"]
-[ext_resource type="PackedScene" path="res://engine/ui/touch_number_pad/touch_number_pad.tscn" id="pad"]
-[ext_resource type="PackedScene" path="res://game/menu/party/party_picker/party_picker.tscn" id="picker"]
-[ext_resource type="PackedScene" path="res://engine/ui/number_select/number_select.tscn" id="price"]
-[ext_resource type="Script" path="res://game/prime/pages/market_sell_item/market_sell_item.gd" id="script"]
+[ext_resource type="PackedScene" uid="uid://ciwrhqf0u4snb" path="res://game/field/runtime/touch_controls/touch_controls.tscn" id="keys"]
+[ext_resource type="PackedScene" uid="uid://b4qwirlopmomo" path="res://engine/ui/touch_number_pad/touch_number_pad.tscn" id="pad"]
+[ext_resource type="PackedScene" uid="uid://d1keg8wtx5bsh" path="res://game/menu/party/party_picker/party_picker.tscn" id="picker"]
+[ext_resource type="PackedScene" uid="uid://bcwhelhslvu34" path="res://engine/ui/number_select/number_select.tscn" id="price"]
+[ext_resource type="Script" uid="uid://5y7fksnmkgbf" path="res://game/prime/pages/market_sell_item/market_sell_item.gd" id="script"]
 
 [node name="SellItem" type="Node2D" unique_id=328503426]
 script = ExtResource("script")

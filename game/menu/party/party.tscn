@@ -1,17 +1,17 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://vctw7ieu43p3"]
 
-[ext_resource type="Script" path="res://game/menu/party/party.gd" id="1"]
-[ext_resource type="PackedScene" path="res://game/menu/party/party_ball/party_ball.tscn" id="2"]
-[ext_resource type="PackedScene" path="res://game/menu/party/party_actions/party_actions.tscn" id="actions"]
-[ext_resource type="PackedScene" path="res://engine/ui/slot_grid/slot_grid.tscn" id="grid"]
-[ext_resource type="Shader" path="res://engine/ui/number/native_number_palette.gdshader" id="key"]
-[ext_resource type="PackedScene" path="res://game/menu/status/status_metric/status_metric.tscn" id="metric"]
+[ext_resource type="Script" uid="uid://bp4vvoraqedi7" path="res://game/menu/party/party.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://bs4f1pddttfx6" path="res://game/menu/party/party_ball/party_ball.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://byvhsh55ubpoe" path="res://game/menu/party/party_actions/party_actions.tscn" id="actions"]
+[ext_resource type="PackedScene" uid="uid://c5l87w4i0hcd5" path="res://engine/ui/slot_grid/slot_grid.tscn" id="grid"]
+[ext_resource type="Shader" uid="uid://b2l1xn4om2mik" path="res://engine/ui/number/native_number_palette.gdshader" id="key"]
+[ext_resource type="PackedScene" uid="uid://col7ti7t23yb6" path="res://game/menu/status/status_metric/status_metric.tscn" id="metric"]
 [ext_resource type="PackedScene" path="res://game/menu/party/party_monster.tscn" id="monster"]
-[ext_resource type="PackedScene" path="res://engine/ui/number/number_default.tscn" id="num_default"]
-[ext_resource type="Texture2D" path="res://engine/ui/party_heading/party_heading.webp" id="part_party_heading"]
-[ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
-[ext_resource type="PackedScene" path="res://game/menu/status/status_portrait/status_portrait.tscn" id="portrait"]
-[ext_resource type="Texture2D" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
+[ext_resource type="PackedScene" uid="uid://b6ne6ttwlglln" path="res://engine/ui/number/number_default.tscn" id="num_default"]
+[ext_resource type="Texture2D" uid="uid://c6gb52k1rj4pe" path="res://engine/ui/party_heading/party_heading.webp" id="part_party_heading"]
+[ext_resource type="PackedScene" uid="uid://bwhcyydhcmqdn" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
+[ext_resource type="PackedScene" uid="uid://bvcs5rvyr5sun" path="res://game/menu/status/status_portrait/status_portrait.tscn" id="portrait"]
+[ext_resource type="Texture2D" uid="uid://bc2lgfc87nfad" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
 
 [sub_resource type="ShaderMaterial" id="NumberKey"]
 shader = ExtResource("key")
@@ -103,12 +103,12 @@ mouse_filter = 2
 layout_mode = 0
 
 [node name="Portrait" parent="." unique_id=1459490439 instance=ExtResource("portrait")]
-anchors_preset = 0
+layout_mode = 0
 offset_top = 17.0
 offset_bottom = 257.0
 
 [node name="Monster" parent="." unique_id=109394365 instance=ExtResource("monster")]
-anchors_preset = 0
+layout_mode = 0
 party_view = true
 
 [node name="Error" type="Label" parent="." unique_id=283816738]

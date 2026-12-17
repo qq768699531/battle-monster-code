@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://b1651su83r0d2"]
 
-[ext_resource type="PackedScene" path="res://engine/ui/confirm_box/confirm_body.tscn" id="body"]
-[ext_resource type="Script" path="res://engine/ui/confirm_box/confirm_box.gd" id="script"]
+[ext_resource type="PackedScene" uid="uid://56mqnwhha3d8" path="res://engine/ui/confirm_box/confirm_body.tscn" id="body"]
+[ext_resource type="Script" uid="uid://bbwj5fy2bl3jt" path="res://engine/ui/confirm_box/confirm_box.gd" id="script"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 
 [node name="ConfirmBox" type="Control" unique_id=1050554860]
@@ -13,7 +13,9 @@ mouse_filter = 2
 script = ExtResource("script")
 
 [node name="WindowFrame" parent="." unique_id=766960348 instance=ExtResource("window")]
-anchors_preset = 0
+layout_mode = 0
+offset_left = 86.0
+offset_right = 314.0
 implicit_open = false
 
 [node name="ConfirmBody" parent="." unique_id=102423766 instance=ExtResource("body")]

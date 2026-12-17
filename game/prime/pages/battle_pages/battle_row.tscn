@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://b2h4ehmwuryeq"]
 
-[ext_resource type="Script" path="res://game/prime/pages/battle_pages/battle_row.gd" id="1"]
-[ext_resource type="PackedScene" path="res://engine/ui/list_row/list_row.tscn" id="2"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="3"]
+[ext_resource type="Script" uid="uid://c18w0iakx3t6s" path="res://game/prime/pages/battle_pages/battle_row.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://bsr8n7n8fatjh" path="res://engine/ui/list_row/list_row.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://bo4krl0le6cad" path="res://engine/ui/native_label/native_label.tscn" id="3"]
 
 [node name="BattleRow" type="Control" unique_id=1765560354]
 layout_mode = 3

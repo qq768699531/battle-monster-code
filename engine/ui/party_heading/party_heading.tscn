@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://buf73n16apagk"]
 
-[ext_resource type="Script" path="res://engine/ui/party_heading/party_heading.gd" id="1_part"]
-[ext_resource type="Texture2D" path="res://engine/ui/party_heading/party_heading.webp" id="2_image"]
+[ext_resource type="Script" uid="uid://degvash574s5u" path="res://engine/ui/party_heading/party_heading.gd" id="1_part"]
+[ext_resource type="Texture2D" uid="uid://c6gb52k1rj4pe" path="res://engine/ui/party_heading/party_heading.webp" id="2_image"]
 
 [node name="PartyHeading" type="TextureRect" unique_id=442638278]
 texture_filter = 1

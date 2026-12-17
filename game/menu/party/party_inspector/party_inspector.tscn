@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://ddpha6ijgpwxe"]
 
-[ext_resource type="PackedScene" path="res://game/menu/party/party_detail/party_detail.tscn" id="detail"]
-[ext_resource type="Script" path="res://game/menu/party/party_inspector/party_inspector.gd" id="script"]
+[ext_resource type="PackedScene" uid="uid://6155m8hdc57j" path="res://game/menu/party/party_detail/party_detail.tscn" id="detail"]
+[ext_resource type="Script" uid="uid://db4lxf5j14cld" path="res://game/menu/party/party_inspector/party_inspector.gd" id="script"]
 
 [sub_resource type="StyleBoxEmpty" id="Empty"]
 
@@ -16,6 +16,11 @@ script = ExtResource("script")
 
 [node name="Detail" parent="." unique_id=206089399 instance=ExtResource("detail")]
 layout_mode = 0
+anchors_preset = 0
+anchor_right = 0.0
+anchor_bottom = 0.0
+grow_horizontal = 1
+grow_vertical = 1
 
 [node name="BackHit" type="Button" parent="." unique_id=941330455]
 visible = false

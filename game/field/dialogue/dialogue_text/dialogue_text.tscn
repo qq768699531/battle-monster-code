@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://rykhv48nruiv"]
 
-[ext_resource type="Script" path="res://engine/ui/dialogue_typing/dialogue_typing.gd" id="1"]
+[ext_resource type="Script" uid="uid://ds2rqgvljyvp2" path="res://engine/ui/dialogue_typing/dialogue_typing.gd" id="1"]
 
 [sub_resource type="StyleBoxEmpty" id="Empty"]
 content_margin_top = 4.0

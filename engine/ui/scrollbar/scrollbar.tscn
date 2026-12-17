@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://c4pckrle21m7v"]
 
-[ext_resource type="Script" path="res://engine/ui/scrollbar/scrollbar.gd" id="1_script"]
+[ext_resource type="Script" uid="uid://b0t63m4wwnapi" path="res://engine/ui/scrollbar/scrollbar.gd" id="1_script"]
 
 [sub_resource type="AtlasTexture" id="Arrow"]
 resource_local_to_scene = true
@@ -32,6 +32,7 @@ anchor_top = 1.0
 anchor_bottom = 1.0
 offset_top = -8.0
 offset_right = 13.0
+grow_vertical = 0
 mouse_filter = 2
 texture = SubResource("Arrow")
 expand_mode = 1
@@ -45,6 +46,7 @@ offset_left = 5.0
 offset_top = 10.0
 offset_right = 8.0
 offset_bottom = -10.0
+grow_vertical = 2
 mouse_filter = 2
 color = Color(0.466667, 0.466667, 0.466667, 1)
 

@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cyhjdlucxxl2n"]
 
-[ext_resource type="Texture2D" path="res://content/actors/portrait/fc06/fc06.webp" id="Sheet_face_fc06"]
+[ext_resource type="Texture2D" uid="uid://s022levetv2q" path="res://content/actors/portrait/fc06/fc06.webp" id="Sheet_face_fc06"]
 
 [sub_resource type="AtlasTexture" id="Atlas_Texture0"]
 atlas = ExtResource("Sheet_face_fc06")

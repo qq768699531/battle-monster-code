@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://mf33j2fv3y6m"]
 
-[ext_resource type="PackedScene" path="res://engine/ui/confirm_box/confirm_body.tscn" id="body"]
-[ext_resource type="Script" path="res://game/menu/status/status_confirmation/status_confirmation.gd" id="script"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
+[ext_resource type="PackedScene" uid="uid://56mqnwhha3d8" path="res://engine/ui/confirm_box/confirm_body.tscn" id="body"]
+[ext_resource type="Script" uid="uid://4hufc5mynpdq" path="res://game/menu/status/status_confirmation/status_confirmation.gd" id="script"]
+[ext_resource type="PackedScene" uid="uid://c7f2aowxfsohv" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 
 [node name="status_confirmation" type="Control" unique_id=913099378]
 visible = false

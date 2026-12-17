@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://qcu0fn88gw3d"]
 
-[ext_resource type="Script" path="res://tests/unit/field_heat_haze_web_probe.gd" id="1"]
+[ext_resource type="Script" uid="uid://8ebghd8uc4jj" path="res://tests/unit/field_heat_haze_web_probe.gd" id="1"]
 
 [node name="FieldHeatHazeWebProbe" type="Node" unique_id=1623746306]
 script = ExtResource("1")

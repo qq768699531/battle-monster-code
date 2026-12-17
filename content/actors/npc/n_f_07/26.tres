@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="NpcDefinition" format=3]
+[gd_resource type="Resource" script_class="NpcDefinition" format=3 uid="uid://7me36vryqgrs"]
 
-[ext_resource type="Script" path="res://content/actors/npc_definition/npc_definition.gd" id="1_object"]
+[ext_resource type="Script" uid="uid://brtywuovwsuj" path="res://content/actors/npc_definition/npc_definition.gd" id="1_object"]
 
 [resource]
 script = ExtResource("1_object")

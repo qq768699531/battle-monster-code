@@ -1,9 +1,9 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://3esidgt6vdse"]
 
-[ext_resource type="Shader" path="res://engine/ui/number/native_number_palette.gdshader" id="2"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="3"]
-[ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="num_top"]
-[ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
+[ext_resource type="Shader" uid="uid://b2l1xn4om2mik" path="res://engine/ui/number/native_number_palette.gdshader" id="2"]
+[ext_resource type="PackedScene" uid="uid://bo4krl0le6cad" path="res://engine/ui/native_label/native_label.tscn" id="3"]
+[ext_resource type="PackedScene" uid="uid://cxub8ik57qttf" path="res://engine/ui/number/number_top.tscn" id="num_top"]
+[ext_resource type="PackedScene" uid="uid://bwhcyydhcmqdn" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
 
 [sub_resource type="StyleBoxEmpty" id="Empty"]
 
@@ -45,6 +45,8 @@ offset_left = 1.0
 offset_top = -10.0
 offset_right = -1.0
 offset_bottom = -1.0
+grow_horizontal = 2
+grow_vertical = 0
 mouse_filter = 2
 color = Color(0.027451, 0.0588235, 0.105882, 1)
 

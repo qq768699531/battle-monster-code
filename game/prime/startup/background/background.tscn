@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://b1cs6d3lp6663"]
 
-[ext_resource type="Script" path="res://game/prime/startup/background/background.gd" id="1"]
+[ext_resource type="Script" uid="uid://qj4kuddvl8gy" path="res://game/prime/startup/background/background.gd" id="1"]
 
 [node name="Background" type="Node2D" unique_id=457560862]
 script = ExtResource("1")

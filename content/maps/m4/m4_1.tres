@@ -1,13 +1,13 @@
-[gd_resource type="TileSet" format=3]
+[gd_resource type="TileSet" format=3 uid="uid://dn5b25g80n02l"]
 
-[ext_resource type="Texture2D" path="res://content/maps/m4/m4_0.webp" id="1_rghm8"]
-[ext_resource type="Texture2D" path="res://content/maps/m4/m4_1.webp" id="2_i8gjj"]
-[ext_resource type="Texture2D" path="res://content/maps/m4/m4_2.webp" id="3_1dgff"]
-[ext_resource type="Texture2D" path="res://content/maps/m4/m4_4.webp" id="4_kty10"]
-[ext_resource type="Texture2D" path="res://content/maps/m4/m4_5.webp" id="5_xlrk5"]
-[ext_resource type="Texture2D" path="res://content/maps/m4/m4_6.webp" id="6_0rx2l"]
-[ext_resource type="Texture2D" path="res://content/maps/m4/m4_7.webp" id="7_76nc2"]
-[ext_resource type="Texture2D" path="res://content/maps/m4/m4_8.webp" id="8_ryf6c"]
+[ext_resource type="Texture2D" uid="uid://8k3xmi154780" path="res://content/maps/m4/m4_0.webp" id="1_rghm8"]
+[ext_resource type="Texture2D" uid="uid://ro8ggexnv8ox" path="res://content/maps/m4/m4_1.webp" id="2_i8gjj"]
+[ext_resource type="Texture2D" uid="uid://bb3hw4o02l1ou" path="res://content/maps/m4/m4_2.webp" id="3_1dgff"]
+[ext_resource type="Texture2D" uid="uid://djg4al422egnq" path="res://content/maps/m4/m4_4.webp" id="4_kty10"]
+[ext_resource type="Texture2D" uid="uid://dkd7x22elc6tf" path="res://content/maps/m4/m4_5.webp" id="5_xlrk5"]
+[ext_resource type="Texture2D" uid="uid://bwva0okv43rur" path="res://content/maps/m4/m4_6.webp" id="6_0rx2l"]
+[ext_resource type="Texture2D" uid="uid://7v8gntslbhvr" path="res://content/maps/m4/m4_7.webp" id="7_76nc2"]
+[ext_resource type="Texture2D" uid="uid://bnu0v0v7fituk" path="res://content/maps/m4/m4_8.webp" id="8_ryf6c"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_773so"]
 resource_name = "map/m4_0/frame-000"

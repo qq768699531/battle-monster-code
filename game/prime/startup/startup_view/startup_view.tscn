@@ -1,10 +1,10 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bsb1e7qacqd4e"]
 
-[ext_resource type="Script" path="res://game/prime/startup/startup_view/startup_view.gd" id="1"]
-[ext_resource type="PackedScene" path="res://engine/ui/dialog_panel/dialog_panel.tscn" id="2"]
-[ext_resource type="PackedScene" path="res://engine/ui/plain_label/plain_label.tscn" id="3"]
-[ext_resource type="PackedScene" path="res://engine/ui/text_line_list/text_line_list.tscn" id="4"]
-[ext_resource type="PackedScene" path="res://game/prime/startup/startup_footer/startup_footer.tscn" id="5"]
+[ext_resource type="Script" uid="uid://cp4pdeqln0glo" path="res://game/prime/startup/startup_view/startup_view.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://ca7g4f28yok8i" path="res://engine/ui/dialog_panel/dialog_panel.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://deuok6x0lkcke" path="res://engine/ui/plain_label/plain_label.tscn" id="3"]
+[ext_resource type="PackedScene" uid="uid://djd4h0ux5hu3v" path="res://engine/ui/text_line_list/text_line_list.tscn" id="4"]
+[ext_resource type="PackedScene" uid="uid://bc1tgeh158fq6" path="res://game/prime/startup/startup_footer/startup_footer.tscn" id="5"]
 
 [sub_resource type="Animation" id="Welcome"]
 resource_name = "welcome"
@@ -59,6 +59,7 @@ anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
 offset_top = 11.0
+grow_horizontal = 2
 anchor = 1
 
 [node name="Lines" parent="Content" unique_id=1883285562 instance=ExtResource("4")]
@@ -81,6 +82,8 @@ offset_left = 4.0
 offset_top = -28.0
 offset_right = -4.0
 offset_bottom = -7.0
+grow_horizontal = 2
+grow_vertical = 0
 mouse_filter = 2
 
 [connection signal="animation_finished" from="WelcomePlayer" to="." method="_welcome_finished"]

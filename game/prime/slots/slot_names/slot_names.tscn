@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dfic1emltc8db"]
 
-[ext_resource type="Script" path="res://game/prime/slots/slot_names/slot_names.gd" id="1"]
+[ext_resource type="Script" uid="uid://cfr1tslfs6kse" path="res://game/prime/slots/slot_names/slot_names.gd" id="1"]
 
 [sub_resource type="AtlasTexture" id="Name0"]
 resource_local_to_scene = true

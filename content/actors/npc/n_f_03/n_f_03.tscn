@@ -1,10 +1,10 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dlav7gwy2u1b0"]
 
-[ext_resource type="PackedScene" path="res://engine/anim/actor_shadow/actor_shadow.tscn" id="CommonActorShadow"]
-[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mix.gdshader" id="NativeBlendMix"]
-[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mul.gdshader" id="NativeBlendMul"]
-[ext_resource type="Texture2D" path="res://content/actors/hero/c_f_effect/c_f_effect.webp" id="Sheet_hero_c_f_effect"]
-[ext_resource type="Texture2D" path="res://content/actors/npc/n_f_03/n_f_03.webp" id="Sheet_npc_n_f_03"]
+[ext_resource type="PackedScene" uid="uid://bt40p1xf6ellv" path="res://engine/anim/actor_shadow/actor_shadow.tscn" id="CommonActorShadow"]
+[ext_resource type="Shader" uid="uid://dkcv88yijpgkg" path="res://engine/anim/native_blend/native_blend_mix.gdshader" id="NativeBlendMix"]
+[ext_resource type="Shader" uid="uid://bchv3mlt4yqut" path="res://engine/anim/native_blend/native_blend_mul.gdshader" id="NativeBlendMul"]
+[ext_resource type="Texture2D" uid="uid://cfqg0nblt6f35" path="res://content/actors/hero/c_f_effect/c_f_effect.webp" id="Sheet_hero_c_f_effect"]
+[ext_resource type="Texture2D" uid="uid://cg68w5alghgpt" path="res://content/actors/npc/n_f_03/n_f_03.webp" id="Sheet_npc_n_f_03"]
 
 [sub_resource type="ShaderMaterial" id="Blend4"]
 shader = ExtResource("NativeBlendMul")

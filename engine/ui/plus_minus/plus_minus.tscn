@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://2ua3xmu2pax5"]
 
-[ext_resource type="Script" path="res://engine/ui/plus_minus/plus_minus.gd" id="1_part"]
-[ext_resource type="Texture2D" path="res://engine/ui/plus_minus/plus_minus.webp" id="2_image"]
+[ext_resource type="Script" uid="uid://bi1y5redtoefo" path="res://engine/ui/plus_minus/plus_minus.gd" id="1_part"]
+[ext_resource type="Texture2D" uid="uid://c2ejgtt13g7bg" path="res://engine/ui/plus_minus/plus_minus.webp" id="2_image"]
 
 [node name="PlusMinus" type="TextureRect" unique_id=1537031722]
 texture_filter = 1

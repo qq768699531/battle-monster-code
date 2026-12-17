@@ -1,9 +1,9 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bvcs5rvyr5sun"]
 
-[ext_resource type="PackedScene" path="res://engine/anim/monster_animation/monster_animation.tscn" id="1"]
-[ext_resource type="PackedScene" path="res://game/menu/status/status_portrait/status_portrait_effect.tscn" id="2"]
-[ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border"]
-[ext_resource type="Script" path="res://game/menu/status/status_portrait/status_portrait.gd" id="script"]
+[ext_resource type="PackedScene" uid="uid://b70y05x2j8w0b" path="res://engine/anim/monster_animation/monster_animation.tscn" id="1"]
+[ext_resource type="PackedScene" uid="uid://b432w2xgrcbln" path="res://game/menu/status/status_portrait/status_portrait_effect.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://bwhcyydhcmqdn" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border"]
+[ext_resource type="Script" uid="uid://d11lktjl8iahs" path="res://game/menu/status/status_portrait/status_portrait.gd" id="script"]
 
 [node name="Portrait" type="Control" unique_id=1217688115]
 layout_mode = 3

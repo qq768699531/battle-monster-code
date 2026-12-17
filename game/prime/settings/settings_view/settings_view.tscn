@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://d3h5nfaip1e2"]
 
-[ext_resource type="PackedScene" path="res://game/prime/settings/settings_row/settings_row.tscn" id="row"]
-[ext_resource type="Script" path="res://game/prime/settings/settings_view/settings_view.gd" id="script"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
+[ext_resource type="PackedScene" uid="uid://dryh2q3f6a10w" path="res://game/prime/settings/settings_row/settings_row.tscn" id="row"]
+[ext_resource type="Script" uid="uid://deo3in8rjgnmr" path="res://game/prime/settings/settings_view/settings_view.gd" id="script"]
+[ext_resource type="PackedScene" uid="uid://c7f2aowxfsohv" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 
 [node name="Settings" type="Control" unique_id=244289626]
 visible = false
@@ -13,6 +13,8 @@ script = ExtResource("script")
 
 [node name="Window" parent="." unique_id=1459166829 instance=ExtResource("window")]
 layout_mode = 0
+offset_top = 16.0
+offset_bottom = 224.0
 window_size = Vector2i(228, 208)
 content_follows_window = true
 

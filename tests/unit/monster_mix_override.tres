@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="MonsterMixTable" format=3]
+[gd_resource type="Resource" script_class="MonsterMixTable" format=3 uid="uid://djbyy3ma7re5q"]
 
-[ext_resource type="Script" path="res://game/growth/monster_mix_table/monster_mix_table.gd" id="1"]
+[ext_resource type="Script" uid="uid://doh8h42egbyi1" path="res://game/growth/monster_mix_table/monster_mix_table.gd" id="1"]
 
 [resource]
 script = ExtResource("1")

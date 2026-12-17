@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bt40p1xf6ellv"]
 
-[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mul.gdshader" id="Multiply"]
-[ext_resource type="Script" path="res://engine/anim/actor_shadow/actor_shadow.gd" id="Script"]
-[ext_resource type="Texture2D" path="res://engine/anim/actor_shadow/battle_1.tres" id="Shadow"]
+[ext_resource type="Shader" uid="uid://bchv3mlt4yqut" path="res://engine/anim/native_blend/native_blend_mul.gdshader" id="Multiply"]
+[ext_resource type="Script" uid="uid://ofaa3uxidfr3" path="res://engine/anim/actor_shadow/actor_shadow.gd" id="Script"]
+[ext_resource type="Texture2D" uid="uid://c1iewmvjh5woj" path="res://engine/anim/actor_shadow/battle_1.tres" id="Shadow"]
 
 [sub_resource type="ShaderMaterial" id="ShadowMaterial"]
 shader = ExtResource("Multiply")

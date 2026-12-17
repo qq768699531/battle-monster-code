@@ -1,9 +1,9 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://ckowdw63bdihb"]
 
-[ext_resource type="PackedScene" path="res://game/field/runtime/touch_controls/touch_controls.tscn" id="keys"]
-[ext_resource type="PackedScene" path="res://engine/ui/touch_number_pad/touch_number_pad.tscn" id="pad"]
-[ext_resource type="PackedScene" path="res://engine/ui/add_value_row/add_value_row.tscn" id="row"]
-[ext_resource type="Script" path="res://game/prime/pages/id_input/id_input.gd" id="script"]
+[ext_resource type="PackedScene" uid="uid://ciwrhqf0u4snb" path="res://game/field/runtime/touch_controls/touch_controls.tscn" id="keys"]
+[ext_resource type="PackedScene" uid="uid://b4qwirlopmomo" path="res://engine/ui/touch_number_pad/touch_number_pad.tscn" id="pad"]
+[ext_resource type="PackedScene" uid="uid://drk8jj4e3c05" path="res://engine/ui/add_value_row/add_value_row.tscn" id="row"]
+[ext_resource type="Script" uid="uid://bwr6s4cac1e4" path="res://game/prime/pages/id_input/id_input.gd" id="script"]
 
 [node name="IdInput" type="Node2D" unique_id=1192379297]
 script = ExtResource("script")

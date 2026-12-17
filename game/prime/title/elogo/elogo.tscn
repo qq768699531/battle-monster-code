@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bqx6yddjcy7lk"]
 
-[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_add.gdshader" id="NativeBlendAdd"]
-[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mix.gdshader" id="NativeBlendMix"]
-[ext_resource type="Texture2D" path="res://game/prime/title/elogo/elogo.webp" id="Sheet_ktf_elogo"]
+[ext_resource type="Shader" uid="uid://du33rbdhc50d0" path="res://engine/anim/native_blend/native_blend_add.gdshader" id="NativeBlendAdd"]
+[ext_resource type="Shader" uid="uid://dkcv88yijpgkg" path="res://engine/anim/native_blend/native_blend_mix.gdshader" id="NativeBlendMix"]
+[ext_resource type="Texture2D" uid="uid://jnk4c1eto17g" path="res://game/prime/title/elogo/elogo.webp" id="Sheet_ktf_elogo"]
 
 [sub_resource type="ShaderMaterial" id="Blend217"]
 shader = ExtResource("NativeBlendMix")

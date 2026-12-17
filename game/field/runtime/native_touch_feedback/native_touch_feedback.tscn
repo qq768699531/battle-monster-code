@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dhqrwft0ixsg"]
 
-[ext_resource type="Script" path="res://game/field/runtime/native_touch_feedback/native_touch_feedback.gd" id="1"]
+[ext_resource type="Script" uid="uid://d1etjfh350gqb" path="res://game/field/runtime/native_touch_feedback/native_touch_feedback.gd" id="1"]
 
 [node name="NativeTouchFeedback" type="CanvasLayer" unique_id=1424397542]
 layer = 100

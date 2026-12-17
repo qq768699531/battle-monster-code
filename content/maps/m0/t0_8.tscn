@@ -1,6 +1,6 @@
-[gd_scene format=4]
+[gd_scene format=4 uid="uid://b4s2bmv1wti0a"]
 
-[ext_resource type="TileSet" path="res://content/maps/m0/m0_8.tres" id="1_12uqp"]
+[ext_resource type="TileSet" uid="uid://by7rx1pkst8ax" path="res://content/maps/m0/m0_8.tres" id="1_12uqp"]
 
 [node name="Terrain_m0_8" type="Node2D" unique_id=502827327]
 texture_filter = 1

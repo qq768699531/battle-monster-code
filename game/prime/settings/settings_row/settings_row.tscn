@@ -1,9 +1,9 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dryh2q3f6a10w"]
 
-[ext_resource type="Script" path="res://game/prime/settings/settings_row/settings_row.gd" id="1"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="2"]
-[ext_resource type="PackedScene" path="res://engine/ui/settings_content/settings_content.tscn" id="3"]
-[ext_resource type="PackedScene" path="res://engine/ui/list_row/list_row.tscn" id="row"]
+[ext_resource type="Script" uid="uid://dfe7yeljv58ym" path="res://game/prime/settings/settings_row/settings_row.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://diiyepuiwluu7" path="res://engine/ui/native_panel/native_panel.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://dmsog0wtm638o" path="res://engine/ui/settings_content/settings_content.tscn" id="3"]
+[ext_resource type="PackedScene" uid="uid://bsr8n7n8fatjh" path="res://engine/ui/list_row/list_row.tscn" id="row"]
 
 [node name="Row" type="Node2D" unique_id=888010139]
 script = ExtResource("1")

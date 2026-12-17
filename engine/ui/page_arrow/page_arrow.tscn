@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cmxu4orwb053u"]
 
-[ext_resource type="Script" path="res://engine/ui/page_arrow/page_arrow.gd" id="script"]
+[ext_resource type="Script" uid="uid://pyidkev22u0h" path="res://engine/ui/page_arrow/page_arrow.gd" id="script"]
 
 [sub_resource type="StyleBoxEmpty" id="Empty"]
 

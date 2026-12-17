@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://y2rjaxrmbeb5"]
 
-[ext_resource type="Texture2D" path="res://engine/anim/monster_attack_effect/attack_effect.webp" id="Sheet"]
+[ext_resource type="Texture2D" uid="uid://cdidmat1nfpwh" path="res://engine/anim/monster_attack_effect/attack_effect.webp" id="Sheet"]
 
 [sub_resource type="AtlasTexture" id="Frame"]
 atlas = ExtResource("Sheet")

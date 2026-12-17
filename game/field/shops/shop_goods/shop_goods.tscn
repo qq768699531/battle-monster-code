@@ -1,18 +1,18 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://crnecxpw4bgkd"]
 
-[ext_resource type="PackedScene" path="res://game/menu/item/item_cell/item_cell.tscn" id="cell"]
-[ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_empty.tres" id="cell_empty"]
-[ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_empty_focused.tres" id="cell_empty_focused"]
-[ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_filled.tres" id="cell_filled"]
-[ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_filled_focused.tres" id="cell_filled_focused"]
-[ext_resource type="PackedScene" path="res://engine/ui/typed_item_grid/typed_item_grid.tscn" id="grid"]
-[ext_resource type="PackedScene" path="res://game/menu/item/item_description/item_description.tscn" id="item_desc"]
-[ext_resource type="PackedScene" path="res://game/field/runtime/item_grid_window/item_grid_frame.tscn" id="list_frame"]
-[ext_resource type="PackedScene" path="res://engine/ui/currency_amount/currency_amount.tscn" id="money"]
-[ext_resource type="Script" path="res://game/field/shops/shop_goods/shop_goods.gd" id="script"]
+[ext_resource type="PackedScene" uid="uid://dy4p8erfubjgf" path="res://game/menu/item/item_cell/item_cell.tscn" id="cell"]
+[ext_resource type="Texture2D" uid="uid://fvofgfe7h1ow" path="res://engine/ui/window_frame/slot_empty.tres" id="cell_empty"]
+[ext_resource type="Texture2D" uid="uid://e2cfh7e1rucg" path="res://engine/ui/window_frame/slot_empty_focused.tres" id="cell_empty_focused"]
+[ext_resource type="Texture2D" uid="uid://dop1islcbarld" path="res://engine/ui/window_frame/slot_filled.tres" id="cell_filled"]
+[ext_resource type="Texture2D" uid="uid://ci5ogv0n8ljsm" path="res://engine/ui/window_frame/slot_filled_focused.tres" id="cell_filled_focused"]
+[ext_resource type="PackedScene" uid="uid://dj6std60252r6" path="res://engine/ui/typed_item_grid/typed_item_grid.tscn" id="grid"]
+[ext_resource type="PackedScene" uid="uid://duj68vtat0g7k" path="res://game/menu/item/item_description/item_description.tscn" id="item_desc"]
+[ext_resource type="PackedScene" uid="uid://6g8huk2mb6jq" path="res://game/field/runtime/item_grid_window/item_grid_frame.tscn" id="list_frame"]
+[ext_resource type="PackedScene" uid="uid://nsvy70a6kagi" path="res://engine/ui/currency_amount/currency_amount.tscn" id="money"]
+[ext_resource type="Script" uid="uid://bw2l1w0q4kxhy" path="res://game/field/shops/shop_goods/shop_goods.gd" id="script"]
 [ext_resource type="PackedScene" path="res://game/field/shops/shop_select/shop_select.tscn" id="select"]
-[ext_resource type="PackedScene" path="res://game/menu/item/item_category/item_category.tscn" id="tab"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
+[ext_resource type="PackedScene" uid="uid://bxe1w40u0lf4s" path="res://game/menu/item/item_category/item_category.tscn" id="tab"]
+[ext_resource type="PackedScene" uid="uid://c7f2aowxfsohv" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 
 [node name="ShopGoods" type="Control" unique_id=1851089253]
 layout_mode = 3
@@ -73,7 +73,7 @@ rows = 3
 cell_scene = ExtResource("cell")
 
 [node name="Detail" parent="Body" unique_id=1364004520 instance=ExtResource("item_desc")]
-anchors_preset = 0
+layout_mode = 0
 offset_left = 9.0
 offset_top = 164.0
 offset_right = 221.0
@@ -106,4 +106,4 @@ number_offset = Vector2i(0, 1)
 
 [node name="Select" parent="." unique_id=1098356483 instance=ExtResource("select")]
 visible = false
-anchors_preset = 0
+layout_mode = 0

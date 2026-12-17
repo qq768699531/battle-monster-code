@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://ekj80n8dl6l1"]
 
-[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="1"]
-[ext_resource type="Texture2D" path="res://game/menu/quest/quest_row/quest_row.webp" id="part_quest_row"]
+[ext_resource type="PackedScene" uid="uid://bo4krl0le6cad" path="res://engine/ui/native_label/native_label.tscn" id="1"]
+[ext_resource type="Texture2D" uid="uid://baqa7hc508y84" path="res://game/menu/quest/quest_row/quest_row.webp" id="part_quest_row"]
 
 [sub_resource type="StyleBoxEmpty" id="Empty"]
 
@@ -60,6 +60,7 @@ offset_left = 22.0
 offset_top = 6.0
 offset_right = -5.0
 offset_bottom = 16.0
+grow_horizontal = 2
 color = Color(0.470588, 0.462745, 0.462745, 1)
 
 [node name="EndMark" parent="." unique_id=473726840 instance=ExtResource("1")]
@@ -71,5 +72,6 @@ offset_left = 60.0
 offset_top = 6.0
 offset_right = -5.0
 offset_bottom = 16.0
+grow_horizontal = 2
 color = Color(0.470588, 0.462745, 0.462745, 1)
 horizontal_alignment = 2

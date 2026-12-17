@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cemdri0kys5fx"]
 
-[ext_resource type="Script" path="res://engine/ui/mix_marker/mix_marker.gd" id="1_part"]
-[ext_resource type="Texture2D" path="res://engine/ui/mix_marker/mix_marker.webp" id="2_image"]
+[ext_resource type="Script" uid="uid://c5oeh8b3sts14" path="res://engine/ui/mix_marker/mix_marker.gd" id="1_part"]
+[ext_resource type="Texture2D" uid="uid://bncmjhgx3hcit" path="res://engine/ui/mix_marker/mix_marker.webp" id="2_image"]
 
 [node name="MixMarker" type="TextureRect" unique_id=68042570]
 texture_filter = 1

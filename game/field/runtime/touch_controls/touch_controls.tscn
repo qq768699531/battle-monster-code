@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://ciwrhqf0u4snb"]
 
-[ext_resource type="Script" path="res://game/field/runtime/touch_controls/touch_controls.gd" id="1"]
-[ext_resource type="PackedScene" path="res://engine/ui/touch_button/touch_button.tscn" id="2"]
-[ext_resource type="Texture2D" path="res://engine/ui/touch_button/touch_button.webp" id="Sheet_touch_ui_button"]
+[ext_resource type="Script" uid="uid://t41frpk7dg14" path="res://game/field/runtime/touch_controls/touch_controls.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://sgkus30dheop" path="res://engine/ui/touch_button/touch_button.tscn" id="2"]
+[ext_resource type="Texture2D" uid="uid://ctfmrugd2v0ht" path="res://engine/ui/touch_button/touch_button.webp" id="Sheet_touch_ui_button"]
 
 [sub_resource type="AtlasTexture" id="Atlas_b0"]
 atlas = ExtResource("Sheet_touch_ui_button")

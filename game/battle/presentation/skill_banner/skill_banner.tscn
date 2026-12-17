@@ -1,9 +1,9 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://ixxr804uqw4b"]
 
-[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
-[ext_resource type="PackedScene" path="res://engine/anim/monster_animation/monster_animation.tscn" id="portrait"]
-[ext_resource type="Script" path="res://game/battle/presentation/skill_banner/skill_banner.gd" id="script"]
-[ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
+[ext_resource type="PackedScene" uid="uid://bo4krl0le6cad" path="res://engine/ui/native_label/native_label.tscn" id="label"]
+[ext_resource type="PackedScene" uid="uid://b70y05x2j8w0b" path="res://engine/anim/monster_animation/monster_animation.tscn" id="portrait"]
+[ext_resource type="Script" uid="uid://i4n6g4gpryvx" path="res://game/battle/presentation/skill_banner/skill_banner.gd" id="script"]
+[ext_resource type="Texture2D" uid="uid://dkfj23yopccmx" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
 
 [sub_resource type="AtlasTexture" id="Atlas_decoration"]
 atlas = ExtResource("Sheet_common_ui_battle")

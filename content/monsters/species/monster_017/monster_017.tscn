@@ -1,15 +1,15 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://c3i64r537q2bl"]
 
-[ext_resource type="Texture2D" path="res://engine/anim/actor_shadow/battle.webp" id="AnimatedShadowSheet"]
-[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_add.gdshader" id="A_NativeBlendAdd"]
-[ext_resource type="Texture2D" path="res://engine/anim/monster_attack_effect/attack_effect.webp" id="A_Sheet_hero_c_b_effect"]
-[ext_resource type="AnimationLibrary" path="res://engine/anim/monster_attack/monster_attack.tres" id="CommonAttack"]
-[ext_resource type="AnimationLibrary" path="res://engine/anim/monster_attack_effect/monster_attack_effect.tres" id="CommonEffect"]
-[ext_resource type="PackedScene" path="res://engine/anim/monster_attack_effect/monster_attack_effect.tscn" id="EffectComponent"]
-[ext_resource type="Texture2D" path="res://content/monsters/species/monster_017/monster_017.webp" id="MergedTexture"]
-[ext_resource type="PackedScene" path="res://engine/anim/actor_shadow/actor_shadow.tscn" id="ShadowComponent"]
-[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mul.gdshader" id="ShadowShader_NativeBlendMul"]
-[ext_resource type="Script" path="res://engine/anim/monster_content_view/monster_content_view.gd" id="View"]
+[ext_resource type="Texture2D" uid="uid://di2hsasxgtj22" path="res://engine/anim/actor_shadow/battle.webp" id="AnimatedShadowSheet"]
+[ext_resource type="Shader" uid="uid://du33rbdhc50d0" path="res://engine/anim/native_blend/native_blend_add.gdshader" id="A_NativeBlendAdd"]
+[ext_resource type="Texture2D" uid="uid://cdidmat1nfpwh" path="res://engine/anim/monster_attack_effect/attack_effect.webp" id="A_Sheet_hero_c_b_effect"]
+[ext_resource type="AnimationLibrary" uid="uid://b3ntbk8mru1cj" path="res://engine/anim/monster_attack/monster_attack.tres" id="CommonAttack"]
+[ext_resource type="AnimationLibrary" uid="uid://cbpvf60glq6ok" path="res://engine/anim/monster_attack_effect/monster_attack_effect.tres" id="CommonEffect"]
+[ext_resource type="PackedScene" uid="uid://y2rjaxrmbeb5" path="res://engine/anim/monster_attack_effect/monster_attack_effect.tscn" id="EffectComponent"]
+[ext_resource type="Texture2D" uid="uid://bmsi3b1bh6y0e" path="res://content/monsters/species/monster_017/monster_017.webp" id="MergedTexture"]
+[ext_resource type="PackedScene" uid="uid://bt40p1xf6ellv" path="res://engine/anim/actor_shadow/actor_shadow.tscn" id="ShadowComponent"]
+[ext_resource type="Shader" uid="uid://bchv3mlt4yqut" path="res://engine/anim/native_blend/native_blend_mul.gdshader" id="ShadowShader_NativeBlendMul"]
+[ext_resource type="Script" uid="uid://dijurbrofw3ba" path="res://engine/anim/monster_content_view/monster_content_view.gd" id="View"]
 
 [sub_resource type="AtlasTexture" id="F_Atlas_Texture1"]
 atlas = ExtResource("MergedTexture")
@@ -171,10 +171,6 @@ region = Rect2(141, 148, 20, 20)
 atlas = ExtResource("MergedTexture")
 region = Rect2(44, 297, 26, 47)
 
-[sub_resource type="AtlasTexture" id="ShadowTexture_144_30_48_26"]
-atlas = ExtResource("AnimatedShadowSheet")
-region = Rect2(144, 30, 48, 26)
-
 [sub_resource type="ShaderMaterial" id="Shadow_Blend4"]
 shader = ExtResource("ShadowShader_NativeBlendMul")
 shader_parameter/native_mode = 20
@@ -184,6 +180,10 @@ shader_parameter/native_gray_channels = Vector3(1, 1, 1)
 shader_parameter/grayscale = false
 shader_parameter/fill = false
 shader_parameter/tint = Vector4(1, 1, 1, 1)
+
+[sub_resource type="AtlasTexture" id="ShadowTexture_144_30_48_26"]
+atlas = ExtResource("AnimatedShadowSheet")
+region = Rect2(144, 30, 48, 26)
 
 [sub_resource type="Animation" id="awakened_attack_0"]
 resource_name = "action_003_attack"

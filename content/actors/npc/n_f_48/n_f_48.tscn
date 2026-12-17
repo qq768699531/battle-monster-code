@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://b8wcva674ein5"]
 
-[ext_resource type="PackedScene" path="res://engine/anim/actor_shadow/actor_shadow.tscn" id="CommonActorShadow"]
-[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_add.gdshader" id="NativeBlendAdd"]
-[ext_resource type="Texture2D" path="res://content/actors/npc/n_f_48/n_f_48.webp" id="Sheet_npc_n_f_48"]
+[ext_resource type="PackedScene" uid="uid://bt40p1xf6ellv" path="res://engine/anim/actor_shadow/actor_shadow.tscn" id="CommonActorShadow"]
+[ext_resource type="Shader" uid="uid://du33rbdhc50d0" path="res://engine/anim/native_blend/native_blend_add.gdshader" id="NativeBlendAdd"]
+[ext_resource type="Texture2D" uid="uid://0i030c2hs1m7" path="res://content/actors/npc/n_f_48/n_f_48.webp" id="Sheet_npc_n_f_48"]
 
 [sub_resource type="AtlasTexture" id="Atlas_Texture1"]
 atlas = ExtResource("Sheet_npc_n_f_48")

@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dgvreautindv7"]
 
-[ext_resource type="PackedScene" path="res://engine/ui/monster_thumbnail/monster_thumbnail.tscn" id="monster"]
-[ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
-[ext_resource type="Script" path="res://game/battle/combat/party_card/party_card.gd" id="script"]
+[ext_resource type="PackedScene" uid="uid://b1l1wrl2qaxyr" path="res://engine/ui/monster_thumbnail/monster_thumbnail.tscn" id="monster"]
+[ext_resource type="PackedScene" uid="uid://bwhcyydhcmqdn" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
+[ext_resource type="Script" uid="uid://c2b8bhj31p05" path="res://game/battle/combat/party_card/party_card.gd" id="script"]
 [ext_resource type="PackedScene" path="res://game/battle/combat/vitals/vitals_compact.tscn" id="vitals"]
 
 [sub_resource type="Gradient" id="PortraitGradient"]
@@ -22,7 +22,7 @@ offset_bottom = 37.0
 mouse_filter = 2
 script = ExtResource("script")
 
-[node name="PortraitBackground" type="ColorRect" parent="."]
+[node name="PortraitBackground" type="ColorRect" parent="." unique_id=1523282883]
 layout_mode = 0
 offset_left = 2.0
 offset_top = 2.0
@@ -48,7 +48,7 @@ offset_right = 33.0
 offset_bottom = 33.0
 
 [node name="Vitals" parent="." unique_id=1516697361 instance=ExtResource("vitals")]
-anchors_preset = 0
+layout_mode = 0
 offset_left = 34.0
 offset_top = 18.0
 offset_right = 77.0
@@ -79,9 +79,13 @@ offset_bottom = 1.0
 mouse_filter = 2
 color = Color(1, 1, 0.333333, 1)
 
-[node name="PortraitBorder" parent="." instance=ExtResource("pixel_border_component")]
+[node name="PortraitBorder" parent="." unique_id=781813975 instance=ExtResource("pixel_border_component")]
 layout_mode = 0
+anchors_preset = 0
+anchor_right = 0.0
+anchor_bottom = 0.0
 offset_right = 35.0
 offset_bottom = 35.0
-mouse_filter = 2
+grow_horizontal = 1
+grow_vertical = 1
 border_colors = PackedColorArray(0, 0, 0, 1, 0.811765, 0.8, 0.8, 1)

@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://b70y05x2j8w0b"]
 
-[ext_resource type="Script" path="res://engine/anim/monster_animation/monster_animation.gd" id="1"]
+[ext_resource type="Script" uid="uid://dboa1f7fdr7ld" path="res://engine/anim/monster_animation/monster_animation.gd" id="1"]
 
 [node name="MonsterAnimation" type="Node2D" unique_id=932556324]
 script = ExtResource("1")

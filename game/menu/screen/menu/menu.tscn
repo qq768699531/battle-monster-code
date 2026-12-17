@@ -1,25 +1,25 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cihn3spbyqxtc"]
 
-[ext_resource type="Script" path="res://game/menu/screen/menu_view/menu_view.gd" id="1"]
-[ext_resource type="PackedScene" path="res://game/menu/status/status.tscn" id="2"]
+[ext_resource type="Script" uid="uid://qhj3gkr6eum6" path="res://game/menu/screen/menu_view/menu_view.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://cuvqvyow8wx4e" path="res://game/menu/status/status.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://game/menu/status/status_confirmation/status_confirmation.tscn" id="3"]
-[ext_resource type="PackedScene" path="res://game/menu/item/items/items.tscn" id="4"]
-[ext_resource type="PackedScene" path="res://game/menu/item/item_target/item_target_window.tscn" id="5"]
-[ext_resource type="PackedScene" path="res://game/menu/party/party.tscn" id="6"]
-[ext_resource type="PackedScene" path="res://game/menu/party/party_detail/party_detail.tscn" id="7"]
-[ext_resource type="PackedScene" path="res://game/menu/party/party_equipment/party_equipment.tscn" id="8"]
-[ext_resource type="PackedScene" path="res://game/menu/quest/quest.tscn" id="9"]
-[ext_resource type="PackedScene" path="res://game/menu/quest/quest_detail/quest_detail.tscn" id="10"]
+[ext_resource type="PackedScene" uid="uid://dovpk77thnrkq" path="res://game/menu/item/items/items.tscn" id="4"]
+[ext_resource type="PackedScene" uid="uid://6hy2gbiaqkkc" path="res://game/menu/item/item_target/item_target_window.tscn" id="5"]
+[ext_resource type="PackedScene" uid="uid://vctw7ieu43p3" path="res://game/menu/party/party.tscn" id="6"]
+[ext_resource type="PackedScene" uid="uid://6155m8hdc57j" path="res://game/menu/party/party_detail/party_detail.tscn" id="7"]
+[ext_resource type="PackedScene" uid="uid://dqukcfssc5oy3" path="res://game/menu/party/party_equipment/party_equipment.tscn" id="8"]
+[ext_resource type="PackedScene" uid="uid://dncxvunwtkbi6" path="res://game/menu/quest/quest.tscn" id="9"]
+[ext_resource type="PackedScene" uid="uid://dojg2n4vri0hx" path="res://game/menu/quest/quest_detail/quest_detail.tscn" id="10"]
 [ext_resource type="PackedScene" path="res://game/menu/world_map/world_map.tscn" id="10_world"]
-[ext_resource type="PackedScene" path="res://game/menu/options/options.tscn" id="11"]
-[ext_resource type="PackedScene" path="res://game/field/runtime/touch_controls/touch_controls.tscn" id="14"]
-[ext_resource type="PackedScene" path="res://engine/ui/menu_outline/menu_outline.tscn" id="17"]
-[ext_resource type="PackedScene" path="res://game/menu/network/network.tscn" id="19"]
-[ext_resource type="PackedScene" path="res://game/menu/item/item_discard/item_discard.tscn" id="43"]
-[ext_resource type="PackedScene" path="res://game/field/runtime/save_view/save_view.tscn" id="44_saveprompt"]
-[ext_resource type="Script" path="res://game/menu/party/party_discard/party_discard.gd" id="party_discard_script"]
-[ext_resource type="PackedScene" path="res://game/menu/screen/menu_tab/menu_tab.tscn" id="tab"]
-[ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
+[ext_resource type="PackedScene" uid="uid://djnrab4hgwq1b" path="res://game/menu/options/options.tscn" id="11"]
+[ext_resource type="PackedScene" uid="uid://ciwrhqf0u4snb" path="res://game/field/runtime/touch_controls/touch_controls.tscn" id="14"]
+[ext_resource type="PackedScene" uid="uid://0eys4tg7feb" path="res://engine/ui/menu_outline/menu_outline.tscn" id="17"]
+[ext_resource type="PackedScene" uid="uid://dvdm04c7vuu5t" path="res://game/menu/network/network.tscn" id="19"]
+[ext_resource type="PackedScene" uid="uid://b4pnwwwp7hw80" path="res://game/menu/item/item_discard/item_discard.tscn" id="43"]
+[ext_resource type="PackedScene" uid="uid://ca6rxulqjm1hj" path="res://game/field/runtime/save_view/save_view.tscn" id="44_saveprompt"]
+[ext_resource type="Script" uid="uid://cjavh2l27nfcs" path="res://game/menu/party/party_discard/party_discard.gd" id="party_discard_script"]
+[ext_resource type="PackedScene" uid="uid://bwhcyydhcmqdn" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
+[ext_resource type="PackedScene" uid="uid://cskb5jq2jyot7" path="res://game/menu/screen/menu_tab/menu_tab.tscn" id="tab"]
 
 [node name="MenuView" type="Control" unique_id=1087441342]
 visibility_layer = 2
@@ -51,11 +51,15 @@ mouse_filter = 2
 
 [node name="BodyEdge" parent="Frame" unique_id=1662556110 instance=ExtResource("pixel_border_component")]
 layout_mode = 0
+anchors_preset = 0
+anchor_right = 0.0
+anchor_bottom = 0.0
 offset_left = 89.0
 offset_top = 46.0
 offset_right = 311.0
 offset_bottom = 225.0
-mouse_filter = 2
+grow_horizontal = 1
+grow_vertical = 1
 bg_color = Color(0, 0, 0, 0)
 border_color = Color(1, 1, 1, 1)
 inset_corners = false
@@ -95,18 +99,23 @@ offset_bottom = 236.0
 mouse_filter = 2
 
 [node name="status" parent="." unique_id=644992935 instance=ExtResource("2")]
-anchors_preset = 0
+layout_mode = 0
 
 [node name="status_confirmation" parent="." unique_id=1970819635 instance=ExtResource("3")]
-anchors_preset = 0
+layout_mode = 0
 
 [node name="items" parent="." unique_id=637923456 instance=ExtResource("4")]
 layout_mode = 0
 
 [node name="item_target" parent="." unique_id=139666437 instance=ExtResource("5")]
 layout_mode = 0
+anchors_preset = 0
+anchor_right = 0.0
+anchor_bottom = 0.0
 offset_right = 400.0
 offset_bottom = 240.0
+grow_horizontal = 1
+grow_vertical = 1
 mouse_filter = 2
 
 [node name="item_discard" parent="." unique_id=139666438 instance=ExtResource("43")]
@@ -118,8 +127,13 @@ layout_mode = 0
 
 [node name="party_detail" parent="." unique_id=483934284 instance=ExtResource("7")]
 layout_mode = 0
+anchors_preset = 0
+anchor_right = 0.0
+anchor_bottom = 0.0
 offset_right = 400.0
 offset_bottom = 240.0
+grow_horizontal = 1
+grow_vertical = 1
 
 [node name="party_equipment" parent="." unique_id=1745652259 instance=ExtResource("8")]
 layout_mode = 0
@@ -135,7 +149,7 @@ layout_mode = 0
 layout_mode = 0
 
 [node name="world_map" parent="." unique_id=2034817365 instance=ExtResource("10_world")]
-anchors_preset = 0
+layout_mode = 0
 offset_right = 400.0
 offset_bottom = 240.0
 mouse_filter = 2
@@ -210,6 +224,8 @@ anchor_right = 0.0
 anchor_bottom = 0.0
 offset_right = 400.0
 offset_bottom = 240.0
+grow_horizontal = 1
+grow_vertical = 1
 mouse_filter = 0
 
 [node name="TouchControls" parent="." unique_id=242083043 instance=ExtResource("14")]

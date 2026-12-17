@@ -1,20 +1,20 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bhttipm2l0hag"]
 
-[ext_resource type="PackedScene" path="res://game/menu/item/item_cell/item_cell.tscn" id="item"]
-[ext_resource type="Shader" path="res://engine/ui/number/native_number_palette.gdshader" id="key"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
-[ext_resource type="PackedScene" path="res://game/menu/status/status_metric/status_metric.tscn" id="metric"]
-[ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="num_top"]
-[ext_resource type="Texture2D" path="res://engine/ui/party_heading/party_heading.webp" id="part_party_heading"]
-[ext_resource type="Texture2D" path="res://engine/ui/window_frame/window_frame_004.webp" id="part_rarity_bar"]
-[ext_resource type="Texture2D" path="res://engine/ui/stat_icon/stat_icon.webp" id="part_stat_icon"]
-[ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
-[ext_resource type="Script" path="res://game/menu/status/status_monster/status_monster.gd" id="script"]
-[ext_resource type="PackedScene" path="res://engine/ui/scrolling_label/scrolling_label.tscn" id="scroll_label"]
-[ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
-[ext_resource type="Texture2D" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
-[ext_resource type="PackedScene" path="res://game/menu/status/status_skill/status_skill_compact.tscn" id="skill"]
-[ext_resource type="Texture2D" path="res://engine/ui/window_frame/slot_filled.tres" id="slot_filled"]
+[ext_resource type="PackedScene" uid="uid://dy4p8erfubjgf" path="res://game/menu/item/item_cell/item_cell.tscn" id="item"]
+[ext_resource type="Shader" uid="uid://b2l1xn4om2mik" path="res://engine/ui/number/native_number_palette.gdshader" id="key"]
+[ext_resource type="PackedScene" uid="uid://bo4krl0le6cad" path="res://engine/ui/native_label/native_label.tscn" id="label"]
+[ext_resource type="PackedScene" uid="uid://col7ti7t23yb6" path="res://game/menu/status/status_metric/status_metric.tscn" id="metric"]
+[ext_resource type="PackedScene" uid="uid://cxub8ik57qttf" path="res://engine/ui/number/number_top.tscn" id="num_top"]
+[ext_resource type="Texture2D" uid="uid://c6gb52k1rj4pe" path="res://engine/ui/party_heading/party_heading.webp" id="part_party_heading"]
+[ext_resource type="Texture2D" uid="uid://dyto3qab85jx0" path="res://engine/ui/window_frame/window_frame_004.webp" id="part_rarity_bar"]
+[ext_resource type="Texture2D" uid="uid://bjbpt6rex21fw" path="res://engine/ui/stat_icon/stat_icon.webp" id="part_stat_icon"]
+[ext_resource type="PackedScene" uid="uid://bwhcyydhcmqdn" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
+[ext_resource type="Script" uid="uid://j6ydhcl65qa4" path="res://game/menu/status/status_monster/status_monster.gd" id="script"]
+[ext_resource type="PackedScene" uid="uid://c6fd3krfbva3u" path="res://engine/ui/scrolling_label/scrolling_label.tscn" id="scroll_label"]
+[ext_resource type="Texture2D" uid="uid://dkfj23yopccmx" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
+[ext_resource type="Texture2D" uid="uid://bc2lgfc87nfad" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
+[ext_resource type="PackedScene" uid="uid://b8ydv4iui6hto" path="res://game/menu/status/status_skill/status_skill_compact.tscn" id="skill"]
+[ext_resource type="Texture2D" uid="uid://dop1islcbarld" path="res://engine/ui/window_frame/slot_filled.tres" id="slot_filled"]
 
 [sub_resource type="AtlasTexture" id="Common"]
 atlas = ExtResource("part_rarity_bar")
@@ -390,10 +390,14 @@ texture = SubResource("Wind")
 
 [node name="Border" parent="Vitals" unique_id=1428858491 instance=ExtResource("pixel_border_component")]
 layout_mode = 0
+anchors_preset = 0
+anchor_right = 0.0
+anchor_bottom = 0.0
 offset_top = 1.0
 offset_right = 15.0
 offset_bottom = 16.0
-mouse_filter = 2
+grow_horizontal = 1
+grow_vertical = 1
 bg_color = Color(0, 0, 0, 0)
 border_color = Color(0, 0, 0, 1)
 

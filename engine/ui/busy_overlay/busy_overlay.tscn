@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bd61ek2oujpaq"]
 
 [ext_resource type="PackedScene" path="res://engine/ui/confirm_box/confirm_box.tscn" id="box"]
-[ext_resource type="Script" path="res://engine/ui/busy_overlay/busy_overlay.gd" id="script"]
+[ext_resource type="Script" uid="uid://clty7mh016mlr" path="res://engine/ui/busy_overlay/busy_overlay.gd" id="script"]
 
 [sub_resource type="Animation" id="activity"]
 resource_name = "activity"
@@ -47,7 +47,7 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="Message" parent="Blocker" unique_id=206711851 instance=ExtResource("box")]
-anchors_preset = 0
+layout_mode = 0
 
 [node name="Activity" type="AnimationPlayer" parent="." unique_id=1480191911]
 libraries/ = SubResource("library")

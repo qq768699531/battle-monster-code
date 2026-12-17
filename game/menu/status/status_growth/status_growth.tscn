@@ -1,9 +1,9 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://c2icegqmmn18b"]
 
-[ext_resource type="Shader" path="res://engine/ui/number/native_number_palette.gdshader" id="2"]
-[ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="num_top"]
-[ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
-[ext_resource type="Script" path="res://game/menu/status/status_growth/status_growth.gd" id="script"]
+[ext_resource type="Shader" uid="uid://b2l1xn4om2mik" path="res://engine/ui/number/native_number_palette.gdshader" id="2"]
+[ext_resource type="PackedScene" uid="uid://cxub8ik57qttf" path="res://engine/ui/number/number_top.tscn" id="num_top"]
+[ext_resource type="PackedScene" uid="uid://bwhcyydhcmqdn" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
+[ext_resource type="Script" uid="uid://dh4uhbeb013t" path="res://game/menu/status/status_growth/status_growth.gd" id="script"]
 
 [sub_resource type="ShaderMaterial" id="NumberPalette"]
 shader = ExtResource("2")

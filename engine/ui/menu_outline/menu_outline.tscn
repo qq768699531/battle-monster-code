@@ -1,4 +1,4 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://0eys4tg7feb"]
 
 [ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
 
@@ -11,8 +11,8 @@ mouse_filter = 2
 
 [node name="Outer" parent="." unique_id=371379107 instance=ExtResource("pixel_border_component")]
 layout_mode = 0
-anchor_right = 1.0
-anchor_bottom = 1.0
-mouse_filter = 2
+anchors_preset = 0
+grow_horizontal = 1
+grow_vertical = 1
 border_color = Color(0, 0, 0, 1)
 border_colors = PackedColorArray(0, 0, 0, 1, 0, 0, 0, 1, 0.72549, 0.72549, 0.72549, 1)

@@ -1,9 +1,9 @@
-[gd_resource type="TileSet" format=3]
+[gd_resource type="TileSet" format=3 uid="uid://dj6701p7qx5rc"]
 
-[ext_resource type="Texture2D" path="res://content/maps/m6/m6_0.webp" id="1_sudbd"]
-[ext_resource type="Texture2D" path="res://content/maps/m6/m6_1.webp" id="2_vo3tu"]
-[ext_resource type="Texture2D" path="res://content/maps/m6/m6_2.webp" id="3_w1lej"]
-[ext_resource type="Texture2D" path="res://content/maps/m6/m6_3.webp" id="4_yav7j"]
+[ext_resource type="Texture2D" uid="uid://deqguh4vfakf2" path="res://content/maps/m6/m6_0.webp" id="1_sudbd"]
+[ext_resource type="Texture2D" uid="uid://dfgdif046npyf" path="res://content/maps/m6/m6_1.webp" id="2_vo3tu"]
+[ext_resource type="Texture2D" uid="uid://cfdrgyk8b4ub6" path="res://content/maps/m6/m6_2.webp" id="3_w1lej"]
+[ext_resource type="Texture2D" uid="uid://tc3hl654su80" path="res://content/maps/m6/m6_3.webp" id="4_yav7j"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_fs4ln"]
 resource_name = "map/m6_0/frame-000"

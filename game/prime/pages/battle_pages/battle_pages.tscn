@@ -1,15 +1,15 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://b00dq352xv6dl"]
 
-[ext_resource type="Script" path="res://game/prime/pages/battle_pages/battle_pages.gd" id="1"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="2"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="3"]
-[ext_resource type="PackedScene" path="res://game/prime/pages/battle_pages/challenge_view.tscn" id="6"]
-[ext_resource type="PackedScene" path="res://game/prime/pages/battle_pages/battle_team.tscn" id="7"]
-[ext_resource type="PackedScene" path="res://game/prime/pages/id_input/id_input.tscn" id="input"]
-[ext_resource type="PackedScene" path="res://engine/ui/icon_scroll_list/icon_scroll_list.tscn" id="list"]
-[ext_resource type="PackedScene" path="res://game/prime/pages/battle_pages/battle_log_row.tscn" id="log_row"]
-[ext_resource type="PackedScene" path="res://engine/ui/icon_triplet_row/icon_triplet_row.tscn" id="row"]
-[ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="sheet"]
+[ext_resource type="Script" uid="uid://dx3ae32bh5kra" path="res://game/prime/pages/battle_pages/battle_pages.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://c7f2aowxfsohv" path="res://engine/ui/window_transition/window_transition.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://bo4krl0le6cad" path="res://engine/ui/native_label/native_label.tscn" id="3"]
+[ext_resource type="PackedScene" uid="uid://bm6jre0pdvvxt" path="res://game/prime/pages/battle_pages/challenge_view.tscn" id="6"]
+[ext_resource type="PackedScene" uid="uid://m78ajytpfpvq" path="res://game/prime/pages/battle_pages/battle_team.tscn" id="7"]
+[ext_resource type="PackedScene" uid="uid://ckowdw63bdihb" path="res://game/prime/pages/id_input/id_input.tscn" id="input"]
+[ext_resource type="PackedScene" uid="uid://ykm8x550bns2" path="res://engine/ui/icon_scroll_list/icon_scroll_list.tscn" id="list"]
+[ext_resource type="PackedScene" uid="uid://dygjdssjlo77e" path="res://game/prime/pages/battle_pages/battle_log_row.tscn" id="log_row"]
+[ext_resource type="PackedScene" uid="uid://iwgmqtvf2i1y" path="res://engine/ui/icon_triplet_row/icon_triplet_row.tscn" id="row"]
+[ext_resource type="Texture2D" uid="uid://dkfj23yopccmx" path="res://game/battle/presentation/hud/ui_battle.webp" id="sheet"]
 
 [sub_resource type="AtlasTexture" id="RankingBattle"]
 atlas = ExtResource("sheet")
@@ -37,6 +37,10 @@ ranking_heading = SubResource("RankingBattle")
 log_heading = SubResource("BattleLog")
 
 [node name="Frame" parent="." unique_id=922525428 instance=ExtResource("2")]
+offset_left = 172.0
+offset_top = 14.0
+offset_right = 400.0
+offset_bottom = 226.0
 window_size = Vector2i(228, 212)
 
 [node name="Bounds" type="Control" parent="." unique_id=1840041215]
@@ -135,14 +139,14 @@ offset_right = 205.0
 offset_bottom = 53.0
 
 [node name="TargetOwn" parent="Bounds/BodyClip/Body" unique_id=1224536686 instance=ExtResource("7")]
-anchors_preset = 0
+layout_mode = 0
 offset_left = 8.0
 offset_top = 28.0
 offset_right = 220.0
 offset_bottom = 104.0
 
 [node name="TargetOpponent" parent="Bounds/BodyClip/Body" unique_id=280397224 instance=ExtResource("7")]
-anchors_preset = 0
+layout_mode = 0
 offset_left = 8.0
 offset_top = 112.0
 offset_right = 220.0
@@ -150,7 +154,7 @@ offset_bottom = 188.0
 enemy = true
 
 [node name="Challenge" parent="Bounds/BodyClip/Body" unique_id=762827581 instance=ExtResource("6")]
-anchors_preset = 0
+layout_mode = 0
 offset_left = 8.0
 offset_top = 24.0
 offset_right = 220.0

@@ -1,9 +1,9 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://djy3rximonx1y"]
 
-[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
-[ext_resource type="PackedScene" path="res://engine/ui/animated_icon_summary/animated_icon_summary.tscn" id="member"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="panel"]
-[ext_resource type="Script" path="res://engine/ui/team_preview/team_preview.gd" id="script"]
+[ext_resource type="PackedScene" uid="uid://bo4krl0le6cad" path="res://engine/ui/native_label/native_label.tscn" id="label"]
+[ext_resource type="PackedScene" uid="uid://crd3oqr54ynnx" path="res://engine/ui/animated_icon_summary/animated_icon_summary.tscn" id="member"]
+[ext_resource type="PackedScene" uid="uid://diiyepuiwluu7" path="res://engine/ui/native_panel/native_panel.tscn" id="panel"]
+[ext_resource type="Script" uid="uid://b325qjgu34ox2" path="res://engine/ui/team_preview/team_preview.gd" id="script"]
 
 [node name="TeamPreview" type="Control" unique_id=1101645790]
 texture_filter = 1
@@ -27,6 +27,8 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 offset_right = 0.0
 offset_bottom = 0.0
+grow_horizontal = 2
+grow_vertical = 2
 
 [node name="Icon" type="TextureRect" parent="UserTab" unique_id=347047667]
 layout_mode = 0
@@ -50,6 +52,8 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 offset_right = 0.0
 offset_bottom = 0.0
+grow_horizontal = 2
+grow_vertical = 2
 
 [node name="Icon" type="TextureRect" parent="EnemyTab" unique_id=650003216]
 layout_mode = 0
@@ -64,6 +68,8 @@ layout_mode = 0
 offset_top = 12.0
 offset_right = 212.0
 offset_bottom = 76.0
+grow_horizontal = 1
+grow_vertical = 1
 
 [node name="RankBacking" type="ColorRect" parent="." unique_id=1172644629]
 layout_mode = 0
@@ -80,6 +86,8 @@ offset_left = 2.0
 offset_top = 14.0
 offset_right = 210.0
 offset_bottom = 30.0
+grow_horizontal = 1
+grow_vertical = 1
 bg_color = Color(0, 0, 0, 0)
 
 [node name="Rank" parent="." unique_id=926440130 instance=ExtResource("label")]
@@ -104,6 +112,8 @@ offset_left = 2.0
 offset_top = 31.0
 offset_right = 210.0
 offset_bottom = 47.0
+grow_horizontal = 1
+grow_vertical = 1
 
 [node name="LeftStat" parent="." unique_id=1570958629 instance=ExtResource("label")]
 layout_mode = 0

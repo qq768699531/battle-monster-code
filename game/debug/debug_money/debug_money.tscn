@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bc58uytlacmp8"]
 
-[ext_resource type="PackedScene" path="res://engine/ui/number_select/number_select.tscn" id="dialog"]
-[ext_resource type="PackedScene" path="res://engine/ui/touch_number_pad/touch_number_pad.tscn" id="pad"]
-[ext_resource type="Script" path="res://game/debug/debug_money/debug_money.gd" id="script"]
+[ext_resource type="PackedScene" uid="uid://bcwhelhslvu34" path="res://engine/ui/number_select/number_select.tscn" id="dialog"]
+[ext_resource type="PackedScene" uid="uid://b4qwirlopmomo" path="res://engine/ui/touch_number_pad/touch_number_pad.tscn" id="pad"]
+[ext_resource type="Script" uid="uid://do07w8vsq2er8" path="res://game/debug/debug_money/debug_money.gd" id="script"]
 
 [node name="DebugMoney" type="Control" unique_id=412092696]
 visible = false

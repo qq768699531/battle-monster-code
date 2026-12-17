@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://beyxakamdmijs"]
 
-[ext_resource type="Script" path="res://tests/performance/battle_frame_measure.gd" id="1"]
+[ext_resource type="Script" uid="uid://dqxj67p5xn0pi" path="res://tests/performance/battle_frame_measure.gd" id="1"]
 
 [node name="BattleFrameMeasure" type="Node" unique_id=2125192088]
 script = ExtResource("1")

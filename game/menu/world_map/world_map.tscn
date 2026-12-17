@@ -1,9 +1,9 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://fejgv3dco7by"]
 
 [ext_resource type="PackedScene" path="res://game/menu/world_map/world_map_canvas/world_map_canvas.tscn" id="canvas"]
-[ext_resource type="Script" path="res://game/menu/world_map/world_map.gd" id="script"]
-[ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
+[ext_resource type="Script" uid="uid://devy0olowd5mj" path="res://game/menu/world_map/world_map.gd" id="script"]
+[ext_resource type="Texture2D" uid="uid://dkfj23yopccmx" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
+[ext_resource type="PackedScene" uid="uid://c7f2aowxfsohv" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 
 [sub_resource type="AtlasTexture" id="Atlas_title"]
 atlas = ExtResource("Sheet_common_ui_battle")
@@ -76,6 +76,8 @@ title_icon = SubResource("Title")
 
 [node name="Window" parent="." unique_id=596880645 instance=ExtResource("window")]
 layout_mode = 0
+offset_top = 16.0
+offset_bottom = 224.0
 header_height = 12
 side_width = 12
 window_size = Vector2i(228, 208)
@@ -107,7 +109,7 @@ libraries/ = SubResource("CameraMoveLibrary")
 libraries/ = SubResource("PhaseLibrary")
 
 [node name="Canvas" parent="Body/Viewport" unique_id=1118233549 instance=ExtResource("canvas")]
-anchors_preset = 0
+layout_mode = 0
 
 [node name="Overview" type="TextureRect" parent="Body/Viewport" unique_id=878054374]
 texture_filter = 1

@@ -1,18 +1,18 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dly1nv433fy7p"]
 
-[ext_resource type="PackedScene" path="res://engine/ui/item_icon/item_icon.tscn" id="item_icon"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
-[ext_resource type="PackedScene" path="res://engine/anim/monster_animation/monster_animation.tscn" id="monster"]
-[ext_resource type="PackedScene" path="res://engine/ui/number/number_compact.tscn" id="num_compact"]
-[ext_resource type="PackedScene" path="res://engine/ui/number/number_default.tscn" id="num_default"]
-[ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="num_top"]
-[ext_resource type="Texture2D" path="res://engine/ui/gold_icon/gold_icon.webp" id="part_gold_icon"]
-[ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
-[ext_resource type="Script" path="res://game/battle/presentation/result/result.gd" id="script"]
-[ext_resource type="PackedScene" path="res://engine/ui/scrollbar/scrollbar.tscn" id="scroll"]
-[ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
-[ext_resource type="Texture2D" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
+[ext_resource type="PackedScene" uid="uid://clonouqaeqxnn" path="res://engine/ui/item_icon/item_icon.tscn" id="item_icon"]
+[ext_resource type="PackedScene" uid="uid://bo4krl0le6cad" path="res://engine/ui/native_label/native_label.tscn" id="label"]
+[ext_resource type="PackedScene" uid="uid://b70y05x2j8w0b" path="res://engine/anim/monster_animation/monster_animation.tscn" id="monster"]
+[ext_resource type="PackedScene" uid="uid://jj2mmyxrg2ks" path="res://engine/ui/number/number_compact.tscn" id="num_compact"]
+[ext_resource type="PackedScene" uid="uid://b6ne6ttwlglln" path="res://engine/ui/number/number_default.tscn" id="num_default"]
+[ext_resource type="PackedScene" uid="uid://cxub8ik57qttf" path="res://engine/ui/number/number_top.tscn" id="num_top"]
+[ext_resource type="Texture2D" uid="uid://c5vq52ltudlrn" path="res://engine/ui/gold_icon/gold_icon.webp" id="part_gold_icon"]
+[ext_resource type="PackedScene" uid="uid://bwhcyydhcmqdn" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
+[ext_resource type="Script" uid="uid://bedrqedt83qfv" path="res://game/battle/presentation/result/result.gd" id="script"]
+[ext_resource type="PackedScene" uid="uid://c4pckrle21m7v" path="res://engine/ui/scrollbar/scrollbar.tscn" id="scroll"]
+[ext_resource type="Texture2D" uid="uid://dkfj23yopccmx" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
+[ext_resource type="Texture2D" uid="uid://bc2lgfc87nfad" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
+[ext_resource type="PackedScene" uid="uid://c7f2aowxfsohv" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 
 [sub_resource type="Animation" id="GainProgress"]
 resource_name = "gain"
@@ -172,7 +172,7 @@ offset_right = 218.0
 offset_bottom = 24.0
 mouse_filter = 2
 
-[node name="Background" type="ColorRect" parent="Body/Row0"]
+[node name="Background" type="ColorRect" parent="Body/Row0" unique_id=1291612921]
 layout_mode = 0
 offset_left = 1.0
 offset_top = 1.0
@@ -195,9 +195,13 @@ position = Vector2(12, 31)
 
 [node name="Box" parent="Body/Row0" unique_id=1344784721 instance=ExtResource("pixel_border_component")]
 layout_mode = 0
+anchors_preset = 0
+anchor_right = 0.0
+anchor_bottom = 0.0
 offset_right = 24.0
 offset_bottom = 24.0
-mouse_filter = 2
+grow_horizontal = 1
+grow_vertical = 1
 border_color = Color(0, 0, 0, 1)
 
 [node name="Name" parent="Body/Row0" unique_id=807195512 instance=ExtResource("label")]
@@ -244,11 +248,15 @@ color = Color(0.992157, 0.772549, 0.0117647, 1)
 
 [node name="Outline" parent="Body/Row0/Gage" unique_id=1258233554 instance=ExtResource("pixel_border_component")]
 layout_mode = 0
+anchors_preset = 0
+anchor_right = 0.0
+anchor_bottom = 0.0
 offset_left = 12.0
 offset_top = 2.0
 offset_right = 126.0
 offset_bottom = 7.0
-mouse_filter = 2
+grow_horizontal = 1
+grow_vertical = 1
 bg_color = Color(0, 0, 0, 0)
 border_color = Color(0, 0, 0, 1)
 
@@ -298,7 +306,7 @@ offset_right = 218.0
 offset_bottom = 24.0
 mouse_filter = 2
 
-[node name="Background" type="ColorRect" parent="Body/Row1"]
+[node name="Background" type="ColorRect" parent="Body/Row1" unique_id=996656994]
 layout_mode = 0
 offset_left = 1.0
 offset_top = 1.0
@@ -321,9 +329,13 @@ position = Vector2(12, 31)
 
 [node name="Box" parent="Body/Row1" unique_id=858991115 instance=ExtResource("pixel_border_component")]
 layout_mode = 0
+anchors_preset = 0
+anchor_right = 0.0
+anchor_bottom = 0.0
 offset_right = 24.0
 offset_bottom = 24.0
-mouse_filter = 2
+grow_horizontal = 1
+grow_vertical = 1
 border_color = Color(0, 0, 0, 1)
 
 [node name="Name" parent="Body/Row1" unique_id=138550619 instance=ExtResource("label")]
@@ -370,11 +382,15 @@ color = Color(0.992157, 0.772549, 0.0117647, 1)
 
 [node name="Outline" parent="Body/Row1/Gage" unique_id=279194915 instance=ExtResource("pixel_border_component")]
 layout_mode = 0
+anchors_preset = 0
+anchor_right = 0.0
+anchor_bottom = 0.0
 offset_left = 12.0
 offset_top = 2.0
 offset_right = 126.0
 offset_bottom = 7.0
-mouse_filter = 2
+grow_horizontal = 1
+grow_vertical = 1
 bg_color = Color(0, 0, 0, 0)
 border_color = Color(0, 0, 0, 1)
 
@@ -424,7 +440,7 @@ offset_right = 218.0
 offset_bottom = 24.0
 mouse_filter = 2
 
-[node name="Background" type="ColorRect" parent="Body/Row2"]
+[node name="Background" type="ColorRect" parent="Body/Row2" unique_id=669971409]
 layout_mode = 0
 offset_left = 1.0
 offset_top = 1.0
@@ -447,9 +463,13 @@ position = Vector2(12, 31)
 
 [node name="Box" parent="Body/Row2" unique_id=1730127561 instance=ExtResource("pixel_border_component")]
 layout_mode = 0
+anchors_preset = 0
+anchor_right = 0.0
+anchor_bottom = 0.0
 offset_right = 24.0
 offset_bottom = 24.0
-mouse_filter = 2
+grow_horizontal = 1
+grow_vertical = 1
 border_color = Color(0, 0, 0, 1)
 
 [node name="Name" parent="Body/Row2" unique_id=1824448946 instance=ExtResource("label")]
@@ -496,11 +516,15 @@ color = Color(0.992157, 0.772549, 0.0117647, 1)
 
 [node name="Outline" parent="Body/Row2/Gage" unique_id=1806358513 instance=ExtResource("pixel_border_component")]
 layout_mode = 0
+anchors_preset = 0
+anchor_right = 0.0
+anchor_bottom = 0.0
 offset_left = 12.0
 offset_top = 2.0
 offset_right = 126.0
 offset_bottom = 7.0
-mouse_filter = 2
+grow_horizontal = 1
+grow_vertical = 1
 bg_color = Color(0, 0, 0, 0)
 border_color = Color(0, 0, 0, 1)
 
@@ -550,7 +574,7 @@ offset_right = 218.0
 offset_bottom = 24.0
 mouse_filter = 2
 
-[node name="Background" type="ColorRect" parent="Body/Row3"]
+[node name="Background" type="ColorRect" parent="Body/Row3" unique_id=1950745774]
 layout_mode = 0
 offset_left = 1.0
 offset_top = 1.0
@@ -573,9 +597,13 @@ position = Vector2(12, 31)
 
 [node name="Box" parent="Body/Row3" unique_id=1137518664 instance=ExtResource("pixel_border_component")]
 layout_mode = 0
+anchors_preset = 0
+anchor_right = 0.0
+anchor_bottom = 0.0
 offset_right = 24.0
 offset_bottom = 24.0
-mouse_filter = 2
+grow_horizontal = 1
+grow_vertical = 1
 border_color = Color(0, 0, 0, 1)
 
 [node name="Name" parent="Body/Row3" unique_id=670564377 instance=ExtResource("label")]
@@ -622,11 +650,15 @@ color = Color(0.992157, 0.772549, 0.0117647, 1)
 
 [node name="Outline" parent="Body/Row3/Gage" unique_id=1146115145 instance=ExtResource("pixel_border_component")]
 layout_mode = 0
+anchors_preset = 0
+anchor_right = 0.0
+anchor_bottom = 0.0
 offset_left = 12.0
 offset_top = 2.0
 offset_right = 126.0
 offset_bottom = 7.0
-mouse_filter = 2
+grow_horizontal = 1
+grow_vertical = 1
 bg_color = Color(0, 0, 0, 0)
 border_color = Color(0, 0, 0, 1)
 

@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="FoodRecipes" format=3]
+[gd_resource type="Resource" script_class="FoodRecipes" format=3 uid="uid://c4qhsjhag6axe"]
 
-[ext_resource type="Script" path="res://game/field/shops/food_recipes/food_recipes.gd" id="1_food_recipes"]
+[ext_resource type="Script" uid="uid://dr44i232u4i07" path="res://game/field/shops/food_recipes/food_recipes.gd" id="1_food_recipes"]
 
 [resource]
 script = ExtResource("1_food_recipes")

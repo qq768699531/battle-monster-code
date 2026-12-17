@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://ykm8x550bns2"]
 
 [ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="panel"]
-[ext_resource type="Script" path="res://engine/ui/icon_scroll_list/icon_scroll_list.gd" id="script"]
+[ext_resource type="Script" uid="uid://dsj317kisuqkj" path="res://engine/ui/icon_scroll_list/icon_scroll_list.gd" id="script"]
 [ext_resource type="PackedScene" path="res://engine/ui/scrollbar/scrollbar.tscn" id="scrollbar"]
 
 [node name="IconScrollList" type="Control" unique_id=1854675905]
@@ -13,12 +13,14 @@ mouse_filter = 2
 script = ExtResource("script")
 
 [node name="Frame" parent="." unique_id=1675206298 instance=ExtResource("panel")]
-anchors_preset = 0
+layout_mode = 1
+anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_right = 0.0
 offset_bottom = 0.0
-border_colors = PackedColorArray()
+grow_horizontal = 1
+grow_vertical = 1
 bg_color = Color(0, 0, 0, 0.3)
 
 [node name="Content" type="Control" parent="." unique_id=1216750347]
@@ -47,7 +49,8 @@ mouse_filter = 2
 theme_override_constants/separation = 2
 
 [node name="Scrollbar" parent="Content" unique_id=1838403680 instance=ExtResource("scrollbar")]
-anchors_preset = 0
+layout_mode = 1
+anchors_preset = 11
 anchor_left = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0

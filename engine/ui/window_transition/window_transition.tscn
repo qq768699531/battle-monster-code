@@ -1,9 +1,9 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://c7f2aowxfsohv"]
 
-[ext_resource type="PackedScene" path="res://engine/ui/window_footer/window_footer.tscn" id="footer"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
-[ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
-[ext_resource type="Script" path="res://engine/ui/window_transition/window_transition.gd" id="script"]
+[ext_resource type="PackedScene" uid="uid://dfd6mo0hd8qth" path="res://engine/ui/window_footer/window_footer.tscn" id="footer"]
+[ext_resource type="PackedScene" uid="uid://bo4krl0le6cad" path="res://engine/ui/native_label/native_label.tscn" id="label"]
+[ext_resource type="PackedScene" uid="uid://bwhcyydhcmqdn" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
+[ext_resource type="Script" uid="uid://cu6qykcrim1lg" path="res://engine/ui/window_transition/window_transition.gd" id="script"]
 
 [sub_resource type="Animation" id="Animation_r3ls7"]
 resource_name = "close"
@@ -100,8 +100,9 @@ tracks/7/path = NodePath("Bounds:anchor_top")
 tracks/7/interp = 1
 tracks/7/loop_wrap = true
 tracks/7/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
-"points": PackedFloat32Array(0, -0.018215, 0, 0.018215, 0, 0, -0.018215, 0, 0.018215, 0, 0.5, -0.018215, 0, 0.018215, 0, 0.5, -0.018215, 0, 0.018215, 0)
+"handle_modes": PackedInt32Array(0, 0, 0, 0),
+"points": PackedFloat32Array(0, -0.018215, 0, 0.018215, 0, 0, -0.018215, 0, 0.018215, 0, 0.5, -0.018215, 0, 0.018215, 0, 0.5, -0.018215, 0, 0.018215, 0),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15)
 }
 tracks/8/type = "bezier"
 tracks/8/imported = false
@@ -110,8 +111,9 @@ tracks/8/path = NodePath("Bounds:anchor_bottom")
 tracks/8/interp = 1
 tracks/8/loop_wrap = true
 tracks/8/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
-"points": PackedFloat32Array(1, -0.018215, 0, 0.018215, 0, 1, -0.018215, 0, 0.018215, 0, 0.5, -0.018215, 0, 0.018215, 0, 0.5, -0.018215, 0, 0.018215, 0)
+"handle_modes": PackedInt32Array(0, 0, 0, 0),
+"points": PackedFloat32Array(1, -0.018215, 0, 0.018215, 0, 1, -0.018215, 0, 0.018215, 0, 0.5, -0.018215, 0, 0.018215, 0, 0.5, -0.018215, 0, 0.018215, 0),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15)
 }
 tracks/9/type = "bezier"
 tracks/9/imported = false
@@ -120,8 +122,9 @@ tracks/9/path = NodePath("Bounds:offset_top")
 tracks/9/interp = 1
 tracks/9/loop_wrap = true
 tracks/9/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
-"points": PackedFloat32Array(0, -0.018215, 0, 0.018215, 0, -6, -0.018215, 0, 0.018215, 0, -11, -0.018215, 0, 0.018215, 0, -11, -0.018215, 0, 0.018215, 0)
+"handle_modes": PackedInt32Array(0, 0, 0, 0),
+"points": PackedFloat32Array(0, -0.018215, 0, 0.018215, 0, -6, -0.018215, 0, 0.018215, 0, -11, -0.018215, 0, 0.018215, 0, -11, -0.018215, 0, 0.018215, 0),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15)
 }
 tracks/10/type = "bezier"
 tracks/10/imported = false
@@ -130,137 +133,9 @@ tracks/10/path = NodePath("Bounds:offset_bottom")
 tracks/10/interp = 1
 tracks/10/loop_wrap = true
 tracks/10/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
-"points": PackedFloat32Array(0, -0.018215, 0, 0.018215, 0, 6, -0.018215, 0, 0.018215, 0, 11, -0.018215, 0, 0.018215, 0, 11, -0.018215, 0, 0.018215, 0)
-}
-
-[sub_resource type="Animation" id="Animation_hkwvs"]
-resource_name = "open"
-length = 0.15
-step = 0.05
-tracks/0/type = "value"
-tracks/0/imported = false
-tracks/0/enabled = true
-tracks/0/path = NodePath(".:phase")
-tracks/0/interp = 1
-tracks/0/loop_wrap = true
-tracks/0/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
-"transitions": PackedFloat32Array(1, 1, 1, 1),
-"update": 1,
-"values": [1, 2, 3, 4]
-}
-tracks/1/type = "value"
-tracks/1/imported = false
-tracks/1/enabled = true
-tracks/1/path = NodePath(".:transition_alpha")
-tracks/1/interp = 1
-tracks/1/loop_wrap = true
-tracks/1/keys = {
-"times": PackedFloat32Array(0, 0.05),
-"transitions": PackedFloat32Array(1, 1),
-"update": 0,
-"values": [0.5, 1.0]
-}
-tracks/2/type = "value"
-tracks/2/imported = false
-tracks/2/enabled = true
-tracks/2/path = NodePath("Bounds/Content:visible")
-tracks/2/interp = 1
-tracks/2/loop_wrap = true
-tracks/2/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [true]
-}
-tracks/3/type = "value"
-tracks/3/imported = false
-tracks/3/enabled = true
-tracks/3/path = NodePath("Bounds/Body:visible")
-tracks/3/interp = 1
-tracks/3/loop_wrap = true
-tracks/3/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [true]
-}
-tracks/4/type = "value"
-tracks/4/imported = false
-tracks/4/enabled = true
-tracks/4/path = NodePath("Bounds/Footer:visible")
-tracks/4/interp = 1
-tracks/4/loop_wrap = true
-tracks/4/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [true]
-}
-tracks/5/type = "value"
-tracks/5/imported = false
-tracks/5/enabled = true
-tracks/5/path = NodePath("Bounds:visible")
-tracks/5/interp = 1
-tracks/5/loop_wrap = true
-tracks/5/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [true]
-}
-tracks/6/type = "value"
-tracks/6/imported = false
-tracks/6/enabled = true
-tracks/6/path = NodePath("Bounds/Interior:visible")
-tracks/6/interp = 1
-tracks/6/loop_wrap = true
-tracks/6/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [true]
-}
-tracks/7/type = "bezier"
-tracks/7/imported = false
-tracks/7/enabled = true
-tracks/7/path = NodePath("Bounds:anchor_top")
-tracks/7/interp = 1
-tracks/7/loop_wrap = true
-tracks/7/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
-"points": PackedFloat32Array(0.5, -0.018215, 0, 0.018215, 0, 0.5, -0.018215, 0, 0.018215, 0, 0, -0.018215, 0, 0.018215, 0, 0, -0.018215, 0, 0.018215, 0)
-}
-tracks/8/type = "bezier"
-tracks/8/imported = false
-tracks/8/enabled = true
-tracks/8/path = NodePath("Bounds:anchor_bottom")
-tracks/8/interp = 1
-tracks/8/loop_wrap = true
-tracks/8/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
-"points": PackedFloat32Array(0.5, -0.018215, 0, 0.018215, 0, 0.5, -0.018215, 0, 0.018215, 0, 1, -0.018215, 0, 0.018215, 0, 1, -0.018215, 0, 0.018215, 0)
-}
-tracks/9/type = "bezier"
-tracks/9/imported = false
-tracks/9/enabled = true
-tracks/9/path = NodePath("Bounds:offset_top")
-tracks/9/interp = 1
-tracks/9/loop_wrap = true
-tracks/9/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
-"points": PackedFloat32Array(-11, -0.018215, 0, 0.018215, 0, -11, -0.018215, 0, 0.018215, 0, -6, -0.018215, 0, 0.018215, 0, 0, -0.018215, 0, 0.018215, 0)
-}
-tracks/10/type = "bezier"
-tracks/10/imported = false
-tracks/10/enabled = true
-tracks/10/path = NodePath("Bounds:offset_bottom")
-tracks/10/interp = 1
-tracks/10/loop_wrap = true
-tracks/10/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
-"points": PackedFloat32Array(11, -0.018215, 0, 0.018215, 0, 11, -0.018215, 0, 0.018215, 0, 6, -0.018215, 0, 0.018215, 0, 0, -0.018215, 0, 0.018215, 0)
+"handle_modes": PackedInt32Array(0, 0, 0, 0),
+"points": PackedFloat32Array(0, -0.018215, 0, 0.018215, 0, 6, -0.018215, 0, 0.018215, 0, 11, -0.018215, 0, 0.018215, 0, 11, -0.018215, 0, 0.018215, 0),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15)
 }
 
 [sub_resource type="Animation" id="close_box2"]
@@ -358,8 +233,9 @@ tracks/7/path = NodePath("Bounds:anchor_top")
 tracks/7/interp = 1
 tracks/7/loop_wrap = true
 tracks/7/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
-"points": PackedFloat32Array(0, -0.018215, 0, 0.018215, 0, 0, -0.018215, 0, 0.018215, 0, 0.5, -0.018215, 0, 0.018215, 0, 0.5, -0.018215, 0, 0.018215, 0)
+"handle_modes": PackedInt32Array(0, 0, 0, 0),
+"points": PackedFloat32Array(0, -0.018215, 0, 0.018215, 0, 0, -0.018215, 0, 0.018215, 0, 0.5, -0.018215, 0, 0.018215, 0, 0.5, -0.018215, 0, 0.018215, 0),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15)
 }
 tracks/8/type = "bezier"
 tracks/8/imported = false
@@ -368,8 +244,9 @@ tracks/8/path = NodePath("Bounds:anchor_bottom")
 tracks/8/interp = 1
 tracks/8/loop_wrap = true
 tracks/8/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
-"points": PackedFloat32Array(1, -0.018215, 0, 0.018215, 0, 1, -0.018215, 0, 0.018215, 0, 0.5, -0.018215, 0, 0.018215, 0, 0.5, -0.018215, 0, 0.018215, 0)
+"handle_modes": PackedInt32Array(0, 0, 0, 0),
+"points": PackedFloat32Array(1, -0.018215, 0, 0.018215, 0, 1, -0.018215, 0, 0.018215, 0, 0.5, -0.018215, 0, 0.018215, 0, 0.5, -0.018215, 0, 0.018215, 0),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15)
 }
 tracks/9/type = "bezier"
 tracks/9/imported = false
@@ -378,8 +255,9 @@ tracks/9/path = NodePath("Bounds:offset_top")
 tracks/9/interp = 1
 tracks/9/loop_wrap = true
 tracks/9/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
-"points": PackedFloat32Array(0, -0.018215, 0, 0.018215, 0, -6, -0.018215, 0, 0.018215, 0, -8, -0.018215, 0, 0.018215, 0, -8, -0.018215, 0, 0.018215, 0)
+"handle_modes": PackedInt32Array(0, 0, 0, 0),
+"points": PackedFloat32Array(0, -0.018215, 0, 0.018215, 0, -6, -0.018215, 0, 0.018215, 0, -8, -0.018215, 0, 0.018215, 0, -8, -0.018215, 0, 0.018215, 0),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15)
 }
 tracks/10/type = "bezier"
 tracks/10/imported = false
@@ -388,8 +266,142 @@ tracks/10/path = NodePath("Bounds:offset_bottom")
 tracks/10/interp = 1
 tracks/10/loop_wrap = true
 tracks/10/keys = {
+"handle_modes": PackedInt32Array(0, 0, 0, 0),
+"points": PackedFloat32Array(0, -0.018215, 0, 0.018215, 0, 6, -0.018215, 0, 0.018215, 0, 8, -0.018215, 0, 0.018215, 0, 8, -0.018215, 0, 0.018215, 0),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15)
+}
+
+[sub_resource type="Animation" id="Animation_hkwvs"]
+resource_name = "open"
+length = 0.15
+step = 0.05
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:phase")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
 "times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
-"points": PackedFloat32Array(0, -0.018215, 0, 0.018215, 0, 6, -0.018215, 0, 0.018215, 0, 8, -0.018215, 0, 0.018215, 0, 8, -0.018215, 0, 0.018215, 0)
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 1,
+"values": [1, 2, 3, 4]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:transition_alpha")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.05),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [0.5, 1.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Bounds/Content:visible")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Bounds/Body:visible")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Bounds/Footer:visible")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("Bounds:visible")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("Bounds/Interior:visible")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/7/type = "bezier"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath("Bounds:anchor_top")
+tracks/7/interp = 1
+tracks/7/loop_wrap = true
+tracks/7/keys = {
+"handle_modes": PackedInt32Array(0, 0, 0, 0),
+"points": PackedFloat32Array(0.5, -0.018215, 0, 0.018215, 0, 0.5, -0.018215, 0, 0.018215, 0, 0, -0.018215, 0, 0.018215, 0, 0, -0.018215, 0, 0.018215, 0),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15)
+}
+tracks/8/type = "bezier"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath("Bounds:anchor_bottom")
+tracks/8/interp = 1
+tracks/8/loop_wrap = true
+tracks/8/keys = {
+"handle_modes": PackedInt32Array(0, 0, 0, 0),
+"points": PackedFloat32Array(0.5, -0.018215, 0, 0.018215, 0, 0.5, -0.018215, 0, 0.018215, 0, 1, -0.018215, 0, 0.018215, 0, 1, -0.018215, 0, 0.018215, 0),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15)
+}
+tracks/9/type = "bezier"
+tracks/9/imported = false
+tracks/9/enabled = true
+tracks/9/path = NodePath("Bounds:offset_top")
+tracks/9/interp = 1
+tracks/9/loop_wrap = true
+tracks/9/keys = {
+"handle_modes": PackedInt32Array(0, 0, 0, 0),
+"points": PackedFloat32Array(-11, -0.018215, 0, 0.018215, 0, -11, -0.018215, 0, 0.018215, 0, -6, -0.018215, 0, 0.018215, 0, 0, -0.018215, 0, 0.018215, 0),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15)
+}
+tracks/10/type = "bezier"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("Bounds:offset_bottom")
+tracks/10/interp = 1
+tracks/10/loop_wrap = true
+tracks/10/keys = {
+"handle_modes": PackedInt32Array(0, 0, 0, 0),
+"points": PackedFloat32Array(11, -0.018215, 0, 0.018215, 0, 11, -0.018215, 0, 0.018215, 0, 6, -0.018215, 0, 0.018215, 0, 0, -0.018215, 0, 0.018215, 0),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15)
 }
 
 [sub_resource type="Animation" id="open_box2"]
@@ -487,8 +499,9 @@ tracks/7/path = NodePath("Bounds:anchor_top")
 tracks/7/interp = 1
 tracks/7/loop_wrap = true
 tracks/7/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
-"points": PackedFloat32Array(0.5, -0.018215, 0, 0.018215, 0, 0.5, -0.018215, 0, 0.018215, 0, 0, -0.018215, 0, 0.018215, 0, 0, -0.018215, 0, 0.018215, 0)
+"handle_modes": PackedInt32Array(0, 0, 0, 0),
+"points": PackedFloat32Array(0.5, -0.018215, 0, 0.018215, 0, 0.5, -0.018215, 0, 0.018215, 0, 0, -0.018215, 0, 0.018215, 0, 0, -0.018215, 0, 0.018215, 0),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15)
 }
 tracks/8/type = "bezier"
 tracks/8/imported = false
@@ -497,8 +510,9 @@ tracks/8/path = NodePath("Bounds:anchor_bottom")
 tracks/8/interp = 1
 tracks/8/loop_wrap = true
 tracks/8/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
-"points": PackedFloat32Array(0.5, -0.018215, 0, 0.018215, 0, 0.5, -0.018215, 0, 0.018215, 0, 1, -0.018215, 0, 0.018215, 0, 1, -0.018215, 0, 0.018215, 0)
+"handle_modes": PackedInt32Array(0, 0, 0, 0),
+"points": PackedFloat32Array(0.5, -0.018215, 0, 0.018215, 0, 0.5, -0.018215, 0, 0.018215, 0, 1, -0.018215, 0, 0.018215, 0, 1, -0.018215, 0, 0.018215, 0),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15)
 }
 tracks/9/type = "bezier"
 tracks/9/imported = false
@@ -507,8 +521,9 @@ tracks/9/path = NodePath("Bounds:offset_top")
 tracks/9/interp = 1
 tracks/9/loop_wrap = true
 tracks/9/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
-"points": PackedFloat32Array(-8, -0.018215, 0, 0.018215, 0, -8, -0.018215, 0, 0.018215, 0, -6, -0.018215, 0, 0.018215, 0, 0, -0.018215, 0, 0.018215, 0)
+"handle_modes": PackedInt32Array(0, 0, 0, 0),
+"points": PackedFloat32Array(-8, -0.018215, 0, 0.018215, 0, -8, -0.018215, 0, 0.018215, 0, -6, -0.018215, 0, 0.018215, 0, 0, -0.018215, 0, 0.018215, 0),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15)
 }
 tracks/10/type = "bezier"
 tracks/10/imported = false
@@ -517,42 +532,39 @@ tracks/10/path = NodePath("Bounds:offset_bottom")
 tracks/10/interp = 1
 tracks/10/loop_wrap = true
 tracks/10/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
-"points": PackedFloat32Array(8, -0.018215, 0, 0.018215, 0, 8, -0.018215, 0, 0.018215, 0, 6, -0.018215, 0, 0.018215, 0, 0, -0.018215, 0, 0.018215, 0)
+"handle_modes": PackedInt32Array(0, 0, 0, 0),
+"points": PackedFloat32Array(8, -0.018215, 0, 0.018215, 0, 8, -0.018215, 0, 0.018215, 0, 6, -0.018215, 0, 0.018215, 0, 0, -0.018215, 0, 0.018215, 0),
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15)
 }
 
 [sub_resource type="AnimationLibrary" id="AnimationLibrary_vggum"]
 _data = {
 &"close": SubResource("Animation_r3ls7"),
 &"close_box2": SubResource("close_box2"),
-&"open_box2": SubResource("open_box2"),
-&"open": SubResource("Animation_hkwvs")
+&"open": SubResource("Animation_hkwvs"),
+&"open_box2": SubResource("open_box2")
 }
 
 [node name="WindowTransition" type="Control" unique_id=811710877]
 visibility_layer = 2
 layout_mode = 3
 anchors_preset = 0
-offset_right = 400.0
+offset_left = 86.0
+offset_right = 314.0
 offset_bottom = 240.0
 mouse_filter = 2
 script = ExtResource("script")
 
 [node name="Bounds" type="Control" parent="." unique_id=1179907789]
 clip_contents = true
-anchors_preset = 15
+anchors_preset = 0
 anchor_right = 1.0
-anchor_bottom = 1.0
+offset_bottom = 240.0
 mouse_filter = 2
 
 [node name="Box2" parent="Bounds" unique_id=938575248 instance=ExtResource("pixel_border_component")]
 visible = false
 layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
 bg_color = Color(0.05490196, 0.105882354, 0.18431373, 1)
 border_color = Color(0, 0, 0, 1)
 border_colors = PackedColorArray(0, 0, 0, 1, 0, 0, 0, 1, 0.8117647, 0.8, 0.8, 1)
@@ -585,11 +597,11 @@ mouse_filter = 2
 
 [node name="Edge" parent="Bounds/Body" unique_id=602742503 instance=ExtResource("pixel_border_component")]
 layout_mode = 0
-anchor_right = 1.0
-anchor_bottom = 1.0
+anchors_preset = 0
 offset_left = 1.0
 offset_right = -1.0
-mouse_filter = 2
+grow_horizontal = 1
+grow_vertical = 1
 bg_color = Color(0, 0, 0, 0)
 border_color = Color(0.72549, 0.72549, 0.72549, 1)
 inset_corners = false
@@ -632,13 +644,6 @@ mouse_filter = 2
 
 [node name="Outline" parent="Bounds" unique_id=647232744 instance=ExtResource("pixel_border_component")]
 layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_right = 0.0
-offset_bottom = 0.0
-grow_horizontal = 2
-grow_vertical = 2
 border_color = Color(0, 0, 0, 1)
 border_colors = PackedColorArray(0, 0, 0, 1, 0, 0, 0, 1, 0.72549, 0.72549, 0.72549, 1)
 
@@ -650,6 +655,7 @@ offset_left = 4.0
 offset_top = 6.0
 offset_right = -4.0
 offset_bottom = 16.0
+grow_horizontal = 2
 color = Color(0, 0, 0.5, 1)
 horizontal_alignment = 1
 
@@ -663,6 +669,7 @@ offset_left = 4.0
 offset_top = -15.0
 offset_right = 46.0
 offset_bottom = -3.0
+grow_vertical = 0
 preset_kind = 0
 
 [node name="FooterRight" parent="Bounds" unique_id=1654148426 instance=ExtResource("footer")]
@@ -677,6 +684,8 @@ offset_left = -46.0
 offset_top = -15.0
 offset_right = -4.0
 offset_bottom = -3.0
+grow_horizontal = 0
+grow_vertical = 0
 preset_kind = 1
 
 [node name="FooterMiddle" parent="Bounds" unique_id=523697560 instance=ExtResource("footer")]
@@ -691,6 +700,8 @@ offset_left = -21.0
 offset_top = -15.0
 offset_right = 21.0
 offset_bottom = -3.0
+grow_horizontal = 2
+grow_vertical = 0
 preset_kind = 2
 
 [node name="TitleIcon" type="TextureRect" parent="Bounds" unique_id=1260492245]
@@ -705,7 +716,7 @@ mouse_filter = 2
 
 [node name="Content" type="Control" parent="Bounds" unique_id=1621759792]
 clip_contents = true
-anchors_preset = 15
+anchors_preset = 0
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_bottom = -15.0
@@ -713,9 +724,12 @@ mouse_filter = 2
 
 [node name="Layout" type="Control" parent="Bounds/Content" unique_id=1782626844]
 anchors_preset = 0
+offset_right = 228.0
+offset_bottom = 225.0
 mouse_filter = 2
 
-[node name="FooterContent" type="Control" parent="Bounds"]
+[node name="FooterContent" type="Control" parent="Bounds" unique_id=1906813462]
+anchors_preset = 0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0

@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cm2myk1flmk2o"]
 
-[ext_resource type="Script" path="res://engine/ui/gamepad_hints/gamepad_hints.gd" id="1"]
+[ext_resource type="Script" uid="uid://bgvkxur6rvro5" path="res://engine/ui/gamepad_hints/gamepad_hints.gd" id="1"]
 
 [sub_resource type="Animation" id="slide"]
 resource_name = "slide"

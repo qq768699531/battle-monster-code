@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cu6r255vyti0r"]
 
-[ext_resource type="PackedScene" path="res://engine/ui/list_row/list_row.tscn" id="card"]
-[ext_resource type="Script" path="res://game/menu/book/book_list/book_list.gd" id="script"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
+[ext_resource type="PackedScene" uid="uid://bsr8n7n8fatjh" path="res://engine/ui/list_row/list_row.tscn" id="card"]
+[ext_resource type="Script" uid="uid://bgqb3p707a55f" path="res://game/menu/book/book_list/book_list.gd" id="script"]
+[ext_resource type="PackedScene" uid="uid://c7f2aowxfsohv" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 
 [sub_resource type="StyleBoxEmpty" id="Empty"]
 
@@ -14,6 +14,8 @@ script = ExtResource("script")
 
 [node name="Window" parent="." unique_id=1780668069 instance=ExtResource("window")]
 layout_mode = 0
+offset_top = 16.0
+offset_bottom = 224.0
 window_size = Vector2i(228, 208)
 
 [node name="Body" type="Control" parent="." unique_id=134774819]

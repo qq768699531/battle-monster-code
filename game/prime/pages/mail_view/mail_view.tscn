@@ -1,20 +1,20 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bds0a8mlth1kh"]
 
-[ext_resource type="Script" path="res://game/prime/pages/mail_view/mail_view.gd" id="1"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="2"]
-[ext_resource type="PackedScene" path="res://engine/ui/list_row/list_row.tscn" id="4"]
-[ext_resource type="PackedScene" path="res://game/menu/party/party_picker/party_picker.tscn" id="ball_picker"]
-[ext_resource type="PackedScene" path="res://engine/ui/labeled_field/labeled_field.tscn" id="field"]
-[ext_resource type="PackedScene" path="res://game/prime/pages/mail_view/mail_gift_row.tscn" id="gift_row"]
-[ext_resource type="PackedScene" path="res://game/menu/item/item_cell/item_cell.tscn" id="item_cell"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
-[ext_resource type="PackedScene" path="res://engine/ui/number_pad/number_pad.tscn" id="pad"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="panel"]
-[ext_resource type="PackedScene" path="res://engine/ui/scrollbar/scrollbar.tscn" id="scrollbar"]
-[ext_resource type="PackedScene" path="res://engine/ui/gradient_button/gradient_button.tscn" id="send_button"]
-[ext_resource type="PackedScene" path="res://game/menu/party/party_summary/party_summary.tscn" id="summary"]
-[ext_resource type="PackedScene" path="res://game/field/runtime/touch_controls/touch_controls.tscn" id="touch_keys"]
-[ext_resource type="PackedScene" path="res://engine/ui/touch_number_pad/touch_number_pad.tscn" id="touch_pad"]
+[ext_resource type="Script" uid="uid://n06bmpwv2gwf" path="res://game/prime/pages/mail_view/mail_view.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://c7f2aowxfsohv" path="res://engine/ui/window_transition/window_transition.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://bsr8n7n8fatjh" path="res://engine/ui/list_row/list_row.tscn" id="4"]
+[ext_resource type="PackedScene" uid="uid://d1keg8wtx5bsh" path="res://game/menu/party/party_picker/party_picker.tscn" id="ball_picker"]
+[ext_resource type="PackedScene" uid="uid://bv2yisx8nf0i" path="res://engine/ui/labeled_field/labeled_field.tscn" id="field"]
+[ext_resource type="PackedScene" uid="uid://bynjmg8jwad3u" path="res://game/prime/pages/mail_view/mail_gift_row.tscn" id="gift_row"]
+[ext_resource type="PackedScene" uid="uid://dy4p8erfubjgf" path="res://game/menu/item/item_cell/item_cell.tscn" id="item_cell"]
+[ext_resource type="PackedScene" uid="uid://bo4krl0le6cad" path="res://engine/ui/native_label/native_label.tscn" id="label"]
+[ext_resource type="PackedScene" uid="uid://ddqw07der16wd" path="res://engine/ui/number_pad/number_pad.tscn" id="pad"]
+[ext_resource type="PackedScene" uid="uid://diiyepuiwluu7" path="res://engine/ui/native_panel/native_panel.tscn" id="panel"]
+[ext_resource type="PackedScene" uid="uid://c4pckrle21m7v" path="res://engine/ui/scrollbar/scrollbar.tscn" id="scrollbar"]
+[ext_resource type="PackedScene" uid="uid://efmpo8wss75c" path="res://engine/ui/gradient_button/gradient_button.tscn" id="send_button"]
+[ext_resource type="PackedScene" uid="uid://bijmg1nhtkikv" path="res://game/menu/party/party_summary/party_summary.tscn" id="summary"]
+[ext_resource type="PackedScene" uid="uid://ciwrhqf0u4snb" path="res://game/field/runtime/touch_controls/touch_controls.tscn" id="touch_keys"]
+[ext_resource type="PackedScene" uid="uid://b4qwirlopmomo" path="res://engine/ui/touch_number_pad/touch_number_pad.tscn" id="touch_pad"]
 
 [node name="Mail" type="Node2D" unique_id=1681684552]
 script = ExtResource("1")
@@ -27,10 +27,18 @@ visible = false
 z_index = 1
 
 [node name="Frame" parent="." unique_id=57028332 instance=ExtResource("2")]
+offset_left = 172.0
+offset_top = 16.0
+offset_right = 400.0
+offset_bottom = 224.0
 window_size = Vector2i(228, 208)
 
 [node name="FormFrame" parent="." unique_id=1609824215 instance=ExtResource("2")]
 visible = false
+offset_left = 181.0
+offset_top = 30.0
+offset_right = 390.0
+offset_bottom = 210.0
 window_size = Vector2i(209, 180)
 
 [node name="FormBounds" type="Control" parent="." unique_id=210350802]
@@ -63,6 +71,8 @@ offset_left = 8.0
 offset_top = 24.0
 offset_right = 201.0
 offset_bottom = 160.0
+grow_horizontal = 1
+grow_vertical = 1
 bg_color = Color(0, 0, 0, 0)
 
 [node name="RecipientBox" parent="FormBounds/BodyClip/Body" unique_id=1708999574 instance=ExtResource("field")]
@@ -138,6 +148,8 @@ offset_left = 8.0
 offset_top = 24.0
 offset_right = 201.0
 offset_bottom = 119.0
+grow_horizontal = 1
+grow_vertical = 1
 bg_color = Color(0, 0, 0, 0)
 
 [node name="RecipientBox" parent="MoneyBounds/BodyClip/Body" unique_id=738167573 instance=ExtResource("field")]
@@ -205,6 +217,8 @@ offset_left = 8.0
 offset_top = 24.0
 offset_right = 201.0
 offset_bottom = 127.0
+grow_horizontal = 1
+grow_vertical = 1
 bg_color = Color(0, 0, 0, 0)
 
 [node name="RecipientBox" parent="GiftBounds/BodyClip/Body" unique_id=2049018072 instance=ExtResource("field")]
@@ -287,6 +301,8 @@ offset_left = 8.0
 offset_top = 23.0
 offset_right = 220.0
 offset_bottom = 207.0
+grow_horizontal = 1
+grow_vertical = 1
 bg_color = Color(0, 0, 0, 0)
 
 [node name="Rows" type="VBoxContainer" parent="InboxBounds/BodyClip/Body" unique_id=1425649427]
@@ -367,6 +383,7 @@ offset_left = -59.0
 offset_top = 45.0
 offset_right = 59.0
 offset_bottom = 167.0
+grow_horizontal = 2
 mouse_filter = 2
 theme_override_constants/separation = 14
 

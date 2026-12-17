@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dqukcfssc5oy3"]
 
-[ext_resource type="PackedScene" path="res://game/menu/party/party_equipment/equipment_body.tscn" id="body"]
-[ext_resource type="Script" path="res://game/menu/party/party_equipment/party_equipment.gd" id="script"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
+[ext_resource type="PackedScene" uid="uid://1bgjjfctknq8" path="res://game/menu/party/party_equipment/equipment_body.tscn" id="body"]
+[ext_resource type="Script" uid="uid://clswd7m2ud0ro" path="res://game/menu/party/party_equipment/party_equipment.gd" id="script"]
+[ext_resource type="PackedScene" uid="uid://c7f2aowxfsohv" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 
 [node name="party_equipment" type="Control" unique_id=1682331970]
 visible = false

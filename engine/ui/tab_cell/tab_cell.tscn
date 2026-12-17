@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://b3d0dwahnyf1w"]
 
-[ext_resource type="Script" path="res://engine/ui/tab_cell/tab_cell.gd" id="1_part"]
-[ext_resource type="Texture2D" path="res://engine/ui/tab_cell/tab_cell.webp" id="2_image"]
+[ext_resource type="Script" uid="uid://b3wr81y8ehyk0" path="res://engine/ui/tab_cell/tab_cell.gd" id="1_part"]
+[ext_resource type="Texture2D" uid="uid://dv1fi1maa73se" path="res://engine/ui/tab_cell/tab_cell.webp" id="2_image"]
 
 [node name="TabCell" type="TextureRect" unique_id=1968240452]
 texture_filter = 1

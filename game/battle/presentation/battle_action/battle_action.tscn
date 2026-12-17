@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://ed0rvio76ane"]
 
-[ext_resource type="Script" path="res://game/battle/presentation/battle_action/battle_action.gd" id="1"]
+[ext_resource type="Script" uid="uid://bgyofxsgie3f0" path="res://game/battle/presentation/battle_action/battle_action.gd" id="1"]
 
 [sub_resource type="Animation" id="Item"]
 resource_name = "item"

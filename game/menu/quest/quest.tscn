@@ -1,10 +1,10 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dncxvunwtkbi6"]
 
-[ext_resource type="Script" path="res://game/menu/quest/quest.gd" id="1"]
-[ext_resource type="PackedScene" path="res://engine/ui/dotted_line/dotted_line.tscn" id="2"]
-[ext_resource type="PackedScene" path="res://game/menu/quest/quest_row/quest_row.tscn" id="3"]
-[ext_resource type="PackedScene" path="res://engine/ui/scrollbar/scrollbar.tscn" id="4"]
-[ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="border"]
+[ext_resource type="Script" uid="uid://b2v6s7m84e5nq" path="res://game/menu/quest/quest.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://c1sfskla7ku2i" path="res://engine/ui/dotted_line/dotted_line.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://ekj80n8dl6l1" path="res://game/menu/quest/quest_row/quest_row.tscn" id="3"]
+[ext_resource type="PackedScene" uid="uid://c4pckrle21m7v" path="res://engine/ui/scrollbar/scrollbar.tscn" id="4"]
+[ext_resource type="PackedScene" uid="uid://bwhcyydhcmqdn" path="res://engine/ui/pixel_border/pixel_border.tscn" id="border"]
 
 [node name="quest" type="Control" unique_id=2045826639]
 layout_mode = 3
@@ -31,6 +31,7 @@ offset_left = 1.0
 offset_top = 1.0
 offset_right = -1.0
 offset_bottom = 12.0
+grow_horizontal = 2
 mouse_filter = 2
 color = Color(0.054902, 0.105882, 0.184314, 1)
 
@@ -53,6 +54,7 @@ offset_left = 2.0
 offset_top = 13.0
 offset_right = -2.0
 offset_bottom = 36.0
+grow_horizontal = 2
 
 [node name="PixelBorder" parent="Panel0" unique_id=629008751 instance=ExtResource("border")]
 layout_mode = 1
@@ -74,6 +76,7 @@ offset_left = 1.0
 offset_top = 1.0
 offset_right = -1.0
 offset_bottom = 12.0
+grow_horizontal = 2
 mouse_filter = 2
 color = Color(0.054902, 0.105882, 0.184314, 1)
 
@@ -116,6 +119,7 @@ offset_left = 1.0
 offset_top = 1.0
 offset_right = -1.0
 offset_bottom = 12.0
+grow_horizontal = 2
 mouse_filter = 2
 color = Color(0.054902, 0.105882, 0.184314, 1)
 

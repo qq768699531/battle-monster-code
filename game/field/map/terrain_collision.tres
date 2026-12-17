@@ -1,4 +1,4 @@
-[gd_resource type="TileSet" format=3]
+[gd_resource type="TileSet" format=3 uid="uid://cahamufkh3ap1"]
 
 [sub_resource type="Gradient" id="Transparent"]
 colors = PackedColorArray(0, 0, 0, 0, 0, 0, 0, 0)

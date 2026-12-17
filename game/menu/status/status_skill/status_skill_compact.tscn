@@ -1,10 +1,10 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://b8ydv4iui6hto"]
 
-[ext_resource type="PackedScene" path="res://engine/ui/item_icon/item_icon.tscn" id="icon"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
-[ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="number"]
-[ext_resource type="Script" path="res://game/menu/status/status_skill/status_skill.gd" id="script"]
-[ext_resource type="Texture2D" path="res://game/menu/status/status_skill/status_skill.webp" id="sheet"]
+[ext_resource type="PackedScene" uid="uid://clonouqaeqxnn" path="res://engine/ui/item_icon/item_icon.tscn" id="icon"]
+[ext_resource type="PackedScene" uid="uid://bo4krl0le6cad" path="res://engine/ui/native_label/native_label.tscn" id="label"]
+[ext_resource type="PackedScene" uid="uid://cxub8ik57qttf" path="res://engine/ui/number/number_top.tscn" id="number"]
+[ext_resource type="Script" uid="uid://bgtm1fyea7pyt" path="res://game/menu/status/status_skill/status_skill.gd" id="script"]
+[ext_resource type="Texture2D" uid="uid://nejilp7341w8" path="res://game/menu/status/status_skill/status_skill.webp" id="sheet"]
 
 [sub_resource type="StyleBoxEmpty" id="Empty"]
 

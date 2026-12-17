@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bcvy643ygfipq"]
 
-[ext_resource type="PackedScene" path="res://content/actors/hero/h_f_01/h_f_01.tscn" id="marker"]
-[ext_resource type="Script" path="res://game/menu/world_map/world_map_canvas/world_map_canvas.gd" id="script"]
+[ext_resource type="PackedScene" uid="uid://urhkl3trs7wp" path="res://content/actors/hero/h_f_01/h_f_01.tscn" id="marker"]
+[ext_resource type="Script" uid="uid://87pydxqbw8gi" path="res://game/menu/world_map/world_map_canvas/world_map_canvas.gd" id="script"]
 
 [node name="WorldMapCanvas" type="Control" unique_id=1808275994]
 texture_filter = 1
@@ -12,7 +12,7 @@ offset_bottom = 176.0
 mouse_filter = 2
 script = ExtResource("script")
 
-[node name="MapLayer" type="Node2D" parent="."]
+[node name="MapLayer" type="Node2D" parent="." unique_id=1385988960]
 
 [node name="Marker" parent="MapLayer" unique_id=783864157 instance=ExtResource("marker")]
 visible = false

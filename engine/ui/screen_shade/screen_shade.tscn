@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bhnkv4eq8nkdq"]
 
-[ext_resource type="Shader" path="res://engine/ui/screen_shade/menu_map_blur.gdshader" id="blur"]
-[ext_resource type="Script" path="res://engine/ui/screen_shade/screen_shade.gd" id="script"]
+[ext_resource type="Shader" uid="uid://bfhqu3hor7ln3" path="res://engine/ui/screen_shade/menu_map_blur.gdshader" id="blur"]
+[ext_resource type="Script" uid="uid://dym527d7r4waq" path="res://engine/ui/screen_shade/screen_shade.gd" id="script"]
 
 [sub_resource type="ShaderMaterial" id="ShadeMaterial"]
 resource_local_to_scene = true

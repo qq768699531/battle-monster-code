@@ -1,12 +1,12 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://6155m8hdc57j"]
 
-[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
+[ext_resource type="PackedScene" uid="uid://bo4krl0le6cad" path="res://engine/ui/native_label/native_label.tscn" id="label"]
 [ext_resource type="PackedScene" path="res://game/menu/party/party_detail/party_detail_monster.tscn" id="monster"]
-[ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
-[ext_resource type="PackedScene" path="res://game/menu/status/status_portrait/status_portrait.tscn" id="portrait"]
-[ext_resource type="Script" path="res://game/menu/party/party_detail/party_detail.gd" id="script"]
-[ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
+[ext_resource type="PackedScene" uid="uid://bwhcyydhcmqdn" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
+[ext_resource type="PackedScene" uid="uid://bvcs5rvyr5sun" path="res://game/menu/status/status_portrait/status_portrait.tscn" id="portrait"]
+[ext_resource type="Script" uid="uid://p8a84sxpq66v" path="res://game/menu/party/party_detail/party_detail.gd" id="script"]
+[ext_resource type="Texture2D" uid="uid://dkfj23yopccmx" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
+[ext_resource type="PackedScene" uid="uid://c7f2aowxfsohv" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 
 [sub_resource type="AtlasTexture" id="Atlas_attributes"]
 atlas = ExtResource("Sheet_common_ui_battle")
@@ -29,9 +29,8 @@ script = ExtResource("script")
 
 [node name="Window" parent="." unique_id=237685769 instance=ExtResource("window")]
 layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
+offset_top = 20.0
+offset_bottom = 219.0
 grow_horizontal = 2
 grow_vertical = 2
 window_size = Vector2i(228, 199)
@@ -84,13 +83,13 @@ size_flags_vertical = 4
 text = "--"
 
 [node name="Portrait" parent="Body" unique_id=1573852523 instance=ExtResource("portrait")]
-anchors_preset = 0
+layout_mode = 0
 offset_top = -15.0
 offset_bottom = 225.0
 
 [node name="Monster" parent="Body" unique_id=92509485 instance=ExtResource("monster")]
 unique_name_in_owner = true
-anchors_preset = 0
+layout_mode = 0
 party_view = true
 detail_view = true
 controller_path = NodePath("../..")

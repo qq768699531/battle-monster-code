@@ -1,12 +1,12 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://c4p1su80xsgk2"]
 
-[ext_resource type="Script" path="res://game/field/shops/shop_select/shop_select.gd" id="1"]
-[ext_resource type="PackedScene" path="res://game/menu/item/item_cell/item_cell.tscn" id="3"]
-[ext_resource type="Theme" path="res://engine/ui/native_label/ui_theme.tres" id="9"]
-[ext_resource type="PackedScene" path="res://engine/ui/currency_amount/currency_amount.tscn" id="10"]
-[ext_resource type="Script" path="res://game/menu/item/item_select/item_select_priced_body.gd" id="body_script"]
-[ext_resource type="PackedScene" path="res://engine/ui/confirm_box/confirm_box.tscn" id="confirm_box"]
-[ext_resource type="Texture2D" path="res://engine/ui/plus_minus/plus_minus.webp" id="part_plus_minus"]
+[ext_resource type="Script" uid="uid://b25dwkbrycuow" path="res://game/field/shops/shop_select/shop_select.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://dy4p8erfubjgf" path="res://game/menu/item/item_cell/item_cell.tscn" id="3"]
+[ext_resource type="Theme" uid="uid://b8bw4ulfejuvu" path="res://engine/ui/native_label/ui_theme.tres" id="9"]
+[ext_resource type="PackedScene" uid="uid://nsvy70a6kagi" path="res://engine/ui/currency_amount/currency_amount.tscn" id="10"]
+[ext_resource type="Script" uid="uid://vuyxb2ngtreu" path="res://game/menu/item/item_select/item_select_priced_body.gd" id="body_script"]
+[ext_resource type="PackedScene" uid="uid://b1651su83r0d2" path="res://engine/ui/confirm_box/confirm_box.tscn" id="confirm_box"]
+[ext_resource type="Texture2D" uid="uid://c2ejgtt13g7bg" path="res://engine/ui/plus_minus/plus_minus.webp" id="part_plus_minus"]
 
 [sub_resource type="AtlasTexture" id="Minus"]
 atlas = ExtResource("part_plus_minus")

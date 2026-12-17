@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://da1psh4q7tshy"]
 
-[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mix.gdshader" id="NativeBlendMix"]
-[ext_resource type="Texture2D" path="res://game/field/actors/emotion/emotion.webp" id="Sheet_obj_f_emoticon"]
+[ext_resource type="Shader" uid="uid://dkcv88yijpgkg" path="res://engine/anim/native_blend/native_blend_mix.gdshader" id="NativeBlendMix"]
+[ext_resource type="Texture2D" uid="uid://gfyd0cvriq4q" path="res://game/field/actors/emotion/emotion.webp" id="Sheet_obj_f_emoticon"]
 
 [sub_resource type="AtlasTexture" id="Atlas_Texture0"]
 atlas = ExtResource("Sheet_obj_f_emoticon")

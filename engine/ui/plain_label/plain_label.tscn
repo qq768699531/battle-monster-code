@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://deuok6x0lkcke"]
 
-[ext_resource type="Script" path="res://engine/ui/plain_label/plain_label.gd" id="1"]
+[ext_resource type="Script" uid="uid://bux8vdlj8ktvh" path="res://engine/ui/plain_label/plain_label.gd" id="1"]
 
 [node name="PlainLabel" type="Control" unique_id=673234666]
 layout_mode = 3

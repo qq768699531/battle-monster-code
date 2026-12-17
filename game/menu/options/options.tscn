@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://djnrab4hgwq1b"]
 
-[ext_resource type="PackedScene" path="res://engine/ui/list_row/list_row.tscn" id="card"]
-[ext_resource type="PackedScene" path="res://engine/ui/confirm_box/confirm_box.tscn" id="confirm_box"]
-[ext_resource type="Script" path="res://game/menu/options/options.gd" id="script"]
+[ext_resource type="PackedScene" uid="uid://bsr8n7n8fatjh" path="res://engine/ui/list_row/list_row.tscn" id="card"]
+[ext_resource type="PackedScene" uid="uid://b1651su83r0d2" path="res://engine/ui/confirm_box/confirm_box.tscn" id="confirm_box"]
+[ext_resource type="Script" uid="uid://dsywxdj53o5po" path="res://game/menu/options/options.gd" id="script"]
 
 [node name="options" type="Control" unique_id=1066470547]
 layout_mode = 3

@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dtq0n3e5jyiri"]
 
-[ext_resource type="Script" path="res://game/field/runtime/field_actors/field_actors.gd" id="1"]
+[ext_resource type="Script" uid="uid://qrywnodurnfr" path="res://game/field/runtime/field_actors/field_actors.gd" id="1"]
 
 [node name="FieldActors" type="Node2D" unique_id=1017641796]
 script = ExtResource("1")

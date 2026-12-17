@@ -1,12 +1,12 @@
-[gd_resource type="Resource" script_class="GameplayData" format=3]
+[gd_resource type="Resource" script_class="GameplayData" format=3 uid="uid://u7hg1gp605io"]
 
-[ext_resource type="Script" path="res://engine/data/encounter_definition/encounter_definition.gd" id="1_42mg7"]
-[ext_resource type="Script" path="res://engine/data/encounter_entry/encounter_entry.gd" id="2_bqnts"]
-[ext_resource type="Script" path="res://engine/data/item_definition/item_definition.gd" id="3_ppghq"]
-[ext_resource type="Script" path="res://engine/data/monster_definition/monster_definition.gd" id="4_qknqc"]
-[ext_resource type="Script" path="res://engine/data/passive_definition/passive_definition.gd" id="5_lwm2b"]
-[ext_resource type="Script" path="res://engine/data/script_battle_definition/script_battle_definition.gd" id="7_0hle2"]
-[ext_resource type="Script" path="res://engine/data/gameplay_data/gameplay_data.gd" id="data_script"]
+[ext_resource type="Script" uid="uid://cy6f5r8uax3fx" path="res://engine/data/encounter_definition/encounter_definition.gd" id="1_42mg7"]
+[ext_resource type="Script" uid="uid://c4143gewcybu" path="res://engine/data/encounter_entry/encounter_entry.gd" id="2_bqnts"]
+[ext_resource type="Script" uid="uid://ck0jppxuwr775" path="res://engine/data/item_definition/item_definition.gd" id="3_ppghq"]
+[ext_resource type="Script" uid="uid://djkywnmwoou6v" path="res://engine/data/monster_definition/monster_definition.gd" id="4_qknqc"]
+[ext_resource type="Script" uid="uid://d21nisecxjdmi" path="res://engine/data/passive_definition/passive_definition.gd" id="5_lwm2b"]
+[ext_resource type="Script" uid="uid://cyjcchk7h63g3" path="res://engine/data/script_battle_definition/script_battle_definition.gd" id="7_0hle2"]
+[ext_resource type="Script" uid="uid://5dnqqb6n3kfq" path="res://engine/data/gameplay_data/gameplay_data.gd" id="data_script"]
 
 [sub_resource type="Resource" id="Resource_hoqkv"]
 script = ExtResource("2_bqnts")

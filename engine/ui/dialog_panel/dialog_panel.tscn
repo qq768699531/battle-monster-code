@@ -1,4 +1,4 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://ca7g4f28yok8i"]
 
 [ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="1"]
 
@@ -16,6 +16,4 @@ offset_right = 0.0
 offset_bottom = 0.0
 grow_horizontal = 2
 grow_vertical = 2
-border_colors = PackedColorArray(0, 0, 0, 1, 0, 0, 0, 1, 0.8117647, 0.8, 0.8, 1)
-bg_color = Color(0.05490196, 0.105882354, 0.18431373, 1)
 border_width = 3

@@ -1,9 +1,9 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://c68bqe1in4cgy"]
 
-[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mix.gdshader" id="NativeBlendMix"]
-[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mul.gdshader" id="NativeBlendMul"]
-[ext_resource type="Texture2D" path="res://engine/anim/actor_shadow/battle.webp" id="Sheet_hero_c_b_shadow"]
-[ext_resource type="Texture2D" path="res://content/monsters/mon2/m_b_999_1/m_b_999_1.webp" id="Sheet_mon2_m_b_999_1"]
+[ext_resource type="Shader" uid="uid://dkcv88yijpgkg" path="res://engine/anim/native_blend/native_blend_mix.gdshader" id="NativeBlendMix"]
+[ext_resource type="Shader" uid="uid://bchv3mlt4yqut" path="res://engine/anim/native_blend/native_blend_mul.gdshader" id="NativeBlendMul"]
+[ext_resource type="Texture2D" uid="uid://di2hsasxgtj22" path="res://engine/anim/actor_shadow/battle.webp" id="Sheet_hero_c_b_shadow"]
+[ext_resource type="Texture2D" uid="uid://1p1xtqq7yyms" path="res://content/monsters/mon2/m_b_999_1/m_b_999_1.webp" id="Sheet_mon2_m_b_999_1"]
 
 [sub_resource type="Animation" id="RESET"]
 resource_name = "RESET"

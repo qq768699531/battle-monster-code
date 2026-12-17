@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://ctptaip0oo36"]
 
-[ext_resource type="Script" path="res://engine/ui/message_stack/message_stack.gd" id="stack"]
+[ext_resource type="Script" uid="uid://chmt6tjca4q2c" path="res://engine/ui/message_stack/message_stack.gd" id="stack"]
 
 [node name="MessageStack" type="CanvasLayer" unique_id=1248833524]
 layer = 101
@@ -8,5 +8,6 @@ script = ExtResource("stack")
 message_position = Vector2(90, 220)
 
 [node name="Entries" type="Control" parent="." unique_id=686820400]
+layout_mode = 3
 anchors_preset = 0
 mouse_filter = 2

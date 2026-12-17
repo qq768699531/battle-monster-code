@@ -1,9 +1,9 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://b647bndgfyd8q"]
 
-[ext_resource type="Script" path="res://game/prime/network/notice_body/notice_body.gd" id="1"]
-[ext_resource type="PackedScene" path="res://engine/ui/plain_label/plain_label.tscn" id="2"]
-[ext_resource type="PackedScene" path="res://engine/ui/dotted_line/dotted_line.tscn" id="3"]
-[ext_resource type="PackedScene" path="res://engine/ui/text_line_list/text_line_list.tscn" id="4"]
+[ext_resource type="Script" uid="uid://lwmmqnccy66w" path="res://game/prime/network/notice_body/notice_body.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://deuok6x0lkcke" path="res://engine/ui/plain_label/plain_label.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://c1sfskla7ku2i" path="res://engine/ui/dotted_line/dotted_line.tscn" id="3"]
+[ext_resource type="PackedScene" uid="uid://djd4h0ux5hu3v" path="res://engine/ui/text_line_list/text_line_list.tscn" id="4"]
 
 [node name="NoticeBody" type="Node2D" unique_id=1568027139]
 script = ExtResource("1")

@@ -1,11 +1,11 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dojg2n4vri0hx"]
 
-[ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="border"]
-[ext_resource type="PackedScene" path="res://engine/ui/gradient_button/gradient_button.tscn" id="button"]
-[ext_resource type="PackedScene" path="res://engine/ui/confirm_box/confirm_box.tscn" id="confirm_box"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
-[ext_resource type="PackedScene" path="res://engine/ui/text_line_list/text_line_list.tscn" id="lines"]
-[ext_resource type="Script" path="res://game/menu/quest/quest_detail/quest_detail.gd" id="script"]
+[ext_resource type="PackedScene" uid="uid://bwhcyydhcmqdn" path="res://engine/ui/pixel_border/pixel_border.tscn" id="border"]
+[ext_resource type="PackedScene" uid="uid://efmpo8wss75c" path="res://engine/ui/gradient_button/gradient_button.tscn" id="button"]
+[ext_resource type="PackedScene" uid="uid://b1651su83r0d2" path="res://engine/ui/confirm_box/confirm_box.tscn" id="confirm_box"]
+[ext_resource type="PackedScene" uid="uid://bo4krl0le6cad" path="res://engine/ui/native_label/native_label.tscn" id="label"]
+[ext_resource type="PackedScene" uid="uid://djd4h0ux5hu3v" path="res://engine/ui/text_line_list/text_line_list.tscn" id="lines"]
+[ext_resource type="Script" uid="uid://b2nkjomvlquk5" path="res://game/menu/quest/quest_detail/quest_detail.gd" id="script"]
 
 [node name="quest_detail" type="Control" unique_id=834272560]
 layout_mode = 3
@@ -66,6 +66,7 @@ offset_left = 4.0
 offset_top = 16.0
 offset_right = -4.0
 offset_bottom = 26.0
+grow_horizontal = 2
 text = "[ 任务标题 ]"
 color = Color(1, 1, 0.666667, 1)
 
@@ -104,6 +105,8 @@ layout_mode = 1
 anchors_preset = 10
 anchor_right = 1.0
 offset_right = 0.0
+offset_bottom = 0.0
+grow_horizontal = 2
 color = Color(0.427451, 0.713725, 1, 1)
 
 [node name="Text" parent="Bounds/Content/Goal" unique_id=779812179 instance=ExtResource("label")]
@@ -113,6 +116,7 @@ anchor_right = 1.0
 offset_top = 14.0
 offset_right = 0.0
 offset_bottom = 24.0
+grow_horizontal = 2
 
 [node name="Npc" type="Control" parent="Bounds/Content" unique_id=404126626]
 custom_minimum_size = Vector2(0, 24)
@@ -124,6 +128,8 @@ layout_mode = 1
 anchors_preset = 10
 anchor_right = 1.0
 offset_right = 0.0
+offset_bottom = 0.0
+grow_horizontal = 2
 color = Color(0.427451, 0.713725, 1, 1)
 
 [node name="Name" parent="Bounds/Content/Npc" unique_id=1108956544 instance=ExtResource("label")]
@@ -133,6 +139,7 @@ anchor_right = 1.0
 offset_top = 14.0
 offset_right = 0.0
 offset_bottom = 24.0
+grow_horizontal = 2
 
 [node name="Regions" type="Control" parent="Bounds/Content" unique_id=1644146977]
 custom_minimum_size = Vector2(0, 24)
@@ -144,6 +151,8 @@ layout_mode = 1
 anchors_preset = 10
 anchor_right = 1.0
 offset_right = 0.0
+offset_bottom = 0.0
+grow_horizontal = 2
 text = "[关联地域]"
 color = Color(0.713725, 1, 0.333333, 1)
 
@@ -155,6 +164,7 @@ anchor_right = 1.0
 offset_top = 14.0
 offset_right = 0.0
 offset_bottom = 24.0
+grow_horizontal = 2
 
 [node name="Separator" type="ColorRect" parent="Bounds" unique_id=1672926212]
 layout_mode = 0

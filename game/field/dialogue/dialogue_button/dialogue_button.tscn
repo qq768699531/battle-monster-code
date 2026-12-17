@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bbc7jj4u5ap57"]
 
-[ext_resource type="Script" path="res://game/field/dialogue/dialogue_button/dialogue_button.gd" id="1"]
-[ext_resource type="Texture2D" path="res://engine/ui/touch_button/touch_button.webp" id="Sheet_touch_ui_button"]
+[ext_resource type="Script" uid="uid://dp3j0j7jolqqc" path="res://game/field/dialogue/dialogue_button/dialogue_button.gd" id="1"]
+[ext_resource type="Texture2D" uid="uid://ctfmrugd2v0ht" path="res://engine/ui/touch_button/touch_button.webp" id="Sheet_touch_ui_button"]
 
 [sub_resource type="AtlasTexture" id="Atlas_2"]
 atlas = ExtResource("Sheet_touch_ui_button")

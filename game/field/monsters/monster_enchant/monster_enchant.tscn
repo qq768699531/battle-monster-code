@@ -1,20 +1,20 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dsk15wf1i0odi"]
 
-[ext_resource type="PackedScene" path="res://engine/anim/monster_animation/monster_animation.tscn" id="ani"]
-[ext_resource type="PackedScene" path="res://game/menu/party/party_ball/party_ball.tscn" id="ball"]
-[ext_resource type="PackedScene" path="res://game/menu/item/item_cell/item_cell.tscn" id="cell"]
-[ext_resource type="PackedScene" path="res://game/menu/item/item_description/item_description.tscn" id="description"]
-[ext_resource type="PackedScene" path="res://engine/ui/slot_grid/slot_grid.tscn" id="grid"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
-[ext_resource type="PackedScene" path="res://game/menu/status/status_metric/status_metric.tscn" id="metric"]
-[ext_resource type="PackedScene" path="res://engine/ui/currency_amount/currency_amount.tscn" id="money"]
-[ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="num_top"]
+[ext_resource type="PackedScene" uid="uid://b70y05x2j8w0b" path="res://engine/anim/monster_animation/monster_animation.tscn" id="ani"]
+[ext_resource type="PackedScene" uid="uid://bs4f1pddttfx6" path="res://game/menu/party/party_ball/party_ball.tscn" id="ball"]
+[ext_resource type="PackedScene" uid="uid://dy4p8erfubjgf" path="res://game/menu/item/item_cell/item_cell.tscn" id="cell"]
+[ext_resource type="PackedScene" uid="uid://duj68vtat0g7k" path="res://game/menu/item/item_description/item_description.tscn" id="description"]
+[ext_resource type="PackedScene" uid="uid://c5l87w4i0hcd5" path="res://engine/ui/slot_grid/slot_grid.tscn" id="grid"]
+[ext_resource type="PackedScene" uid="uid://bo4krl0le6cad" path="res://engine/ui/native_label/native_label.tscn" id="label"]
+[ext_resource type="PackedScene" uid="uid://col7ti7t23yb6" path="res://game/menu/status/status_metric/status_metric.tscn" id="metric"]
+[ext_resource type="PackedScene" uid="uid://nsvy70a6kagi" path="res://engine/ui/currency_amount/currency_amount.tscn" id="money"]
+[ext_resource type="PackedScene" uid="uid://cxub8ik57qttf" path="res://engine/ui/number/number_top.tscn" id="num_top"]
 [ext_resource type="PackedScene" path="res://game/menu/options/option_card/option_card.tscn" id="option"]
-[ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
-[ext_resource type="Script" path="res://game/field/monsters/monster_enchant/monster_enchant.gd" id="script"]
-[ext_resource type="Texture2D" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
-[ext_resource type="AnimationLibrary" path="res://game/field/monsters/monster_work_window/work_animations.tres" id="work_animation"]
+[ext_resource type="PackedScene" uid="uid://bwhcyydhcmqdn" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
+[ext_resource type="Script" uid="uid://ckrbtn6nws6wu" path="res://game/field/monsters/monster_enchant/monster_enchant.gd" id="script"]
+[ext_resource type="Texture2D" uid="uid://bc2lgfc87nfad" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
+[ext_resource type="PackedScene" uid="uid://c7f2aowxfsohv" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
+[ext_resource type="AnimationLibrary" uid="uid://rokp5da8kwrh" path="res://game/field/monsters/monster_work_window/work_animations.tres" id="work_animation"]
 
 [sub_resource type="AtlasTexture" id="Atlas_digits"]
 atlas = ExtResource("Sheet_common_ui_number")
@@ -346,7 +346,7 @@ offset_bottom = 79.0
 cell_scene = ExtResource("cell")
 
 [node name="Info" parent="Body/Items" unique_id=1801779491 instance=ExtResource("description")]
-anchors_preset = 0
+layout_mode = 0
 offset_left = 94.0
 offset_top = 77.0
 offset_right = 306.0

@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bsr8n7n8fatjh"]
 
-[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
+[ext_resource type="PackedScene" uid="uid://bo4krl0le6cad" path="res://engine/ui/native_label/native_label.tscn" id="label"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="panel"]
-[ext_resource type="Script" path="res://engine/ui/list_row/list_row.gd" id="script"]
+[ext_resource type="Script" uid="uid://ccavk2vlm8b8n" path="res://engine/ui/list_row/list_row.gd" id="script"]
 
 [sub_resource type="StyleBoxEmpty" id="Empty"]
 
@@ -26,8 +26,6 @@ offset_right = 0.0
 offset_bottom = 0.0
 grow_horizontal = 2
 grow_vertical = 2
-border_colors = PackedColorArray()
-bg_color = Color(0.05490196, 0.105882354, 0.18431373, 1)
 border_color = Color(0.09803922, 0.33333334, 0.4509804, 1)
 border_width = 2
 
@@ -57,6 +55,5 @@ offset_right = 1.0
 offset_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-border_colors = PackedColorArray()
 bg_color = Color(0, 0, 0, 0)
 border_color = Color(0.47843137, 0.8156863, 0.98039216, 1)

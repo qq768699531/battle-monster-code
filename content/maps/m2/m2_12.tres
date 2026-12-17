@@ -1,11 +1,11 @@
-[gd_resource type="TileSet" format=3]
+[gd_resource type="TileSet" format=3 uid="uid://b8rvmvhty5rt"]
 
-[ext_resource type="Texture2D" path="res://content/maps/m2/m2_0.webp" id="1_6g3p7"]
-[ext_resource type="Texture2D" path="res://content/maps/m2/m2_1.webp" id="2_1hx76"]
-[ext_resource type="Texture2D" path="res://content/maps/m2/m2_2.webp" id="3_pdg5x"]
-[ext_resource type="Texture2D" path="res://content/maps/m2/m2_3.webp" id="4_eiem5"]
-[ext_resource type="Texture2D" path="res://content/maps/m2/m2_4.webp" id="5_yw2h6"]
-[ext_resource type="Texture2D" path="res://content/maps/m2/m2_5.webp" id="6_vdpq1"]
+[ext_resource type="Texture2D" uid="uid://b4w5x381wnmit" path="res://content/maps/m2/m2_0.webp" id="1_6g3p7"]
+[ext_resource type="Texture2D" uid="uid://cae4uscck8i62" path="res://content/maps/m2/m2_1.webp" id="2_1hx76"]
+[ext_resource type="Texture2D" uid="uid://dsut7ep0wv5or" path="res://content/maps/m2/m2_2.webp" id="3_pdg5x"]
+[ext_resource type="Texture2D" uid="uid://4avgnxi1n2q" path="res://content/maps/m2/m2_3.webp" id="4_eiem5"]
+[ext_resource type="Texture2D" uid="uid://bmmvgb34bd5dh" path="res://content/maps/m2/m2_4.webp" id="5_yw2h6"]
+[ext_resource type="Texture2D" uid="uid://dp250q7yrtd6w" path="res://content/maps/m2/m2_5.webp" id="6_vdpq1"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_wuhom"]
 resource_name = "map/m2_0/frame-000"

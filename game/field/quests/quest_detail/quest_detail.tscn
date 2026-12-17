@@ -1,13 +1,13 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cx1unvhki5kaq"]
 
-[ext_resource type="PackedScene" path="res://engine/ui/gradient_button/gradient_button.tscn" id="button"]
-[ext_resource type="PackedScene" path="res://engine/ui/confirm_box/confirm_box.tscn" id="confirm_box"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
-[ext_resource type="Texture2D" path="res://engine/ui/window_frame/window_frame_013.webp" id="quest_types"]
-[ext_resource type="Script" path="res://game/field/quests/quest_detail/quest_detail.gd" id="script"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
+[ext_resource type="PackedScene" uid="uid://efmpo8wss75c" path="res://engine/ui/gradient_button/gradient_button.tscn" id="button"]
+[ext_resource type="PackedScene" uid="uid://b1651su83r0d2" path="res://engine/ui/confirm_box/confirm_box.tscn" id="confirm_box"]
+[ext_resource type="PackedScene" uid="uid://bo4krl0le6cad" path="res://engine/ui/native_label/native_label.tscn" id="label"]
+[ext_resource type="PackedScene" uid="uid://bwhcyydhcmqdn" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
+[ext_resource type="Texture2D" uid="uid://cwynyqnjbov3l" path="res://engine/ui/window_frame/window_frame_013.webp" id="quest_types"]
+[ext_resource type="Script" uid="uid://ds6yres3t3noa" path="res://game/field/quests/quest_detail/quest_detail.gd" id="script"]
+[ext_resource type="PackedScene" uid="uid://c7f2aowxfsohv" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 [ext_resource type="PackedScene" path="res://game/menu/world_map/world_map.tscn" id="world_map"]
-[ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
 
 [sub_resource type="AtlasTexture" id="GuildQuestType"]
 atlas = ExtResource("quest_types")
@@ -27,6 +27,8 @@ script = ExtResource("script")
 
 [node name="Window" parent="." unique_id=1634392587 instance=ExtResource("window")]
 layout_mode = 0
+offset_top = 14.0
+offset_bottom = 226.0
 window_size = Vector2i(228, 212)
 content_follows_window = true
 
@@ -59,11 +61,15 @@ color = Color(0.054902, 0.105882, 0.184314, 1)
 
 [node name="Frame" parent="Body" unique_id=2122421831 instance=ExtResource("pixel_border_component")]
 layout_mode = 0
+anchors_preset = 0
+anchor_right = 0.0
+anchor_bottom = 0.0
 offset_left = 8.0
 offset_top = 22.0
 offset_right = 220.0
 offset_bottom = 194.0
-mouse_filter = 2
+grow_horizontal = 1
+grow_vertical = 1
 bg_color = Color(0, 0, 0, 0)
 border_color = Color(0.811765, 0.8, 0.8, 1)
 
@@ -266,4 +272,4 @@ layout_mode = 0
 
 [node name="WorldMap" parent="." unique_id=492034438 instance=ExtResource("world_map")]
 visible = false
-anchors_preset = 0
+layout_mode = 0

@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://draqqd1p4vjob"]
 
-[ext_resource type="Texture2D" path="res://engine/ui/window_frame/window_frame_box4.webp" id="2_box4"]
+[ext_resource type="Texture2D" uid="uid://b6sc5kjdxiyqb" path="res://engine/ui/window_frame/window_frame_box4.webp" id="2_box4"]
 
 [node name="WindowFrame" type="NinePatchRect" unique_id=75794206]
 texture = ExtResource("2_box4")

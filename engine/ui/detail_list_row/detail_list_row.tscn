@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dbuxk2fyx0yoo"]
 
 [ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="number"]
-[ext_resource type="PackedScene" path="res://engine/ui/list_row/list_row.tscn" id="row"]
-[ext_resource type="Script" path="res://engine/ui/detail_list_row/detail_list_row.gd" id="script"]
+[ext_resource type="PackedScene" uid="uid://bsr8n7n8fatjh" path="res://engine/ui/list_row/list_row.tscn" id="row"]
+[ext_resource type="Script" uid="uid://1w1yxdbetm7l" path="res://engine/ui/detail_list_row/detail_list_row.gd" id="script"]
 
 [node name="DetailListRow" type="Control" unique_id=1981186196]
 custom_minimum_size = Vector2(189, 34)
@@ -44,7 +44,7 @@ offset_bottom = 15.0
 mouse_filter = 2
 
 [node name="SenderNumber" parent="." unique_id=1516395470 instance=ExtResource("number")]
-anchors_preset = 0
+layout_mode = 0
 offset_left = 125.0
 offset_top = 19.0
 offset_right = 187.0

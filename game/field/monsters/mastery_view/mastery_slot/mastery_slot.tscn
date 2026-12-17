@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cm15foxqcpitk"]
 
-[ext_resource type="PackedScene" path="res://engine/anim/monster_animation/monster_animation.tscn" id="monster"]
-[ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
-[ext_resource type="Script" path="res://game/field/monsters/mastery_view/mastery_slot/mastery_slot.gd" id="script"]
+[ext_resource type="PackedScene" uid="uid://b70y05x2j8w0b" path="res://engine/anim/monster_animation/monster_animation.tscn" id="monster"]
+[ext_resource type="PackedScene" uid="uid://bwhcyydhcmqdn" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
+[ext_resource type="Script" uid="uid://ci4y1w8k48bgc" path="res://game/field/monsters/mastery_view/mastery_slot/mastery_slot.gd" id="script"]
 
 [sub_resource type="StyleBoxFlat" id="CellFill"]
 bg_color = Color(0.054902, 0.105882, 0.184314, 1)
@@ -49,11 +49,15 @@ position = Vector2(18, 83)
 [node name="Outline" parent="." unique_id=500937169 instance=ExtResource("pixel_border_component")]
 visible = false
 layout_mode = 0
+anchors_preset = 0
+anchor_right = 0.0
+anchor_bottom = 0.0
 offset_left = -1.0
 offset_top = -1.0
 offset_right = 34.0
 offset_bottom = 94.0
-mouse_filter = 2
+grow_horizontal = 1
+grow_vertical = 1
 bg_color = Color(0, 0, 0, 0)
 border_color = Color(1, 1, 1, 1)
 

@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://nn21ur2nvja5"]
 
-[ext_resource type="Script" path="res://game/field/runtime/story_performance_host/story_performance_host.gd" id="1"]
+[ext_resource type="Script" uid="uid://bo6fbj2kxq0ve" path="res://game/field/runtime/story_performance_host/story_performance_host.gd" id="1"]
 
 [sub_resource type="Animation" id="ParallelTracks"]
 resource_name = "parallel_tracks"

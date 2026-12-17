@@ -1,14 +1,14 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bac74yxeb8q0h"]
 
-[ext_resource type="PackedScene" path="res://game/menu/item/item_cell/item_cell.tscn" id="cell"]
-[ext_resource type="PackedScene" path="res://engine/ui/slot_grid/slot_grid.tscn" id="grid"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
-[ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="num_top"]
-[ext_resource type="Texture2D" path="res://engine/ui/gold_icon/gold_icon.webp" id="part_gold_icon"]
-[ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
-[ext_resource type="Script" path="res://game/menu/book/book_skill/book_skill.gd" id="script"]
-[ext_resource type="Texture2D" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
+[ext_resource type="PackedScene" uid="uid://dy4p8erfubjgf" path="res://game/menu/item/item_cell/item_cell.tscn" id="cell"]
+[ext_resource type="PackedScene" uid="uid://c5l87w4i0hcd5" path="res://engine/ui/slot_grid/slot_grid.tscn" id="grid"]
+[ext_resource type="PackedScene" uid="uid://bo4krl0le6cad" path="res://engine/ui/native_label/native_label.tscn" id="label"]
+[ext_resource type="PackedScene" uid="uid://cxub8ik57qttf" path="res://engine/ui/number/number_top.tscn" id="num_top"]
+[ext_resource type="Texture2D" uid="uid://c5vq52ltudlrn" path="res://engine/ui/gold_icon/gold_icon.webp" id="part_gold_icon"]
+[ext_resource type="PackedScene" uid="uid://bwhcyydhcmqdn" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
+[ext_resource type="Script" uid="uid://nynjpwg16g1s" path="res://game/menu/book/book_skill/book_skill.gd" id="script"]
+[ext_resource type="Texture2D" uid="uid://bc2lgfc87nfad" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
+[ext_resource type="PackedScene" uid="uid://c7f2aowxfsohv" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 
 [sub_resource type="StyleBoxFlat" id="BoxFill"]
 bg_color = Color(0.054902, 0.105882, 0.184314, 1)
@@ -36,6 +36,8 @@ script = ExtResource("script")
 
 [node name="Window" parent="." unique_id=460378853 instance=ExtResource("window")]
 layout_mode = 0
+offset_top = 6.0
+offset_bottom = 233.0
 window_size = Vector2i(228, 227)
 
 [node name="Body" type="Control" parent="." unique_id=919272731]

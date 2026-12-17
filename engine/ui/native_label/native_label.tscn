@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bo4krl0le6cad"]
 
-[ext_resource type="Script" path="res://engine/ui/native_label/native_label.gd" id="1"]
-[ext_resource type="Theme" path="res://engine/ui/native_label/ui_theme.tres" id="2"]
+[ext_resource type="Script" uid="uid://53nlplbcvish" path="res://engine/ui/native_label/native_label.gd" id="1"]
+[ext_resource type="Theme" uid="uid://b8bw4ulfejuvu" path="res://engine/ui/native_label/ui_theme.tres" id="2"]
 
 [node name="NativeLabel" type="Control" unique_id=1447063863]
 texture_filter = 1

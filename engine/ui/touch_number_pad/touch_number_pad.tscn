@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://b4qwirlopmomo"]
 
-[ext_resource type="Script" path="res://engine/ui/touch_number_pad/touch_number_pad.gd" id="1"]
+[ext_resource type="Script" uid="uid://cjmwvoc1htik2" path="res://engine/ui/touch_number_pad/touch_number_pad.gd" id="1"]
 
 [node name="TouchNumberPad" type="Node2D" unique_id=105755178]
 visibility_layer = 2

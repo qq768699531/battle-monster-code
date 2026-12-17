@@ -1,11 +1,11 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://b522utjpv34av"]
 
-[ext_resource type="Shader" path="res://engine/ui/number/native_number_palette.gdshader" id="key"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="pixel_border_component"]
-[ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="num_top"]
-[ext_resource type="Script" path="res://game/battle/combat/vitals/vitals.gd" id="script"]
-[ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
-[ext_resource type="Texture2D" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
+[ext_resource type="Shader" uid="uid://b2l1xn4om2mik" path="res://engine/ui/number/native_number_palette.gdshader" id="key"]
+[ext_resource type="PackedScene" uid="uid://cxub8ik57qttf" path="res://engine/ui/number/number_top.tscn" id="num_top"]
+[ext_resource type="PackedScene" uid="uid://diiyepuiwluu7" path="res://engine/ui/native_panel/native_panel.tscn" id="pixel_border_component"]
+[ext_resource type="Script" uid="uid://dbujmlyj0k0vu" path="res://game/battle/combat/vitals/vitals.gd" id="script"]
+[ext_resource type="Texture2D" uid="uid://dkfj23yopccmx" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
+[ext_resource type="Texture2D" uid="uid://bc2lgfc87nfad" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
 
 [sub_resource type="AtlasTexture" id="Atlas_attributes"]
 atlas = ExtResource("Sheet_common_ui_battle")
@@ -70,8 +70,8 @@ offset_left = -2.0
 offset_top = -1.0
 offset_right = 69.0
 offset_bottom = 18.0
-mouse_filter = 2
-border_colors = PackedColorArray(1, 1, 1, 1)
+grow_horizontal = 1
+grow_vertical = 1
 bg_color = Color(0, 0, 0, 1)
 
 [node name="Attribute" parent="." unique_id=158414201 instance=ExtResource("pixel_border_component")]
@@ -79,7 +79,8 @@ layout_mode = 0
 offset_top = 2.0
 offset_right = 15.0
 offset_bottom = 17.0
-mouse_filter = 2
+grow_horizontal = 1
+grow_vertical = 1
 bg_color = Color(0, 0, 0, 0)
 border_color = Color(0, 0, 0, 1)
 
@@ -147,6 +148,8 @@ anchors_preset = 10
 anchor_right = 1.0
 offset_left = 13.0
 offset_right = 1.0
+offset_bottom = 0.0
+grow_horizontal = 2
 mouse_filter = 2
 texture = SubResource("Atlas_digits")
 
@@ -199,5 +202,7 @@ anchors_preset = 10
 anchor_right = 1.0
 offset_left = 13.0
 offset_right = 1.0
+offset_bottom = 0.0
+grow_horizontal = 2
 mouse_filter = 2
 texture = SubResource("Atlas_digits")

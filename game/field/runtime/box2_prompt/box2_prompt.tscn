@@ -1,10 +1,10 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bdcde6u0lt0i0"]
 
-[ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="1"]
-[ext_resource type="Script" path="res://game/field/runtime/box2_prompt/box2_prompt.gd" id="2"]
-[ext_resource type="PackedScene" path="res://engine/ui/text_line_list/text_line_list.tscn" id="3"]
-[ext_resource type="PackedScene" path="res://engine/ui/dotted_line/dotted_line.tscn" id="4"]
-[ext_resource type="PackedScene" path="res://engine/ui/message_choice/message_choice.tscn" id="5"]
+[ext_resource type="PackedScene" uid="uid://c7f2aowxfsohv" path="res://engine/ui/window_transition/window_transition.tscn" id="1"]
+[ext_resource type="Script" uid="uid://3i5ylpuop5ww" path="res://game/field/runtime/box2_prompt/box2_prompt.gd" id="2"]
+[ext_resource type="PackedScene" uid="uid://djd4h0ux5hu3v" path="res://engine/ui/text_line_list/text_line_list.tscn" id="3"]
+[ext_resource type="PackedScene" uid="uid://c1sfskla7ku2i" path="res://engine/ui/dotted_line/dotted_line.tscn" id="4"]
+[ext_resource type="PackedScene" uid="uid://b47wcwyhcplpd" path="res://engine/ui/message_choice/message_choice.tscn" id="5"]
 
 [sub_resource type="StyleBoxEmpty" id="Empty"]
 
@@ -18,10 +18,14 @@ script = ExtResource("2")
 
 [node name="Window" parent="." unique_id=1451549842 instance=ExtResource("1")]
 layout_mode = 0
+offset_left = 120.0
+offset_top = 104.0
+offset_right = 280.0
+offset_bottom = 135.0
 kind = 1
-implicit_open = false
 window_size = Vector2i(160, 31)
 content_follows_window = true
+implicit_open = false
 
 [node name="Body" type="Control" parent="." unique_id=1159193125]
 anchors_preset = 0

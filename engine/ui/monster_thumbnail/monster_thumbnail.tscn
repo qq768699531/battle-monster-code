@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://b1l1wrl2qaxyr"]
 
-[ext_resource type="PackedScene" path="res://engine/anim/monster_animation/monster_animation.tscn" id="animation"]
-[ext_resource type="Script" path="res://engine/ui/monster_thumbnail/monster_thumbnail.gd" id="script"]
+[ext_resource type="PackedScene" uid="uid://b70y05x2j8w0b" path="res://engine/anim/monster_animation/monster_animation.tscn" id="animation"]
+[ext_resource type="Script" uid="uid://cyrdkoidaal64" path="res://engine/ui/monster_thumbnail/monster_thumbnail.gd" id="script"]
 
 [node name="MonsterThumbnail" type="Control" unique_id=939963334]
 clip_contents = true

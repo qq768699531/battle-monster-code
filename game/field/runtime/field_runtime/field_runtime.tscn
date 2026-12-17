@@ -1,29 +1,29 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://c4fhpq1jqdj7n"]
 
-[ext_resource type="Script" path="res://game/field/runtime/field_runtime/field_runtime.gd" id="1"]
-[ext_resource type="PackedScene" path="res://game/field/map/map_renderer.tscn" id="2"]
-[ext_resource type="PackedScene" path="res://game/field/runtime/field_actors/field_actors.tscn" id="3"]
-[ext_resource type="PackedScene" path="res://game/field/dialogue/chat_view/chat_view.tscn" id="4"]
-[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mix.gdshader" id="4_18lnv"]
-[ext_resource type="PackedScene" path="res://game/field/runtime/touch_controls/touch_controls.tscn" id="5"]
-[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mul.gdshader" id="5_cyfnn"]
-[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_add.gdshader" id="6_0nk71"]
-[ext_resource type="PackedScene" path="res://game/field/map/map_name_view/map_name_view.tscn" id="7"]
-[ext_resource type="PackedScene" path="res://game/field/monsters/hero_summary/hero_summary.tscn" id="8"]
-[ext_resource type="PackedScene" path="res://game/field/map/minimap/minimap.tscn" id="9"]
-[ext_resource type="Shader" path="res://game/field/runtime/field_runtime/map_filter.gdshader" id="10"]
-[ext_resource type="PackedScene" path="res://game/field/dialogue/narration_view/narration_view.tscn" id="11"]
-[ext_resource type="PackedScene" path="res://game/field/monsters/mastery_view/mastery_view.tscn" id="12"]
-[ext_resource type="PackedScene" path="res://game/field/runtime/save_view/save_view.tscn" id="13"]
-[ext_resource type="PackedScene" path="res://game/field/map/map_effect.tscn" id="14"]
-[ext_resource type="PackedScene" path="res://game/inventory/bag_full_indicator/bag_full_indicator.tscn" id="bag_full_indicator"]
+[ext_resource type="Script" uid="uid://dwt4i5yblemcl" path="res://game/field/runtime/field_runtime/field_runtime.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://bypo6dn3cc38w" path="res://game/field/map/map_renderer.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://dtq0n3e5jyiri" path="res://game/field/runtime/field_actors/field_actors.tscn" id="3"]
+[ext_resource type="PackedScene" uid="uid://bhwvbd07n0ky6" path="res://game/field/dialogue/chat_view/chat_view.tscn" id="4"]
+[ext_resource type="Shader" uid="uid://dkcv88yijpgkg" path="res://engine/anim/native_blend/native_blend_mix.gdshader" id="4_18lnv"]
+[ext_resource type="PackedScene" uid="uid://ciwrhqf0u4snb" path="res://game/field/runtime/touch_controls/touch_controls.tscn" id="5"]
+[ext_resource type="Shader" uid="uid://bchv3mlt4yqut" path="res://engine/anim/native_blend/native_blend_mul.gdshader" id="5_cyfnn"]
+[ext_resource type="Shader" uid="uid://du33rbdhc50d0" path="res://engine/anim/native_blend/native_blend_add.gdshader" id="6_0nk71"]
+[ext_resource type="PackedScene" uid="uid://bckcgghmrv7ba" path="res://game/field/map/map_name_view/map_name_view.tscn" id="7"]
+[ext_resource type="PackedScene" uid="uid://dwkqb3bq7el6q" path="res://game/field/monsters/hero_summary/hero_summary.tscn" id="8"]
+[ext_resource type="PackedScene" uid="uid://cbeyhq2wer0xc" path="res://game/field/map/minimap/minimap.tscn" id="9"]
+[ext_resource type="Shader" uid="uid://blf1vwlr36mq3" path="res://game/field/runtime/field_runtime/map_filter.gdshader" id="10"]
+[ext_resource type="PackedScene" uid="uid://bkkb00ohp5fps" path="res://game/field/dialogue/narration_view/narration_view.tscn" id="11"]
+[ext_resource type="PackedScene" uid="uid://btfs5sfyruvfm" path="res://game/field/monsters/mastery_view/mastery_view.tscn" id="12"]
+[ext_resource type="PackedScene" uid="uid://ca6rxulqjm1hj" path="res://game/field/runtime/save_view/save_view.tscn" id="13"]
+[ext_resource type="PackedScene" uid="uid://bmxf4g4x5i1yi" path="res://game/field/map/map_effect.tscn" id="14"]
+[ext_resource type="PackedScene" uid="uid://c6ijviu5s2c0o" path="res://game/inventory/bag_full_indicator/bag_full_indicator.tscn" id="bag_full_indicator"]
 [ext_resource type="PackedScene" path="res://game/menu/book/book_monster/book_monster.tscn" id="book_monster"]
-[ext_resource type="PackedScene" path="res://game/field/actors/actor/actor.tscn" id="camera_motion"]
-[ext_resource type="PackedScene" path="res://engine/ui/item_icon/item_icon.tscn" id="exp_icon"]
-[ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="num_top"]
-[ext_resource type="Texture2D" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
+[ext_resource type="PackedScene" uid="uid://fe1lu4ef5sd7" path="res://game/field/actors/actor/actor.tscn" id="camera_motion"]
+[ext_resource type="PackedScene" uid="uid://clonouqaeqxnn" path="res://engine/ui/item_icon/item_icon.tscn" id="exp_icon"]
+[ext_resource type="PackedScene" uid="uid://cxub8ik57qttf" path="res://engine/ui/number/number_top.tscn" id="num_top"]
+[ext_resource type="Texture2D" uid="uid://bc2lgfc87nfad" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
 [ext_resource type="PackedScene" path="res://game/field/runtime/story_choice/story_choice.tscn" id="story_choice"]
-[ext_resource type="PackedScene" path="res://game/field/runtime/story_performance_host/story_performance_host.tscn" id="story_performance"]
+[ext_resource type="PackedScene" uid="uid://d2el5mlo2nd4x" path="res://game/field/runtime/story_performance_host/story_performance_host.tscn" id="story_performance"]
 
 [sub_resource type="Animation" id="Animation_heat_haze"]
 resource_name = "heat_haze"
@@ -47,7 +47,7 @@ _data = {
 &"heat_haze": SubResource("Animation_heat_haze")
 }
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_oeorm"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_18lnv"]
 resource_local_to_scene = true
 shader = ExtResource("4_18lnv")
 shader_parameter/native_mode = 0
@@ -58,7 +58,7 @@ shader_parameter/grayscale = false
 shader_parameter/fill = true
 shader_parameter/tint = Vector4(1, 1, 1, 1)
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_l3qs7"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_cyfnn"]
 resource_local_to_scene = true
 shader = ExtResource("5_cyfnn")
 shader_parameter/native_mode = 20
@@ -69,7 +69,7 @@ shader_parameter/grayscale = false
 shader_parameter/fill = true
 shader_parameter/tint = Vector4(1, 1, 1, 1)
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_ykb2r"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_0nk71"]
 resource_local_to_scene = true
 shader = ExtResource("6_0nk71")
 shader_parameter/native_mode = 22
@@ -112,9 +112,9 @@ render_target_update_mode = 4
 
 [node name="MapEffect" parent="WorldViewport/World" unique_id=1105971527 instance=ExtResource("14")]
 blend_materials = {
-0: SubResource("ShaderMaterial_oeorm"),
-20: SubResource("ShaderMaterial_l3qs7"),
-22: SubResource("ShaderMaterial_ykb2r")
+0: SubResource("ShaderMaterial_18lnv"),
+20: SubResource("ShaderMaterial_cyfnn"),
+22: SubResource("ShaderMaterial_0nk71")
 }
 
 [node name="Actors" parent="WorldViewport/World" unique_id=2076082844 instance=ExtResource("3")]
@@ -219,17 +219,12 @@ z_index = 201
 
 [node name="Starter" parent="." unique_id=801878321 instance=ExtResource("book_monster")]
 z_index = 201
-layout_mode = 3
-anchors_preset = 0
 
 [node name="StoryChoice" parent="." unique_id=2118934764 instance=ExtResource("story_choice")]
 z_index = 201
-layout_mode = 3
-anchors_preset = 0
 
 [node name="Save" parent="." unique_id=1405953680 instance=ExtResource("13")]
 z_index = 202
-layout_mode = 3
 
 [node name="Windows" type="Node2D" parent="." unique_id=842149351]
 

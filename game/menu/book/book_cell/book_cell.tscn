@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bwotqfxhdcmvm"]
 
-[ext_resource type="PackedScene" path="res://game/menu/item/item_cell/item_cell_content.tscn" id="content"]
-[ext_resource type="PackedScene" path="res://engine/anim/monster_animation/monster_animation.tscn" id="monster"]
-[ext_resource type="Script" path="res://game/menu/book/book_cell/book_cell.gd" id="script"]
+[ext_resource type="PackedScene" uid="uid://iin01g24xtdc" path="res://game/menu/item/item_cell/item_cell_content.tscn" id="content"]
+[ext_resource type="PackedScene" uid="uid://b70y05x2j8w0b" path="res://engine/anim/monster_animation/monster_animation.tscn" id="monster"]
+[ext_resource type="Script" uid="uid://c0glu04d74v3o" path="res://game/menu/book/book_cell/book_cell.gd" id="script"]
 
 [sub_resource type="StyleBoxEmpty" id="Empty"]
 
@@ -19,7 +19,7 @@ theme_override_styles/focus = SubResource("Empty")
 script = ExtResource("script")
 
 [node name="Content" parent="." unique_id=53334172 instance=ExtResource("content")]
-anchors_preset = 0
+layout_mode = 0
 
 [node name="Clip" type="Control" parent="." unique_id=1918140635]
 texture_filter = 1

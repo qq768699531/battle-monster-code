@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bwhcyydhcmqdn"]
 
-[ext_resource type="Script" path="res://engine/ui/pixel_border/pixel_border.gd" id="1"]
+[ext_resource type="Script" uid="uid://cycqvfo4c25gq" path="res://engine/ui/pixel_border/pixel_border.gd" id="1"]
 
 [node name="PixelBorder" type="Control" unique_id=633884892]
 clip_contents = true
@@ -12,3 +12,4 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("1")
+border_colors = PackedColorArray()

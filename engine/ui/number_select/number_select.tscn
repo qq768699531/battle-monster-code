@@ -1,9 +1,9 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bcwhelhslvu34"]
 
-[ext_resource type="PackedScene" path="res://engine/ui/message_choice/message_choice.tscn" id="choice"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="panel"]
-[ext_resource type="Script" path="res://engine/ui/number_select/number_select.gd" id="script"]
+[ext_resource type="PackedScene" uid="uid://b47wcwyhcplpd" path="res://engine/ui/message_choice/message_choice.tscn" id="choice"]
+[ext_resource type="PackedScene" uid="uid://bo4krl0le6cad" path="res://engine/ui/native_label/native_label.tscn" id="label"]
+[ext_resource type="PackedScene" uid="uid://diiyepuiwluu7" path="res://engine/ui/native_panel/native_panel.tscn" id="panel"]
+[ext_resource type="Script" uid="uid://bib4ua08x7ij4" path="res://engine/ui/number_select/number_select.gd" id="script"]
 [ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 
 [node name="NumberSelect" type="Control" unique_id=1663421815]
@@ -16,12 +16,16 @@ mouse_filter = 2
 script = ExtResource("script")
 
 [node name="Window" parent="." unique_id=841574058 instance=ExtResource("window")]
-anchors_preset = 0
+layout_mode = 0
+offset_left = 120.0
+offset_top = 80.0
+offset_right = 280.0
+offset_bottom = 160.0
 kind = 1
-implicit_open = false
 window_size = Vector2i(160, 80)
 phase = -4
 content_follows_window = true
+implicit_open = false
 
 [node name="Body" type="Control" parent="." unique_id=93480803]
 anchors_preset = 0
@@ -51,6 +55,8 @@ offset_left = 62.0
 offset_top = 32.0
 offset_right = 140.0
 offset_bottom = 44.0
+grow_horizontal = 1
+grow_vertical = 1
 bg_color = Color(1, 0.572549, 0, 1)
 border_width = 0
 

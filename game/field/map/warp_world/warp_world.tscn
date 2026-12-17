@@ -1,13 +1,13 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://br4pr1ms581fh"]
 
-[ext_resource type="PackedScene" path="res://game/field/map/warp_confirm/warp_confirm.tscn" id="confirm"]
-[ext_resource type="Shader" path="res://engine/anim/monster_animation/ani_brightness.gdshader" id="gray_shader"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
-[ext_resource type="PackedScene" path="res://content/actors/hero/h_f_01/h_f_01.tscn" id="marker"]
-[ext_resource type="Script" path="res://game/field/map/warp_world/warp_world.gd" id="script"]
-[ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
-[ext_resource type="Texture2D" path="res://game/field/map/warp_world/warp_world.webp" id="Sheet_obj_ui_world"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
+[ext_resource type="PackedScene" uid="uid://boeflugvisg2r" path="res://game/field/map/warp_confirm/warp_confirm.tscn" id="confirm"]
+[ext_resource type="Shader" uid="uid://cotmchht4vlsf" path="res://engine/anim/monster_animation/ani_brightness.gdshader" id="gray_shader"]
+[ext_resource type="PackedScene" uid="uid://bo4krl0le6cad" path="res://engine/ui/native_label/native_label.tscn" id="label"]
+[ext_resource type="PackedScene" uid="uid://urhkl3trs7wp" path="res://content/actors/hero/h_f_01/h_f_01.tscn" id="marker"]
+[ext_resource type="Script" uid="uid://cjbi35du6qa7f" path="res://game/field/map/warp_world/warp_world.gd" id="script"]
+[ext_resource type="Texture2D" uid="uid://dkfj23yopccmx" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
+[ext_resource type="Texture2D" uid="uid://mn6wb8f2x5hu" path="res://game/field/map/warp_world/warp_world.webp" id="Sheet_obj_ui_world"]
+[ext_resource type="PackedScene" uid="uid://c7f2aowxfsohv" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 
 [sub_resource type="AtlasTexture" id="Atlas_title"]
 atlas = ExtResource("Sheet_common_ui_battle")
@@ -36,6 +36,8 @@ title_icon = SubResource("TitleTexture")
 
 [node name="Window" parent="." unique_id=798029339 instance=ExtResource("window")]
 layout_mode = 0
+offset_top = 16.0
+offset_bottom = 224.0
 header_height = 12
 side_width = 12
 window_size = Vector2i(228, 208)

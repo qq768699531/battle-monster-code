@@ -1,10 +1,10 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://col7ti7t23yb6"]
 
-[ext_resource type="Shader" path="res://engine/ui/number/native_number_palette.gdshader" id="2"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="3"]
-[ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="num_top"]
-[ext_resource type="Script" path="res://game/menu/status/status_metric/status_metric.gd" id="script"]
-[ext_resource type="Texture2D" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
+[ext_resource type="Shader" uid="uid://b2l1xn4om2mik" path="res://engine/ui/number/native_number_palette.gdshader" id="2"]
+[ext_resource type="PackedScene" uid="uid://bo4krl0le6cad" path="res://engine/ui/native_label/native_label.tscn" id="3"]
+[ext_resource type="PackedScene" uid="uid://cxub8ik57qttf" path="res://engine/ui/number/number_top.tscn" id="num_top"]
+[ext_resource type="Script" uid="uid://clfkmlj4a7uhc" path="res://game/menu/status/status_metric/status_metric.gd" id="script"]
+[ext_resource type="Texture2D" uid="uid://bc2lgfc87nfad" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
 
 [sub_resource type="StyleBoxFlat" id="Fill"]
 bg_color = Color(0.027451, 0.0588235, 0.105882, 1)
@@ -60,6 +60,7 @@ anchors_preset = 10
 anchor_right = 1.0
 offset_right = -1.0
 offset_bottom = 7.0
+grow_horizontal = 2
 text = "--"
 horizontal_alignment = 2
 vertical_alignment = 1

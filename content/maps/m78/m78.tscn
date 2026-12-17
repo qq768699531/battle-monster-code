@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cqewclm02ctfn"]
 
-[ext_resource type="PackedScene" path="res://content/maps/m4/t4_13.tscn" id="1_mnwal"]
-[ext_resource type="Script" path="res://game/field/map/map.gd" id="MapRoot"]
+[ext_resource type="PackedScene" uid="uid://cq6s8peko68n0" path="res://content/maps/m4/t4_13.tscn" id="1_mnwal"]
+[ext_resource type="Script" uid="uid://et0npafgbjci" path="res://game/field/map/map.gd" id="MapRoot"]
 
 [node name="Map_78" type="Node2D" unique_id=478244944]
 script = ExtResource("MapRoot")

@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bc1tgeh158fq6"]
 
-[ext_resource type="Script" path="res://game/prime/startup/startup_footer/startup_footer.gd" id="1"]
-[ext_resource type="PackedScene" path="res://engine/ui/dotted_line/dotted_line.tscn" id="2"]
-[ext_resource type="PackedScene" path="res://engine/ui/message_choice/message_choice.tscn" id="3"]
+[ext_resource type="Script" uid="uid://dsxthty42quv2" path="res://game/prime/startup/startup_footer/startup_footer.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://c1sfskla7ku2i" path="res://engine/ui/dotted_line/dotted_line.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://b47wcwyhcplpd" path="res://engine/ui/message_choice/message_choice.tscn" id="3"]
 
 [node name="StartupFooter" type="Control" unique_id=1913730513]
 layout_mode = 3
@@ -26,6 +26,7 @@ offset_left = -22.0
 offset_top = 5.0
 offset_right = 22.0
 offset_bottom = 21.0
+grow_horizontal = 2
 
 [node name="Progress" type="Control" parent="." unique_id=1651774975]
 anchors_preset = 0

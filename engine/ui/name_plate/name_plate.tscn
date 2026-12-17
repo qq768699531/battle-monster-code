@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://7ajwn26jl5y7"]
 
-[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
+[ext_resource type="PackedScene" uid="uid://bo4krl0le6cad" path="res://engine/ui/native_label/native_label.tscn" id="label"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="panel"]
-[ext_resource type="Script" path="res://engine/ui/name_plate/name_plate.gd" id="script"]
+[ext_resource type="Script" uid="uid://b4qua6snhs757" path="res://engine/ui/name_plate/name_plate.gd" id="script"]
 
 [sub_resource type="Animation" id="close"]
 resource_name = "close"
@@ -75,12 +75,14 @@ mouse_filter = 2
 script = ExtResource("script")
 
 [node name="Panel" parent="." unique_id=1351892019 instance=ExtResource("panel")]
-anchors_preset = 0
+layout_mode = 1
+anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_right = 0.0
 offset_bottom = 0.0
-border_colors = PackedColorArray(0, 0, 0, 1, 0, 0, 0, 1, 0.811765, 0.8, 0.8, 1)
+grow_horizontal = 1
+grow_vertical = 1
 bg_color = Color(0.054902, 0.105882, 0.184314, 1)
 border_width = 3
 
@@ -96,7 +98,7 @@ mouse_filter = 2
 
 [node name="Name" parent="." unique_id=492320080 instance=ExtResource("label")]
 visible = false
-anchors_preset = 0
+layout_mode = 0
 offset_top = 12.0
 offset_right = 100.0
 offset_bottom = 22.0

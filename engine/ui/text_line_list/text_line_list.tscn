@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://djd4h0ux5hu3v"]
 
-[ext_resource type="Script" path="res://engine/ui/text_line_list/text_line_list.gd" id="1"]
-[ext_resource type="PackedScene" path="res://engine/ui/text_page_line/text_page_line.tscn" id="2"]
+[ext_resource type="Script" uid="uid://bw2ws4ujqloo2" path="res://engine/ui/text_line_list/text_line_list.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://2sdebhhdu1wr" path="res://engine/ui/text_page_line/text_page_line.tscn" id="2"]
 
 [node name="TextLineList" type="VBoxContainer" unique_id=1877211172]
 offset_right = 196.0

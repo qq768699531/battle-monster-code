@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dv7v4lc27onaw"]
 
-[ext_resource type="Script" path="res://game/prime/title/window_title/window_title.gd" id="1"]
-[ext_resource type="Shader" path="res://game/prime/title/window_title/prime_title.gdshader" id="2"]
+[ext_resource type="Script" uid="uid://joqh11n13v1j" path="res://game/prime/title/window_title/window_title.gd" id="1"]
+[ext_resource type="Shader" uid="uid://ucxxb2s4m0xb" path="res://game/prime/title/window_title/prime_title.gdshader" id="2"]
 
 [sub_resource type="ShaderMaterial" id="TitleMaterial"]
 shader = ExtResource("2")

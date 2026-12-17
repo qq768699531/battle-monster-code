@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="MonsterDefinition" format=3]
+[gd_resource type="Resource" script_class="MonsterDefinition" format=3 uid="uid://cj0kx1hox737a"]
 
-[ext_resource type="Script" path="res://engine/data/monster_definition/monster_definition.gd" id="1_object"]
+[ext_resource type="Script" uid="uid://djkywnmwoou6v" path="res://engine/data/monster_definition/monster_definition.gd" id="1_object"]
 
 [resource]
 script = ExtResource("1_object")

@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cwaysstsjxkbg"]
 
-[ext_resource type="PackedScene" path="res://engine/ui/confirm_box/confirm_body.tscn" id="body"]
-[ext_resource type="Script" path="res://game/battle/combat/flee/flee.gd" id="script"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
+[ext_resource type="PackedScene" uid="uid://56mqnwhha3d8" path="res://engine/ui/confirm_box/confirm_body.tscn" id="body"]
+[ext_resource type="Script" uid="uid://tkfu3rj2jrky" path="res://game/battle/combat/flee/flee.gd" id="script"]
+[ext_resource type="PackedScene" uid="uid://c7f2aowxfsohv" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 
 [node name="Flee" type="Control" unique_id=1460481333]
 visible = false

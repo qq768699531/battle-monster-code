@@ -1,11 +1,11 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://0s2pvysyyyii"]
 
-[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_add.gdshader" id="NativeBlendAdd"]
-[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mix.gdshader" id="NativeBlendMix"]
-[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mul.gdshader" id="NativeBlendMul"]
-[ext_resource type="Texture2D" path="res://game/field/map/map_actor/obj_f_04/obj_f_04.webp" id="Sheet_obj_obj_f_04"]
-[ext_resource type="Texture2D" path="res://game/field/map/map_actor/obj_f_89/obj_f_89.webp" id="Sheet_obj_obj_f_89"]
-[ext_resource type="Texture2D" path="res://game/field/runtime/fx/obj_f_effect.webp" id="Sheet_obj_obj_f_effect"]
+[ext_resource type="Shader" uid="uid://du33rbdhc50d0" path="res://engine/anim/native_blend/native_blend_add.gdshader" id="NativeBlendAdd"]
+[ext_resource type="Shader" uid="uid://dkcv88yijpgkg" path="res://engine/anim/native_blend/native_blend_mix.gdshader" id="NativeBlendMix"]
+[ext_resource type="Shader" uid="uid://bchv3mlt4yqut" path="res://engine/anim/native_blend/native_blend_mul.gdshader" id="NativeBlendMul"]
+[ext_resource type="Texture2D" uid="uid://dvv4lrsnlm3yg" path="res://game/field/map/map_actor/obj_f_04/obj_f_04.webp" id="Sheet_obj_obj_f_04"]
+[ext_resource type="Texture2D" uid="uid://dhdfqo3wplml0" path="res://game/field/map/map_actor/obj_f_89/obj_f_89.webp" id="Sheet_obj_obj_f_89"]
+[ext_resource type="Texture2D" uid="uid://cth1v8tlra2v4" path="res://game/field/runtime/fx/obj_f_effect.webp" id="Sheet_obj_obj_f_effect"]
 
 [sub_resource type="ShaderMaterial" id="Blend5"]
 shader = ExtResource("NativeBlendAdd")

@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://d2el5mlo2nd4x"]
 
-[ext_resource type="Script" path="res://game/field/runtime/story_performance_host/story_performance_host.gd" id="1"]
-[ext_resource type="AnimationLibrary" path="res://game/field/runtime/story_performance_host/story_timeline_animations.tres" id="2"]
+[ext_resource type="Script" uid="uid://bo6fbj2kxq0ve" path="res://game/field/runtime/story_performance_host/story_performance_host.gd" id="1"]
+[ext_resource type="AnimationLibrary" uid="uid://b51pn2qkbhvxu" path="res://game/field/runtime/story_performance_host/story_timeline_animations.tres" id="2"]
 
 [node name="StoryPerformanceHost" type="Node2D" unique_id=1591586393]
 script = ExtResource("1")

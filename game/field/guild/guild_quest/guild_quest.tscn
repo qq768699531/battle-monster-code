@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://b1dnjucb7iqn2"]
 
-[ext_resource type="Script" path="res://engine/ui/scene_view/scene_view.gd" id="container"]
+[ext_resource type="Script" uid="uid://cfkxv8ax1vnia" path="res://engine/ui/scene_view/scene_view.gd" id="container"]
 [ext_resource type="PackedScene" path="res://game/field/quests/quest_detail/quest_detail.tscn" id="detail"]
-[ext_resource type="Script" path="res://game/field/guild/guild_quest/guild_quest.gd" id="script"]
+[ext_resource type="Script" uid="uid://dsedxbwxtjm81" path="res://game/field/guild/guild_quest/guild_quest.gd" id="script"]
 
 [node name="GuildQuest" type="Control" unique_id=1807792676]
 layout_mode = 3
@@ -11,5 +11,5 @@ mouse_filter = 2
 script = ExtResource("container")
 
 [node name="View" parent="." unique_id=78791258 instance=ExtResource("detail")]
-anchors_preset = 0
+layout_mode = 0
 script = ExtResource("script")

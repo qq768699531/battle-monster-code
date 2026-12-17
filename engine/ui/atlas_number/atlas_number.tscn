@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://c6qri8poge22y"]
 
-[ext_resource type="Script" path="res://engine/ui/atlas_number/atlas_number.gd" id="1"]
+[ext_resource type="Script" uid="uid://devynxtxj41t" path="res://engine/ui/atlas_number/atlas_number.gd" id="1"]
 
 [node name="AtlasNumber" type="Control" unique_id=1748519764]
 texture_filter = 1

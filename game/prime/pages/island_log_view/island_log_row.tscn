@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cw5omqbdh1qmt"]
 
-[ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="battle"]
-[ext_resource type="PackedScene" path="res://engine/ui/icon_detail_row/icon_detail_row.tscn" id="row"]
-[ext_resource type="Script" path="res://game/prime/pages/island_log_view/island_log_row.gd" id="script"]
+[ext_resource type="Texture2D" uid="uid://dkfj23yopccmx" path="res://game/battle/presentation/hud/ui_battle.webp" id="battle"]
+[ext_resource type="PackedScene" uid="uid://db86p318fvd7m" path="res://engine/ui/icon_detail_row/icon_detail_row.tscn" id="row"]
+[ext_resource type="Script" uid="uid://c5rdmxv3udy83" path="res://game/prime/pages/island_log_view/island_log_row.gd" id="script"]
 
 [sub_resource type="AtlasTexture" id="level"]
 atlas = ExtResource("battle")

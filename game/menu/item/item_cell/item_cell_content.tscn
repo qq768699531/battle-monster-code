@@ -1,11 +1,11 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://iin01g24xtdc"]
 
-[ext_resource type="Shader" path="res://game/menu/item/item_cell/item_cell_frame.gdshader" id="bright"]
-[ext_resource type="Script" path="res://game/menu/item/item_cell/item_cell_content.gd" id="content_script"]
-[ext_resource type="PackedScene" path="res://engine/ui/item_icon/item_icon.tscn" id="icon"]
-[ext_resource type="Shader" path="res://engine/ui/number/native_number_palette.gdshader" id="key"]
-[ext_resource type="PackedScene" path="res://engine/ui/number/number_top.tscn" id="num_top"]
-[ext_resource type="Texture2D" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
+[ext_resource type="Shader" uid="uid://barge0ygldno4" path="res://game/menu/item/item_cell/item_cell_frame.gdshader" id="bright"]
+[ext_resource type="Script" uid="uid://crdsqhjj31n87" path="res://game/menu/item/item_cell/item_cell_content.gd" id="content_script"]
+[ext_resource type="PackedScene" uid="uid://clonouqaeqxnn" path="res://engine/ui/item_icon/item_icon.tscn" id="icon"]
+[ext_resource type="Shader" uid="uid://b2l1xn4om2mik" path="res://engine/ui/number/native_number_palette.gdshader" id="key"]
+[ext_resource type="PackedScene" uid="uid://cxub8ik57qttf" path="res://engine/ui/number/number_top.tscn" id="num_top"]
+[ext_resource type="Texture2D" uid="uid://bc2lgfc87nfad" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_ftj3y"]
 resource_local_to_scene = true

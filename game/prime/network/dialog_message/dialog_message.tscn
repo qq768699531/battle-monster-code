@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://7nxdicw63yyn"]
 
-[ext_resource type="Script" path="res://game/prime/network/dialog_message/dialog_message.gd" id="1"]
-[ext_resource type="PackedScene" path="res://engine/ui/confirm_box/confirm_box.tscn" id="2"]
+[ext_resource type="Script" uid="uid://b1nc6r6fela3m" path="res://game/prime/network/dialog_message/dialog_message.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://b1651su83r0d2" path="res://engine/ui/confirm_box/confirm_box.tscn" id="2"]
 
 [node name="Message" type="Node2D" unique_id=1844736057]
 script = ExtResource("1")

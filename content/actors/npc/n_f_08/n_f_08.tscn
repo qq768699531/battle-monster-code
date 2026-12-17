@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://chrym4u0jjl7p"]
 
-[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mul.gdshader" id="NativeBlendMul"]
-[ext_resource type="Texture2D" path="res://content/actors/npc/n_f_08/n_f_08.webp" id="Sheet_npc_n_f_08"]
+[ext_resource type="Shader" uid="uid://bchv3mlt4yqut" path="res://engine/anim/native_blend/native_blend_mul.gdshader" id="NativeBlendMul"]
+[ext_resource type="Texture2D" uid="uid://v2ncuur38sbx" path="res://content/actors/npc/n_f_08/n_f_08.webp" id="Sheet_npc_n_f_08"]
 
 [sub_resource type="ShaderMaterial" id="Blend4"]
 shader = ExtResource("NativeBlendMul")

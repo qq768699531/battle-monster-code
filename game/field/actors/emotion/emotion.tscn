@@ -1,9 +1,9 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://lhcygh8dxpnv"]
 
-[ext_resource type="Script" path="res://game/field/actors/emotion/emotion.gd" id="1"]
-[ext_resource type="PackedScene" path="res://engine/anim/monster_animation/monster_animation.tscn" id="6"]
-[ext_resource type="PackedScene" path="res://engine/ui/name_plate/name_plate.tscn" id="name_plate"]
-[ext_resource type="Texture2D" path="res://game/field/actors/emotion/emotion.webp" id="Sheet_obj_f_emoticon"]
+[ext_resource type="Script" uid="uid://deka040uxpp32" path="res://game/field/actors/emotion/emotion.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://b70y05x2j8w0b" path="res://engine/anim/monster_animation/monster_animation.tscn" id="6"]
+[ext_resource type="PackedScene" uid="uid://7ajwn26jl5y7" path="res://engine/ui/name_plate/name_plate.tscn" id="name_plate"]
+[ext_resource type="Texture2D" uid="uid://gfyd0cvriq4q" path="res://game/field/actors/emotion/emotion.webp" id="Sheet_obj_f_emoticon"]
 
 [sub_resource type="AtlasTexture" id="Atlas_2"]
 atlas = ExtResource("Sheet_obj_f_emoticon")

@@ -1,11 +1,11 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://5gxpvl5a34hh"]
 
-[ext_resource type="Script" path="res://game/prime/entry/entry.gd" id="1"]
-[ext_resource type="PackedScene" path="res://game/prime/startup/background/background.tscn" id="2"]
-[ext_resource type="PackedScene" path="res://game/prime/title/title_visual/title_visual.tscn" id="4"]
-[ext_resource type="PackedScene" path="res://game/prime/startup/prime_view/prime_view.tscn" id="6"]
-[ext_resource type="Resource" path="res://content/events/event_scripts.tres" id="8"]
-[ext_resource type="PackedScene" path="res://engine/ui/busy_overlay/busy_overlay.tscn" id="busy"]
+[ext_resource type="Script" uid="uid://bhv5rc6aaicrt" path="res://game/prime/entry/entry.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://b1cs6d3lp6663" path="res://game/prime/startup/background/background.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://c8gulfhfiddlu" path="res://game/prime/title/title_visual/title_visual.tscn" id="4"]
+[ext_resource type="PackedScene" uid="uid://btormf8b1bwrp" path="res://game/prime/startup/prime_view/prime_view.tscn" id="6"]
+[ext_resource type="Resource" uid="uid://rudogakt3xb5" path="res://content/events/event_scripts.tres" id="8"]
+[ext_resource type="PackedScene" uid="uid://bd61ek2oujpaq" path="res://engine/ui/busy_overlay/busy_overlay.tscn" id="busy"]
 
 [node name="Main" type="Node2D" unique_id=234776110]
 script = ExtResource("1")
@@ -22,5 +22,3 @@ z_index = 900
 [node name="DynamicContent" type="Node2D" parent="." unique_id=1699699090]
 
 [node name="BusyOverlay" parent="." unique_id=476840260 instance=ExtResource("busy")]
-layout_mode = 3
-anchors_preset = 0

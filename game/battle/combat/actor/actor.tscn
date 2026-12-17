@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://br2enyw36y8b6"]
 
-[ext_resource type="PackedScene" path="res://game/battle/presentation/pose/pose.tscn" id="pose"]
-[ext_resource type="Script" path="res://game/battle/combat/actor/actor.gd" id="script"]
+[ext_resource type="PackedScene" uid="uid://djgk66sawvv7i" path="res://game/battle/presentation/pose/pose.tscn" id="pose"]
+[ext_resource type="Script" uid="uid://cf61pr32syjkt" path="res://game/battle/combat/actor/actor.gd" id="script"]
 
 [sub_resource type="StyleBoxEmpty" id="Empty"]
 
@@ -11,10 +11,9 @@ anchors_preset = 0
 mouse_filter = 2
 script = ExtResource("script")
 
-[node name="Horizontal" type="Node2D" parent="."]
+[node name="Horizontal" type="Node2D" parent="." unique_id=83331859]
 
 [node name="Pose" parent="Horizontal" unique_id=780109456 instance=ExtResource("pose")]
-anchors_preset = 0
 
 [node name="Statuses" type="Node2D" parent="Horizontal" unique_id=2009106320]
 position = Vector2(0, 20)

@@ -1,6 +1,6 @@
-[gd_resource type="Resource" format=3]
+[gd_resource type="Resource" format=3 uid="uid://bf4w0oehh66fk"]
 
-[ext_resource type="Script" path="res://game/field/runtime/story_runtime/music_rules/music_rules.gd" id="1"]
+[ext_resource type="Script" uid="uid://gspn4lohkbk6" path="res://game/field/runtime/story_runtime/music_rules/music_rules.gd" id="1"]
 
 [resource]
 script = ExtResource("1")

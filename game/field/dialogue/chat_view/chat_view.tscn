@@ -1,13 +1,13 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bhwvbd07n0ky6"]
 
-[ext_resource type="Script" path="res://game/field/dialogue/chat_view/chat_view.gd" id="1"]
-[ext_resource type="PackedScene" path="res://game/field/dialogue/dialogue_button/dialogue_button.tscn" id="2"]
-[ext_resource type="PackedScene" path="res://game/field/dialogue/dialogue_window/dialogue_window.tscn" id="3"]
-[ext_resource type="PackedScene" path="res://game/field/dialogue/dialogue_text/dialogue_text.tscn" id="4"]
-[ext_resource type="Script" path="res://engine/ui/dialogue_typing/dialogue_typing.gd" id="6_pyyir"]
-[ext_resource type="PackedScene" path="res://engine/anim/portrait_animation/portrait_animation.tscn" id="8"]
-[ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
-[ext_resource type="Texture2D" path="res://engine/ui/touch_button/touch_button.webp" id="Sheet_touch_ui_button"]
+[ext_resource type="Script" uid="uid://c10k2fa0da3r3" path="res://game/field/dialogue/chat_view/chat_view.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://bbc7jj4u5ap57" path="res://game/field/dialogue/dialogue_button/dialogue_button.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://bi8nxcsr661tl" path="res://game/field/dialogue/dialogue_window/dialogue_window.tscn" id="3"]
+[ext_resource type="PackedScene" uid="uid://rykhv48nruiv" path="res://game/field/dialogue/dialogue_text/dialogue_text.tscn" id="4"]
+[ext_resource type="Script" uid="uid://ds2rqgvljyvp2" path="res://engine/ui/dialogue_typing/dialogue_typing.gd" id="6_pyyir"]
+[ext_resource type="PackedScene" uid="uid://nmkkpcnlgh07" path="res://engine/anim/portrait_animation/portrait_animation.tscn" id="8"]
+[ext_resource type="Texture2D" uid="uid://dkfj23yopccmx" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
+[ext_resource type="Texture2D" uid="uid://ctfmrugd2v0ht" path="res://engine/ui/touch_button/touch_button.webp" id="Sheet_touch_ui_button"]
 
 [sub_resource type="AtlasTexture" id="Atlas_5"]
 atlas = ExtResource("Sheet_common_ui_battle")
@@ -106,6 +106,10 @@ _data = {
 &"text_character": SubResource("TextCharacter")
 }
 
+[sub_resource type="RichTextEffect" id="RichTextEffect_pyyir"]
+resource_local_to_scene = true
+script = ExtResource("6_pyyir")
+
 [sub_resource type="RichTextEffect" id="RichTextEffect_j1jt7"]
 resource_local_to_scene = true
 script = ExtResource("6_pyyir")
@@ -127,10 +131,6 @@ resource_local_to_scene = true
 script = ExtResource("6_pyyir")
 
 [sub_resource type="RichTextEffect" id="RichTextEffect_q4wu2"]
-resource_local_to_scene = true
-script = ExtResource("6_pyyir")
-
-[sub_resource type="RichTextEffect" id="RichTextEffect_000ek"]
 resource_local_to_scene = true
 script = ExtResource("6_pyyir")
 
@@ -277,43 +277,43 @@ position = Vector2(0, 204)
 [node name="LeftNormal" parent="TextLayouts" unique_id=1821602579 instance=ExtResource("4")]
 offset_left = 121.0
 offset_right = 385.0
-custom_effects = [SubResource("RichTextEffect_j1jt7")]
+custom_effects = [SubResource("RichTextEffect_pyyir")]
 
 [node name="LeftWide" parent="TextLayouts" unique_id=2045590856 instance=ExtResource("4")]
 visible = false
 offset_left = 141.0
 offset_right = 385.0
-custom_effects = [SubResource("RichTextEffect_17fwa")]
+custom_effects = [SubResource("RichTextEffect_j1jt7")]
 
 [node name="LeftWidest" parent="TextLayouts" unique_id=624482299 instance=ExtResource("4")]
 visible = false
 offset_left = 161.0
 offset_right = 385.0
-custom_effects = [SubResource("RichTextEffect_dyra7")]
+custom_effects = [SubResource("RichTextEffect_17fwa")]
 
 [node name="RightNormal" parent="TextLayouts" unique_id=698721494 instance=ExtResource("4")]
 visible = false
 offset_left = 7.0
 offset_right = 271.0
-custom_effects = [SubResource("RichTextEffect_6hvmf")]
+custom_effects = [SubResource("RichTextEffect_dyra7")]
 
 [node name="RightWide" parent="TextLayouts" unique_id=727653753 instance=ExtResource("4")]
 visible = false
 offset_left = 7.0
 offset_right = 251.0
-custom_effects = [SubResource("RichTextEffect_0jduy")]
+custom_effects = [SubResource("RichTextEffect_6hvmf")]
 
 [node name="RightWidest" parent="TextLayouts" unique_id=2125712416 instance=ExtResource("4")]
 visible = false
 offset_left = 7.0
 offset_right = 231.0
-custom_effects = [SubResource("RichTextEffect_q4wu2")]
+custom_effects = [SubResource("RichTextEffect_0jduy")]
 
 [node name="NoPortrait" parent="TextLayouts" unique_id=1338821887 instance=ExtResource("4")]
 visible = false
 offset_left = 7.0
 offset_right = 391.0
-custom_effects = [SubResource("RichTextEffect_000ek")]
+custom_effects = [SubResource("RichTextEffect_q4wu2")]
 
 [node name="BodyTouch" type="Control" parent="." unique_id=1617578566]
 anchors_preset = 0
@@ -323,14 +323,14 @@ offset_bottom = 240.0
 mouse_filter = 2
 
 [node name="Confirm" parent="." unique_id=2112700630 instance=ExtResource("2")]
-anchors_preset = 0
+layout_mode = 0
 offset_left = 350.0
 offset_top = 10.0
 offset_right = 390.0
 offset_bottom = 50.0
 
 [node name="Exit" parent="." unique_id=1321260970 instance=ExtResource("2")]
-anchors_preset = 0
+layout_mode = 0
 offset_left = 10.0
 offset_top = 10.0
 offset_right = 50.0

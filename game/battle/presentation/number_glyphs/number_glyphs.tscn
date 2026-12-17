@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://b547qjactnf8o"]
 
-[ext_resource type="Script" path="res://game/battle/presentation/number_glyphs/number_glyphs.gd" id="script"]
+[ext_resource type="Script" uid="uid://ncis41dm8r5m" path="res://game/battle/presentation/number_glyphs/number_glyphs.gd" id="script"]
 
 [sub_resource type="Animation" id="Motion"]
 resource_name = "motion"

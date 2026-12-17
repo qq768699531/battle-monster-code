@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://nmkkpcnlgh07"]
 
-[ext_resource type="PackedScene" path="res://engine/anim/monster_animation/monster_animation.tscn" id="animation"]
-[ext_resource type="Script" path="res://engine/anim/portrait_animation/portrait_animation.gd" id="script"]
+[ext_resource type="PackedScene" uid="uid://b70y05x2j8w0b" path="res://engine/anim/monster_animation/monster_animation.tscn" id="animation"]
+[ext_resource type="Script" uid="uid://xwf7s60itnay" path="res://engine/anim/portrait_animation/portrait_animation.gd" id="script"]
 
 [node name="PortraitAnimation" type="Node2D" unique_id=1967854430]
 script = ExtResource("script")

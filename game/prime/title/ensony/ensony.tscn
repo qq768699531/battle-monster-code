@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://b1bj62tky1upf"]
 
-[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mix.gdshader" id="NativeBlendMix"]
-[ext_resource type="Texture2D" path="res://game/prime/title/ensony/ensony.webp" id="Sheet_obj_ensony"]
+[ext_resource type="Shader" uid="uid://dkcv88yijpgkg" path="res://engine/anim/native_blend/native_blend_mix.gdshader" id="NativeBlendMix"]
+[ext_resource type="Texture2D" uid="uid://c0136vpf08t6y" path="res://game/prime/title/ensony/ensony.webp" id="Sheet_obj_ensony"]
 
 [sub_resource type="ShaderMaterial" id="Blend200"]
 shader = ExtResource("NativeBlendMix")

@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bxtmyecp2v017"]
 
-[ext_resource type="Script" path="res://tests/tools/check_composed_scenes_export.gd" id="script"]
+[ext_resource type="Script" uid="uid://4od75nm1it4a" path="res://tests/tools/check_composed_scenes_export.gd" id="script"]
 
 [node name="ComposedScenesExportCheck" type="Node" unique_id=1379925661]
 script = ExtResource("script")

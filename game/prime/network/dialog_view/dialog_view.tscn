@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://nniu4t64wthb"]
 
-[ext_resource type="Script" path="res://game/prime/network/dialog_view/dialog_view.gd" id="1"]
-[ext_resource type="PackedScene" path="res://game/prime/network/dialog_message/dialog_message.tscn" id="2"]
+[ext_resource type="Script" uid="uid://cxnmtglaa4h6u" path="res://game/prime/network/dialog_view/dialog_view.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://7nxdicw63yyn" path="res://game/prime/network/dialog_message/dialog_message.tscn" id="2"]
 
 [node name="Dialogs" type="Node2D" unique_id=1761114645]
 visible = false

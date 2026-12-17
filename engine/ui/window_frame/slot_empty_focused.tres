@@ -1,6 +1,6 @@
-[gd_resource type="AtlasTexture" format=3]
+[gd_resource type="AtlasTexture" format=3 uid="uid://e2cfh7e1rucg"]
 
-[ext_resource type="Texture2D" path="res://engine/ui/window_frame/window_frame_016.webp" id="Sheet_common_ui_window"]
+[ext_resource type="Texture2D" uid="uid://dvay2go2ggq6l" path="res://engine/ui/window_frame/window_frame_016.webp" id="Sheet_common_ui_window"]
 
 [sub_resource type="AtlasTexture" id="Atlas_1_sheet"]
 atlas = ExtResource("Sheet_common_ui_window")

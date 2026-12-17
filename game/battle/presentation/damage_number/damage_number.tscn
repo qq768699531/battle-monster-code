@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dt6b7uc87tkf"]
 
-[ext_resource type="PackedScene" path="res://game/battle/presentation/number_glyphs/number_glyphs.tscn" id="digits"]
-[ext_resource type="Script" path="res://game/battle/presentation/damage_number/damage_number.gd" id="script"]
+[ext_resource type="PackedScene" uid="uid://b547qjactnf8o" path="res://game/battle/presentation/number_glyphs/number_glyphs.tscn" id="digits"]
+[ext_resource type="Script" uid="uid://ct7invmy5qic1" path="res://game/battle/presentation/damage_number/damage_number.gd" id="script"]
 
 [sub_resource type="Animation" id="Damage"]
 resource_name = "damage"

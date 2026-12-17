@@ -1,9 +1,9 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://c2yf4rhh61nyo"]
 
-[ext_resource type="PackedScene" path="res://engine/anim/actor_shadow/actor_shadow.tscn" id="CommonActorShadow"]
-[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_add.gdshader" id="NativeBlendAdd"]
-[ext_resource type="Shader" path="res://engine/anim/native_blend/native_blend_mix.gdshader" id="NativeBlendMix"]
-[ext_resource type="Texture2D" path="res://content/actors/hero/h_b_01/h_b_01.webp" id="Sheet_hero_h_b_01"]
+[ext_resource type="PackedScene" uid="uid://bt40p1xf6ellv" path="res://engine/anim/actor_shadow/actor_shadow.tscn" id="CommonActorShadow"]
+[ext_resource type="Shader" uid="uid://du33rbdhc50d0" path="res://engine/anim/native_blend/native_blend_add.gdshader" id="NativeBlendAdd"]
+[ext_resource type="Shader" uid="uid://dkcv88yijpgkg" path="res://engine/anim/native_blend/native_blend_mix.gdshader" id="NativeBlendMix"]
+[ext_resource type="Texture2D" uid="uid://cj8vwxowtf888" path="res://content/actors/hero/h_b_01/h_b_01.webp" id="Sheet_hero_h_b_01"]
 
 [sub_resource type="AtlasTexture" id="Atlas_Texture1"]
 atlas = ExtResource("Sheet_hero_h_b_01")

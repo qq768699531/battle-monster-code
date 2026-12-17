@@ -1,9 +1,9 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://6aaj86ltb2cy"]
 
-[ext_resource type="Script" path="res://game/prime/title/battle_stat_row/battle_stat_row.gd" id="1"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="2"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_gradient/native_gradient.tscn" id="3"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_stat_cell/native_stat_cell.tscn" id="4"]
+[ext_resource type="Script" uid="uid://rurl7qdeip5e" path="res://game/prime/title/battle_stat_row/battle_stat_row.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://bo4krl0le6cad" path="res://engine/ui/native_label/native_label.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://b167u28pdhi6t" path="res://engine/ui/native_gradient/native_gradient.tscn" id="3"]
+[ext_resource type="PackedScene" uid="uid://c2qm8givgrmjx" path="res://engine/ui/native_stat_cell/native_stat_cell.tscn" id="4"]
 
 [sub_resource type="Gradient" id="Gradient_j6wfo"]
 colors = PackedColorArray(0.0627451, 0.290196, 0.388235, 1, 0.0862745, 0.431373, 0.576471, 1)

@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="QuestTable" format=3]
+[gd_resource type="Resource" script_class="QuestTable" format=3 uid="uid://c4uu13va252k7"]
 
-[ext_resource type="Script" path="res://game/field/quests/quest_rules/quest_table.gd" id="1_kylaq"]
+[ext_resource type="Script" uid="uid://klg02tgo3n8k" path="res://game/field/quests/quest_rules/quest_table.gd" id="1_kylaq"]
 
 [resource]
 script = ExtResource("1_kylaq")

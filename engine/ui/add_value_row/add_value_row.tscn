@@ -1,10 +1,10 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://drk8jj4e3c05"]
 
-[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
+[ext_resource type="PackedScene" uid="uid://bo4krl0le6cad" path="res://engine/ui/native_label/native_label.tscn" id="label"]
 [ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="panel"]
-[ext_resource type="Texture2D" path="res://engine/ui/plus_minus/plus_minus.webp" id="plus"]
-[ext_resource type="Script" path="res://engine/ui/add_value_row/add_value_row.gd" id="script"]
-[ext_resource type="Theme" path="res://engine/ui/native_label/ui_theme.tres" id="theme"]
+[ext_resource type="Texture2D" uid="uid://c2ejgtt13g7bg" path="res://engine/ui/plus_minus/plus_minus.webp" id="plus"]
+[ext_resource type="Script" uid="uid://cfhfh7qhuk6jr" path="res://engine/ui/add_value_row/add_value_row.gd" id="script"]
+[ext_resource type="Theme" uid="uid://b8bw4ulfejuvu" path="res://engine/ui/native_label/ui_theme.tres" id="theme"]
 
 [sub_resource type="AtlasTexture" id="AddIcon"]
 atlas = ExtResource("plus")
@@ -22,26 +22,28 @@ theme = ExtResource("theme")
 script = ExtResource("script")
 
 [node name="Frame" parent="." unique_id=429767425 instance=ExtResource("panel")]
-anchors_preset = 0
+layout_mode = 1
+anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_right = 0.0
 offset_bottom = 0.0
-border_colors = PackedColorArray()
-bg_color = Color(0.05490196, 0.105882354, 0.18431373, 1)
+grow_horizontal = 1
+grow_vertical = 1
 
 [node name="CaptionBackground" parent="." unique_id=1576442597 instance=ExtResource("panel")]
-anchors_preset = 0
+layout_mode = 0
 offset_left = 2.0
 offset_top = 2.0
 offset_right = 42.0
 offset_bottom = 24.0
-border_colors = PackedColorArray()
+grow_horizontal = 1
+grow_vertical = 1
 bg_color = Color(0.00784314, 0.309804, 0.521569, 1)
 border_width = 0
 
 [node name="Caption" parent="." unique_id=161276695 instance=ExtResource("label")]
-anchors_preset = 0
+layout_mode = 0
 offset_left = 2.0
 offset_top = 7.0
 offset_right = 42.0
@@ -49,7 +51,7 @@ offset_bottom = 17.0
 horizontal_alignment = 1
 
 [node name="Value" parent="." unique_id=1184602030 instance=ExtResource("label")]
-anchors_preset = 0
+layout_mode = 0
 offset_left = 43.0
 offset_top = 8.0
 offset_right = 174.0

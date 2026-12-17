@@ -1,11 +1,11 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cwoyag4g4wxy8"]
 
-[ext_resource type="Texture2D" path="res://content/monsters/mon2/m_b_000_1/m_b_000_1.webp" id="1_texture"]
-[ext_resource type="Script" path="res://engine/anim/monster_content_view/monster_content_view.gd" id="2_view"]
-[ext_resource type="AnimationLibrary" path="res://engine/anim/monster_attack/monster_attack.tres" id="3_attack"]
-[ext_resource type="PackedScene" path="res://engine/anim/monster_attack_effect/monster_attack_effect.tscn" id="4_effect"]
-[ext_resource type="AnimationLibrary" path="res://engine/anim/monster_attack_effect/monster_attack_effect.tres" id="5_effect_library"]
-[ext_resource type="PackedScene" path="res://engine/anim/actor_shadow/actor_shadow.tscn" id="6_shadow"]
+[ext_resource type="Texture2D" uid="uid://c4jif7qdkdruo" path="res://content/monsters/mon2/m_b_000_1/m_b_000_1.webp" id="1_texture"]
+[ext_resource type="Script" uid="uid://dijurbrofw3ba" path="res://engine/anim/monster_content_view/monster_content_view.gd" id="2_view"]
+[ext_resource type="AnimationLibrary" uid="uid://b3ntbk8mru1cj" path="res://engine/anim/monster_attack/monster_attack.tres" id="3_attack"]
+[ext_resource type="PackedScene" uid="uid://y2rjaxrmbeb5" path="res://engine/anim/monster_attack_effect/monster_attack_effect.tscn" id="4_effect"]
+[ext_resource type="AnimationLibrary" uid="uid://cbpvf60glq6ok" path="res://engine/anim/monster_attack_effect/monster_attack_effect.tres" id="5_effect_library"]
+[ext_resource type="PackedScene" uid="uid://bt40p1xf6ellv" path="res://engine/anim/actor_shadow/actor_shadow.tscn" id="6_shadow"]
 
 [sub_resource type="Animation" id="AttackSecondHit"]
 length = 0.2

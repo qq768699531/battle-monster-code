@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bi7tbr1iw0mdo"]
 
-[ext_resource type="Script" path="res://game/prime/network/network_view/network_view.gd" id="1"]
-[ext_resource type="PackedScene" path="res://engine/ui/list_row/list_row.tscn" id="2"]
-[ext_resource type="PackedScene" path="res://game/prime/network/network_detail/network_detail.tscn" id="3"]
+[ext_resource type="Script" uid="uid://6g0x3vckf1bx" path="res://game/prime/network/network_view/network_view.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://bsr8n7n8fatjh" path="res://engine/ui/list_row/list_row.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://bjqu5asv71e8d" path="res://game/prime/network/network_detail/network_detail.tscn" id="3"]
 
 [node name="Network" type="Node2D" unique_id=152510184]
 script = ExtResource("1")

@@ -1,9 +1,9 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dypkibfbx1b8c"]
 
-[ext_resource type="PackedScene" path="res://game/menu/book/book_list/book_list.tscn" id="list"]
+[ext_resource type="PackedScene" uid="uid://cu6r255vyti0r" path="res://game/menu/book/book_list/book_list.tscn" id="list"]
 [ext_resource type="PackedScene" path="res://game/menu/book/book_monster/book_monster.tscn" id="monster"]
-[ext_resource type="Script" path="res://game/menu/book/book.gd" id="script"]
-[ext_resource type="PackedScene" path="res://game/menu/book/book_skill/book_skill.tscn" id="skill"]
+[ext_resource type="Script" uid="uid://dshq3rft5i5b5" path="res://game/menu/book/book.gd" id="script"]
+[ext_resource type="PackedScene" uid="uid://bac74yxeb8q0h" path="res://game/menu/book/book_skill/book_skill.tscn" id="skill"]
 
 [node name="Book" type="Control" unique_id=1038645731]
 layout_mode = 3
@@ -14,10 +14,10 @@ mouse_filter = 2
 script = ExtResource("script")
 
 [node name="BookList" parent="." unique_id=816570822 instance=ExtResource("list")]
-anchors_preset = 0
+layout_mode = 0
 
 [node name="BookMonster" parent="." unique_id=2092224594 instance=ExtResource("monster")]
-anchors_preset = 0
+layout_mode = 0
 
 [node name="BookSkill" parent="." unique_id=2042180676 instance=ExtResource("skill")]
-anchors_preset = 0
+layout_mode = 0

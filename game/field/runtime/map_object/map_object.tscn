@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://c50f05pqq8lyb"]
 
-[ext_resource type="PackedScene" path="res://game/field/actors/actor_layers/actor_layers.tscn" id="1_body"]
+[ext_resource type="PackedScene" uid="uid://dj01pgvcqcyba" path="res://game/field/actors/actor_layers/actor_layers.tscn" id="1_body"]
 
 [node name="MapObject" type="Node2D" unique_id=1705735325]
 

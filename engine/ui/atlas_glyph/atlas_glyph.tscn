@@ -1,4 +1,4 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://djtghntfyp645"]
 
 [node name="AtlasGlyph" type="Control" unique_id=780839777]
 use_parent_material = true

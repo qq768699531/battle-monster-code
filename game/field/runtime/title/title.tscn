@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://8wpmt6lihu"]
 
-[ext_resource type="Texture2D" path="res://game/prime/startup/loading/loading.webp" id="Sheet_loading"]
-[ext_resource type="Texture2D" path="res://game/field/runtime/title/transition_word.webp" id="Transition_word"]
+[ext_resource type="Texture2D" uid="uid://gt2xi43tl6cv" path="res://game/prime/startup/loading/loading.webp" id="Sheet_loading"]
+[ext_resource type="Texture2D" uid="uid://d1q8nq6eo2ked" path="res://game/field/runtime/title/transition_word.webp" id="Transition_word"]
 
 [sub_resource type="AtlasTexture" id="Tex_Frame000"]
 atlas = ExtResource("Sheet_loading")

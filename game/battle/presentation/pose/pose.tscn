@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://djgk66sawvv7i"]
 
-[ext_resource type="Script" path="res://game/battle/presentation/pose/pose.gd" id="1"]
-[ext_resource type="PackedScene" path="res://engine/anim/monster_animation/monster_animation.tscn" id="2"]
-[ext_resource type="PackedScene" path="res://engine/anim/beam_effect/beam_effect.tscn" id="3"]
+[ext_resource type="Script" uid="uid://bmjnud1htvwmt" path="res://game/battle/presentation/pose/pose.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://b70y05x2j8w0b" path="res://engine/anim/monster_animation/monster_animation.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://cdila0kjfsc38" path="res://engine/anim/beam_effect/beam_effect.tscn" id="3"]
 
 [node name="Pose" type="Control" unique_id=1197764744]
 process_priority = 1

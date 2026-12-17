@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dv6634y5lx1yu"]
 
-[ext_resource type="Script" path="res://engine/ui/gold_icon/gold_icon.gd" id="1_part"]
-[ext_resource type="Texture2D" path="res://engine/ui/gold_icon/gold_icon.webp" id="2_image"]
+[ext_resource type="Script" uid="uid://bjb6lpkk3r6k7" path="res://engine/ui/gold_icon/gold_icon.gd" id="1_part"]
+[ext_resource type="Texture2D" uid="uid://c5vq52ltudlrn" path="res://engine/ui/gold_icon/gold_icon.webp" id="2_image"]
 
 [node name="GoldIcon" type="TextureRect" unique_id=867787592]
 texture_filter = 1

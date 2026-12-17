@@ -1,15 +1,19 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://odjt8wihmajj"]
 
-[ext_resource type="Script" path="res://game/prime/network/notice_view/notice_view.gd" id="1"]
-[ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="2"]
-[ext_resource type="PackedScene" path="res://game/prime/network/notice_body/notice_body.tscn" id="4"]
-[ext_resource type="PackedScene" path="res://game/prime/network/network_view/network_view.tscn" id="5"]
+[ext_resource type="Script" uid="uid://pt57viopyxwe" path="res://game/prime/network/notice_view/notice_view.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://c7f2aowxfsohv" path="res://engine/ui/window_transition/window_transition.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://b647bndgfyd8q" path="res://game/prime/network/notice_body/notice_body.tscn" id="4"]
+[ext_resource type="PackedScene" uid="uid://bi7tbr1iw0mdo" path="res://game/prime/network/network_view/network_view.tscn" id="5"]
 
 [node name="Notice" type="Node2D" unique_id=182256682]
 visible = false
 script = ExtResource("1")
 
 [node name="Frame" parent="." unique_id=216838726 instance=ExtResource("2")]
+offset_left = 172.0
+offset_top = 14.0
+offset_right = 400.0
+offset_bottom = 226.0
 window_size = Vector2i(228, 212)
 
 [node name="MenuGeometry" type="Control" parent="." unique_id=454842922]

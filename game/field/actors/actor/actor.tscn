@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://fe1lu4ef5sd7"]
 
-[ext_resource type="PackedScene" path="res://game/field/actors/actor_layers/actor_layers.tscn" id="1"]
-[ext_resource type="PackedScene" path="res://game/field/actors/emotion/emotion.tscn" id="2"]
-[ext_resource type="Script" path="res://game/field/actors/actor/actor.gd" id="3"]
+[ext_resource type="PackedScene" uid="uid://dj01pgvcqcyba" path="res://game/field/actors/actor_layers/actor_layers.tscn" id="1"]
+[ext_resource type="PackedScene" uid="uid://lhcygh8dxpnv" path="res://game/field/actors/emotion/emotion.tscn" id="2"]
+[ext_resource type="Script" uid="uid://ctj3qbdxp8tt7" path="res://game/field/actors/actor/actor.gd" id="3"]
 
 [sub_resource type="PhysicsMaterial" id="ActorMaterial"]
 friction = 0.0

@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cskb5jq2jyot7"]
 
-[ext_resource type="Script" path="res://game/menu/screen/menu_tab/menu_tab.gd" id="script"]
-[ext_resource type="Shader" path="res://game/menu/screen/menu/native_menu_brightness.gdshader" id="shader"]
+[ext_resource type="Script" uid="uid://cfjbk4omiua5i" path="res://game/menu/screen/menu_tab/menu_tab.gd" id="script"]
+[ext_resource type="Shader" uid="uid://mtaubjnyf0qx" path="res://game/menu/screen/menu/native_menu_brightness.gdshader" id="shader"]
 
 [sub_resource type="StyleBoxEmpty" id="Transparent"]
 

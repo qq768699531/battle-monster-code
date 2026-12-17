@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dmsog0wtm638o"]
 
-[ext_resource type="Script" path="res://engine/ui/settings_content/settings_content.gd" id="1"]
-[ext_resource type="PackedScene" path="res://engine/ui/plain_label/plain_label.tscn" id="2"]
+[ext_resource type="Script" uid="uid://dwd5e04jd208y" path="res://engine/ui/settings_content/settings_content.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://deuok6x0lkcke" path="res://engine/ui/plain_label/plain_label.tscn" id="2"]
 
 [node name="Content" type="Node2D" unique_id=1155566141]
 script = ExtResource("1")

@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://ohxeyhuw7xi3"]
 
-[ext_resource type="PackedScene" path="res://game/battle/presentation/b_icon2/b_icon2.tscn" id="icons"]
-[ext_resource type="Script" path="res://game/battle/combat/actions/actions.gd" id="script"]
+[ext_resource type="PackedScene" uid="uid://cd02213vtyqdg" path="res://game/battle/presentation/b_icon2/b_icon2.tscn" id="icons"]
+[ext_resource type="Script" uid="uid://bsdngmbi6vdmn" path="res://game/battle/combat/actions/actions.gd" id="script"]
 
 [sub_resource type="Animation" id="ExitFade"]
 resource_name = "fade"

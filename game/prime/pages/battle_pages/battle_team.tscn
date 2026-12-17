@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://m78ajytpfpvq"]
 
-[ext_resource type="PackedScene" path="res://engine/ui/team_preview/team_preview.tscn" id="panel"]
-[ext_resource type="Script" path="res://game/prime/pages/battle_pages/battle_team.gd" id="script"]
+[ext_resource type="PackedScene" uid="uid://djy3rximonx1y" path="res://engine/ui/team_preview/team_preview.tscn" id="panel"]
+[ext_resource type="Script" uid="uid://cwq3o7g20i173" path="res://game/prime/pages/battle_pages/battle_team.gd" id="script"]
 
 [node name="BattleTeam" type="Control" unique_id=1738615282]
 layout_mode = 3

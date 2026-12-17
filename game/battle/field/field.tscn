@@ -1,16 +1,16 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://s3o8eeye1m82"]
 
-[ext_resource type="PackedScene" path="res://game/battle/combat/actor/actor.tscn" id="actor"]
-[ext_resource type="PackedScene" path="res://game/inventory/bag_full_indicator/bag_full_indicator.tscn" id="bag_full_indicator"]
-[ext_resource type="PackedScene" path="res://game/battle/combat/party_card/party_card.tscn" id="card"]
-[ext_resource type="PackedScene" path="res://game/battle/presentation/b_icon2/b_icon2.tscn" id="cursor"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
-[ext_resource type="PackedScene" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
-[ext_resource type="PackedScene" path="res://engine/anim/monster_animation/monster_animation.tscn" id="monster"]
-[ext_resource type="Script" path="res://game/battle/field/field.gd" id="script"]
-[ext_resource type="Texture2D" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
-[ext_resource type="PackedScene" path="res://game/battle/presentation/skill_banner/skill_banner.tscn" id="skill_banner"]
-[ext_resource type="PackedScene" path="res://game/battle/combat/vitals/vitals.tscn" id="vitals"]
+[ext_resource type="PackedScene" uid="uid://br2enyw36y8b6" path="res://game/battle/combat/actor/actor.tscn" id="actor"]
+[ext_resource type="PackedScene" uid="uid://c6ijviu5s2c0o" path="res://game/inventory/bag_full_indicator/bag_full_indicator.tscn" id="bag_full_indicator"]
+[ext_resource type="PackedScene" uid="uid://dgvreautindv7" path="res://game/battle/combat/party_card/party_card.tscn" id="card"]
+[ext_resource type="PackedScene" uid="uid://cd02213vtyqdg" path="res://game/battle/presentation/b_icon2/b_icon2.tscn" id="cursor"]
+[ext_resource type="PackedScene" uid="uid://bo4krl0le6cad" path="res://engine/ui/native_label/native_label.tscn" id="label"]
+[ext_resource type="PackedScene" uid="uid://b70y05x2j8w0b" path="res://engine/anim/monster_animation/monster_animation.tscn" id="monster"]
+[ext_resource type="PackedScene" uid="uid://bwhcyydhcmqdn" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
+[ext_resource type="Script" uid="uid://b3aqjr2gfwhog" path="res://game/battle/field/field.gd" id="script"]
+[ext_resource type="Texture2D" uid="uid://dkfj23yopccmx" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
+[ext_resource type="PackedScene" uid="uid://ixxr804uqw4b" path="res://game/battle/presentation/skill_banner/skill_banner.tscn" id="skill_banner"]
+[ext_resource type="PackedScene" uid="uid://b522utjpv34av" path="res://game/battle/combat/vitals/vitals.tscn" id="vitals"]
 
 [sub_resource type="Animation" id="CameraFocus"]
 resource_name = "focus"
@@ -414,7 +414,7 @@ libraries/ = SubResource("HudExitAnimations")
 visible = false
 
 [node name="SkillBanner" parent="." unique_id=862724648 instance=ExtResource("skill_banner")]
-anchors_preset = 0
+layout_mode = 0
 
 [node name="Hud" type="Control" parent="." unique_id=2097380547]
 anchors_preset = 0
@@ -501,22 +501,17 @@ offset_bottom = 239.0
 
 [node name="Skill" type="Control" parent="Hud" unique_id=1293309163]
 visible = false
-layout_mode = 0
+anchors_preset = 0
 offset_left = 162.0
 offset_top = 202.0
 offset_right = 318.0
 offset_bottom = 239.0
 mouse_filter = 2
 
-[node name="Border" parent="Hud/Skill" instance=ExtResource("pixel_border_component")]
+[node name="Border" parent="Hud/Skill" unique_id=1306213119 instance=ExtResource("pixel_border_component")]
 layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-border_colors = PackedColorArray(0, 0, 0, 1, 0.811765, 0.8, 0.8, 1)
 bg_color = Color(0.054902, 0.105882, 0.184314, 1)
+border_colors = PackedColorArray(0, 0, 0, 1, 0.811765, 0.8, 0.8, 1)
 
 [node name="Rule" type="ColorRect" parent="Hud/Skill" unique_id=1805713369]
 layout_mode = 0

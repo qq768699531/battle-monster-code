@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://db33urel4oyto"]
 
-[ext_resource type="Script" path="res://engine/audio/audio_manager/audio_manager.gd" id="1"]
+[ext_resource type="Script" uid="uid://385a84rdgsv3" path="res://engine/audio/audio_manager/audio_manager.gd" id="1"]
 
 [sub_resource type="AudioStreamPolyphonic" id="AudioStreamPolyphonic_effects"]
 polyphony = 8

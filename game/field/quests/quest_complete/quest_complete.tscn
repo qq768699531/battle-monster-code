@@ -1,8 +1,8 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://66mb4mvg34hx"]
 
-[ext_resource type="Script" path="res://engine/ui/scene_view/scene_view.gd" id="container"]
-[ext_resource type="PackedScene" path="res://game/battle/presentation/result/result.tscn" id="result"]
-[ext_resource type="Script" path="res://game/field/quests/quest_complete/quest_complete.gd" id="script"]
+[ext_resource type="Script" uid="uid://cfkxv8ax1vnia" path="res://engine/ui/scene_view/scene_view.gd" id="container"]
+[ext_resource type="PackedScene" uid="uid://dly1nv433fy7p" path="res://game/battle/presentation/result/result.tscn" id="result"]
+[ext_resource type="Script" uid="uid://l0likwfcavc5" path="res://game/field/quests/quest_complete/quest_complete.gd" id="script"]
 
 [node name="QuestComplete" type="Control" unique_id=547520792]
 layout_mode = 3

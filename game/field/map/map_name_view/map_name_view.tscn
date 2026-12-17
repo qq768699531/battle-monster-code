@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bckcgghmrv7ba"]
 
-[ext_resource type="Script" path="res://game/field/map/map_name_view/map_name_view.gd" id="1"]
-[ext_resource type="Theme" path="res://engine/ui/native_label/ui_theme.tres" id="2"]
+[ext_resource type="Script" uid="uid://byjy1y5gmermp" path="res://game/field/map/map_name_view/map_name_view.gd" id="1"]
+[ext_resource type="Theme" uid="uid://b8bw4ulfejuvu" path="res://engine/ui/native_label/ui_theme.tres" id="2"]
 
 [sub_resource type="Animation" id="Animation_reveal"]
 resource_name = "reveal"
@@ -106,6 +106,8 @@ anchor_right = 1.0
 anchor_bottom = 0.5
 offset_top = -10.0
 offset_bottom = 10.0
+grow_horizontal = 2
+grow_vertical = 2
 theme = ExtResource("2")
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
@@ -121,6 +123,7 @@ anchors_preset = 10
 anchor_right = 1.0
 offset_top = 1.0
 offset_bottom = 2.0
+grow_horizontal = 2
 mouse_filter = 2
 color = Color(0, 0, 0, 0.5019608)
 
@@ -132,6 +135,8 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 offset_top = -2.0
 offset_bottom = -1.0
+grow_horizontal = 2
+grow_vertical = 0
 mouse_filter = 2
 color = Color(0, 0, 0, 0.5019608)
 

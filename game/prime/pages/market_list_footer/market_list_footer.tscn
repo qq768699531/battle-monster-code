@@ -1,9 +1,9 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cpgcvg2u1rdco"]
 
-[ext_resource type="Script" path="res://game/prime/pages/market_list_footer/market_list_footer.gd" id="1"]
-[ext_resource type="PackedScene" path="res://engine/ui/page_arrow/page_arrow.tscn" id="arrow"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_label/native_label.tscn" id="label"]
-[ext_resource type="PackedScene" path="res://engine/ui/native_panel/native_panel.tscn" id="panel"]
+[ext_resource type="Script" uid="uid://cupehyl0p54q5" path="res://game/prime/pages/market_list_footer/market_list_footer.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://cmxu4orwb053u" path="res://engine/ui/page_arrow/page_arrow.tscn" id="arrow"]
+[ext_resource type="PackedScene" uid="uid://bo4krl0le6cad" path="res://engine/ui/native_label/native_label.tscn" id="label"]
+[ext_resource type="PackedScene" uid="uid://diiyepuiwluu7" path="res://engine/ui/native_panel/native_panel.tscn" id="panel"]
 
 [node name="MarketListFooter" type="Control" unique_id=29212711]
 layout_mode = 3
@@ -20,6 +20,8 @@ anchor_bottom = 1.0
 offset_left = 30.0
 offset_right = 80.0
 offset_bottom = 0.0
+grow_horizontal = 1
+grow_vertical = 2
 
 [node name="PageText" parent="." unique_id=1712796136 instance=ExtResource("label")]
 layout_mode = 1
@@ -29,6 +31,7 @@ anchor_bottom = 0.5
 offset_left = 30.0
 offset_top = -5.0
 offset_bottom = 5.0
+grow_vertical = 2
 text = "1/1"
 horizontal_alignment = 1
 
@@ -39,6 +42,8 @@ anchor_bottom = 1.0
 offset_left = 120.0
 offset_right = 216.0
 offset_bottom = 0.0
+grow_horizontal = 1
+grow_vertical = 2
 
 [node name="Money" parent="." unique_id=624227906 instance=ExtResource("label")]
 layout_mode = 0
