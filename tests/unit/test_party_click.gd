@@ -26,3 +26,11 @@ func test_party_second_click_opens_actions() -> void:
 	assert_false(menu.party_actions_open, "第一次点击只切光标")
 	grid._on_cell_pressed(1)
 	assert_true(menu.party_actions_open, "再次点击打开动作菜单")
+	menu.press("ArrowDown")
+	grid._on_cell_pressed(0)
+	for redraw: int in range(3):
+		menu._render_content()
+	assert_eq([menu.selected_party_member_index, menu.selected_party_action], [1, 1])
+	menu.press("Escape")
+	assert_false(menu.party_actions_open)
+	assert_eq(menu.selected_party_member_index, 1)

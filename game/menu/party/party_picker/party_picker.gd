@@ -16,7 +16,6 @@ var last_error := ""
 var _indices: Array[int] = []
 var _last_progress: Dictionary = {}
 var _last_indices: Array[int] = []
-var _last_selected := -1
 var _last_equipment := false
 @onready var party_page: Control = $Party
 
@@ -87,16 +86,16 @@ func _present_content(progress: Dictionary, slots: Array, selected: int, equipme
 	var indices: Array[int] = []
 	for slot: Dictionary in slots:
 		indices.append(int(slot.index))
-	if progress == _last_progress and indices == _last_indices and selected == _last_selected \
+	if progress == _last_progress and indices == _last_indices and selected == selected_party_member_index \
 			and equipment == _last_equipment:
 		return
 	story_progress = progress
 	_indices = indices
 	selected_party_member_index = selected
+	party_page.begin_selection(selected)
 	party_equipment_display_open = equipment
 	_last_progress = progress.duplicate(true)
 	_last_indices = indices.duplicate()
-	_last_selected = selected
 	_last_equipment = equipment
 	_render_content()
 

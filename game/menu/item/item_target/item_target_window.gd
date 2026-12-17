@@ -55,7 +55,7 @@ func handle_key(key: String) -> bool:
 
 
 func refresh() -> void:
-	_party.call("_render_party")
+	_party._render_party()
 
 
 func _transition_finished(opened: bool) -> void:

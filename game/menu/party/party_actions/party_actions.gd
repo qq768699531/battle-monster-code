@@ -14,11 +14,7 @@ func _ready() -> void:
 		get_child(index).pressed.connect(func(): _select(index))
 
 
-func present() -> void:
-	visible = host.party_actions_open
-	if not visible:
-		return
-	var index: int = host.selected_party_member_index
+func open_for(index: int) -> void:
 	var member: Dictionary = host._presentation_progress().monsters[index]
 	var in_party: bool = host.Menu.native_party_order(host._presentation_progress()).has(index)
 	var party_action := 171
@@ -30,7 +26,14 @@ func present() -> void:
 	_messages.assign([party_action, 175, equipment_action])
 	if not in_party:
 		_messages.append(178)
-	host.selected_party_action = clampi(host.selected_party_action, 0, _messages.size() - 1)
+	host.selected_party_action = 0
+	host.party_actions_open = true
+
+
+func present() -> void:
+	visible = host.party_actions_open
+	if not visible:
+		return
 	for row in range(get_child_count()):
 		var button: GradientButton = get_child(row)
 		button.visible = row < _messages.size()

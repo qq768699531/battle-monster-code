@@ -511,7 +511,7 @@ func test_purple_supplement_reuses_monster_selection() -> void:
 	assert_true(menu.item_target_open, "选择前不消耗")
 	assert_true(menu.use_selected_item_on_target(), "选择精灵后升级")
 	assert_true(menu.item_target_open, "使用后保持精灵选择窗")
-	menu.selected_party_member_index = 1
+	menu._pages.item_target._party.grid.move_step(1)
 	assert_true(menu.use_selected_item_on_target(), "可继续选择另一只精灵使用")
 	assert_eq([menu.story_runtime.progress.monsters[0].level, menu.story_runtime.progress.monsters[1].level],
 		[6, 6], "两只精灵分别升级")
@@ -569,7 +569,7 @@ func test_passive_upgrade_menu_replay_and_save() -> void:
 	assert_true(menu.item_target_open, "升级卡从道具菜单进入持有精灵选择窗")
 	assert_false(menu.confirm_item_target(), "第一只精灵的技能已到上限")
 	assert_eq(progress, before, "失败时不能修改活进度")
-	menu.selected_party_member_index = 1
+	menu._pages.item_target._party.grid.move_step(1)
 	assert_true(menu.confirm_item_target(), "确认后升级已学习的技能")
 	assert_eq([progress.monsters[1].passiveSlots[0], progress.inventory[str(card_id)]],
 		[[1, 9], 1], "技能升到九级并消耗一张卡")

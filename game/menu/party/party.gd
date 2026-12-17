@@ -13,11 +13,22 @@ const DIRECTION_STEPS := {
 signal selected(index: int)
 
 var host: Control
+@onready var grid: Control = $Grid
 
 func _ready() -> void:
 	host = get_parent()
-	$Grid.focused.connect(func(index: int): host._select_party_slot(index))
+	grid.input_blocked = _input_blocked
+	grid.focused.connect(func(index: int) -> void: host._select_party_slot(index))
 	$Grid.activated.connect(_open_party_actions)
+
+
+func _input_blocked() -> bool:
+	return host.party_actions_open or host.party_equip_open or host.party_details_open \
+		or host.party_discard_open
+
+
+func begin_selection(index: int) -> void:
+	grid.begin_selection(slot_count(), index)
 
 
 func mount_footer(window: Control) -> void:
@@ -26,15 +37,12 @@ func mount_footer(window: Control) -> void:
 
 ## 鼠标第一次点击只由 `focused` 移光标；再次点击当前格才打开动作菜单。
 func _open_party_actions(index: int) -> void:
-	if host.party_actions_open or host.party_equip_open or host.party_details_open \
-			or host.party_discard_open or index >= host._party_display_members().size():
+	if _input_blocked() or index >= host._party_display_members().size():
 		return
-	host._select_party_slot(index)
 	if selected.get_connections().size() > 0:
 		selected.emit(index)
 		return
-	host.party_actions_open = true
-	host.selected_party_action = 0
+	$ActionAnchor/Actions.open_for(index)
 	host.notice = ""
 	host._render_content()
 
@@ -49,12 +57,12 @@ func slot_count() -> int:
 
 
 func selection_geometry() -> Dictionary:
-	var grid: Control = $Grid
-	var origin := Vector2i(position + grid.position)
+	var slots: Control = $Grid
+	var origin := Vector2i(position + slots.position)
 	var cells: Array[Rect2i] = []
-	for index in range(grid.columns):
-		cells.append(Rect2i(origin + Vector2i(int(index * (grid.cell_size.x + grid.horizontal_gap)), 0),
-			Vector2i(grid.cell_size)))
+	for index in range(slots.columns):
+		cells.append(Rect2i(origin + Vector2i(int(index * (slots.cell_size.x + slots.horizontal_gap)), 0),
+			Vector2i(slots.cell_size)))
 	return {"slots": cells, "toggle": $Monster.toggle_rect(Vector2i(position))}
 
 
@@ -89,12 +97,7 @@ func handle_key(key: String) -> bool:
 		$Monster.toggle_equipment()
 		return true
 	if key in ["Enter", "Space"]:
-		if host.selected_party_member_index >= host._party_display_members().size():
-			return true
-		host.party_actions_open = true
-		host.selected_party_action = 0
-		host.notice = ""
-		host._render_content()
+		_open_party_actions(grid.cursor)
 		return true
 	if key in DIRECTION_STEPS:
 		_move_selection(DIRECTION_STEPS[key])
@@ -134,12 +137,9 @@ func _render_party() -> void:
 	var order: Array = host.Menu.native_party_order(host._presentation_progress())
 	var capacity: Variant = SaveData.monster_capacity(host._presentation_progress())
 	_present_summary(monsters, order)
-	var navigable: int = ceili(float(slot_count()) / float($Grid.columns)) * $Grid.columns
-	host.selected_party_member_index = clampi(host.selected_party_member_index, 0, navigable - 1)
-	var selected_index: int = host.selected_party_member_index
+	var selected_index: int = grid.cursor
 	$Grid.focus_enabled = host.party_navigation_open
-	$Grid.bind(displayed, slot_count(), _describe_party_member)
-	$Grid.set_cursor(selected_index)
+	grid.present_entries(displayed, _describe_party_member)
 	var has_slots: bool = not monsters.is_empty() or (capacity is int and capacity >= 0)
 	$EmptyNotice.visible = not has_slots
 	$Monster.hide()
@@ -147,7 +147,7 @@ func _render_party() -> void:
 	var has_selected_member: bool = host.party_navigation_open and selected_index < displayed.size()
 	$ActionAnchor/Actions.present()
 	if host.party_actions_open:
-		var cell: Control = $Grid.cell(selected_index % 6)
+		var cell: Control = grid.cell(selected_index - grid.visible_index(0))
 		var actions: Control = $ActionAnchor/Actions
 		$ActionAnchor.global_position = Vector2(
 			minf(cell.get_global_rect().end.x,

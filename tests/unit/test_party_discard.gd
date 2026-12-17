@@ -20,10 +20,8 @@ func test_party_discard_opens_and_removes_member() -> void:
 	menu.bind(menu_fixture_story(progress), assets.load_gameplay_catalog(), null)
 	menu.selected_tab = 2
 	menu.party_navigation_open = true
-	menu.selected_party_member_index = 0
 	menu._render_content()
-	menu.party_actions_open = true
-	menu._render_content()
+	menu.press("Enter")
 	var actions: Control = menu.get_node("party/ActionAnchor/Actions")
 	actions.present()
 	actions._select(3)
@@ -52,14 +50,13 @@ func test_party_discard_separates_party_rejection_from_corrupt_order() -> void:
 	progress["partyOrder"] = [0]
 	menu.bind(menu_fixture_story(progress), get_node("/root/AssetCatalog").load_gameplay_catalog(), null)
 	menu.selected_tab = 2
-	menu.selected_party_member_index = 0
 	menu.open_party_discard()
 	assert_eq([menu.party_discard_open, menu.notice], [false, "请先让成员离开队伍，再丢弃。"],
 		"出战成员是可显示的业务拒绝")
 	menu.notice = ""
 	menu.story_runtime.progress["partyOrder"] = [0, 0]
 	menu.story_runtime.progress["monsters"].append(menu.story_runtime.progress["monsters"][0].duplicate(true))
-	menu.selected_party_member_index = 1
+	menu._pages.party.grid.set_cursor(1)
 	menu.open_party_discard()
 	assert_eq([menu.party_discard_open, menu.notice, menu.story_runtime.progress["monsters"].size()],
 		[false, "", 2], "队伍记录损坏原生报错，不写画面提示也不删除")
@@ -77,7 +74,7 @@ func test_party_join_separates_native_rejection_from_corrupt_hero_level() -> voi
 	progress["partyOrder"] = [0, 1, 2]
 	menu.bind(menu_fixture_story(progress), get_node("/root/AssetCatalog").load_gameplay_catalog(), null)
 	menu.selected_tab = 2
-	menu.selected_party_member_index = 3
+	menu._pages.party.grid.set_cursor(3)
 	assert_false(menu.join_selected_party_member())
 	assert_ne(menu.notice, "", "队伍已满是原生 msg 提示")
 	menu.notice = ""

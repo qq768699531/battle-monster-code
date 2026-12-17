@@ -113,7 +113,12 @@ var item_discard_count := 1
 var item_discard_step := 0
 var selected_item_discard := 1
 var _item_discard_decision_pending := false
-var selected_party_member_index := 0
+## 两个队伍页实例各自拥有格阵；道具目标选择不覆盖队伍页的光标。
+var selected_party_member_index: int:
+	get:
+		if item_target_open:
+			return _pages.item_target._party.grid.cursor
+		return _pages.party.grid.cursor
 var party_navigation_open := false
 var party_actions_open := false
 var selected_party_action := 0
@@ -203,8 +208,17 @@ func _ready() -> void:
 		push_error(_native_ui_error)
 	_build_frame()
 	if story_runtime != null:
+		_begin_party_selection()
 		_pages.items.configure_bag()
 		_render_content()
+
+
+func _begin_party_selection() -> void:
+	var order: Array = Menu.native_party_order(story_runtime.progress)
+	var first: int = 0
+	if not order.is_empty():
+		first = int(order[0])
+	_pages.party.begin_selection(first)
 
 
 func bind(story: StoryRuntime, catalog: GameplayData, text: Variant, quest_count := 0) -> void:
@@ -224,13 +238,9 @@ func bind(story: StoryRuntime, catalog: GameplayData, text: Variant, quest_count
 	selected_status_attribute = 0
 	pending_status_allocation = [0, 0, 0]
 	_reset_status_confirmation()
-	selected_party_member_index = 0
 	party_navigation_open = false
 	party_actions_open = false
 	selected_party_action = 0
-	var party_order := Menu.native_party_order(story_runtime.progress)
-	if not party_order.is_empty():
-		selected_party_member_index = int(party_order[0])
 	party_equip_open = false
 	party_equipment_display_open = false
 	if item_target_open:
@@ -266,6 +276,7 @@ func bind(story: StoryRuntime, catalog: GameplayData, text: Variant, quest_count
 	notice = ""
 	closed = false
 	if is_node_ready():
+		_begin_party_selection()
 		_pages.items.grid.navigation = false
 		_pages.items.grid.zone = 0
 		_pages.items.configure_bag()
@@ -511,6 +522,7 @@ func _discard_party_member(index: int) -> String:
 	if result == Menu.Discard.IN_PARTY:
 		return Menu.DISCARD_IN_PARTY_NOTICE
 	if result == Menu.Discard.DISCARDED:
+		_pages.party.grid.set_capacity(_pages.party.slot_count())
 		progress_changed.emit(story_runtime.progress)
 	return ""
 
@@ -902,7 +914,7 @@ func use_selected_item() -> bool:
 
 ## 使用和合成共用选择流程。先收起菜单并填好正文，再交给窗口播放开场。
 func begin_item_target(item: Dictionary) -> void:
-	selected_party_member_index = 0
+	_pages.item_target._party.begin_selection(0)
 	item_target_item = item.duplicate(true)
 	party_navigation_open = true
 	party_actions_open = false
@@ -1450,6 +1462,5 @@ func _select_party_slot(index: int) -> void:
 			or index < 0 or index >= _pages.party.slot_count():
 		return
 	party_navigation_open = true
-	selected_party_member_index = index
 	notice = ""
 	_render_content()

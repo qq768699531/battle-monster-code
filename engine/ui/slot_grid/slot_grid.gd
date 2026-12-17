@@ -27,6 +27,8 @@ var entries: Array = []
 ## 全局上限（精灵上限、袋容量等），决定总页数与空栏位数量。
 var capacity := 0
 var cursor := 0
+## 弹窗占用输入时，在格子改变光标之前拒绝点击和滚动。
+var input_blocked: Callable
 ## 页面可以暂时关闭高亮（例如网络页还没进入货架导航时不画选中框）。
 ## 它是渲染状态的一部分：赋值即重画，页面先画后改也不会把选中框/呼吸停在上一帧。
 var focus_enabled := true:
@@ -76,6 +78,14 @@ func _build_cells() -> void:
 func bind(data: Array, total_capacity: int, describe: Callable) -> void:
 	set_capacity(total_capacity)
 	present_entries(data, describe)
+
+
+func begin_selection(total_capacity: int, index: int) -> void:
+	entries = []
+	capacity = maxi(0, total_capacity)
+	cursor = clampi(index, 0, maxi(0, _navigable() - 1))
+	_first_row = 0
+	_reveal_cursor()
 
 
 func set_capacity(total_capacity: int) -> void:
@@ -146,6 +156,8 @@ func _set_cursor_silent(index: int) -> void:
 
 
 func _on_scroll(steps: int) -> void:
+	if input_blocked.is_valid() and input_blocked.call():
+		return
 	move_step(columns * steps)
 
 
@@ -244,6 +256,8 @@ func _frame_for(in_range: bool, focused: bool) -> Texture2D:
 
 
 func _on_cell_pressed(slot: int) -> void:
+	if input_blocked.is_valid() and input_blocked.call():
+		return
 	var index := visible_index(slot)
 	if index >= _navigable():
 		return
