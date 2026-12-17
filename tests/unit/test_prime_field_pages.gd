@@ -88,6 +88,30 @@ class MusicRequests extends Node:
 		return true
 
 
+func test_title_capture_belongs_to_scene_transition() -> void:
+	var entry: Node2D = _entry()
+	entry._field = null
+	entry._load_resources()
+	entry._runtime.scene = Prime.TITLE
+	entry._runtime.menu_open = true
+	entry._runtime.title_runtime.skip_menu_entrance()
+	entry._runtime.selected = 1
+	entry._present_state(entry._runtime._paint(0.0))
+	entry._runtime.title_runtime.dispatch(entry._runtime, TouchCode.Key.OK)
+	var paint: Dictionary = entry._runtime._paint(0.0)
+	entry._render(paint)
+	assert_null(entry._title._capture_viewport, "只画设置页不截图")
+	entry._apply_effects(entry._runtime.take_pending_effects())
+	var capture: SubViewport = entry._title._capture_viewport
+	assert_not_null(capture)
+	entry._present_state(paint)
+	entry._runtime._return_to_title(1)
+	entry._render(entry._runtime._paint(0.0))
+	assert_eq(entry._title._capture_viewport, capture, "刷新不替换或释放截图")
+	entry._apply_effects(entry._runtime.take_pending_effects())
+	assert_null(entry._title._capture_viewport)
+
+
 func test_title_music_follows_transitions_not_rendering() -> void:
 	var entry := _entry()
 	entry._field = null

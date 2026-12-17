@@ -158,13 +158,6 @@ var _field_prime_page: bool:
 		return _field != null and _field.menu_open and \
 			(_field.menu_view.settings_open or _field.menu_view.help_open)
 var _prime_view_configured := false
-var _capture_viewport: SubViewport:
-	get: return _title._capture_viewport
-	set(value): _title._capture_viewport = value
-var _captured_background: Texture2D:
-	get: return _title._captured_background
-	set(value): _title._captured_background = value
-var _rendered_scene := -1
 ## 最近一次 tick 产出的 paint：命中区每帧都按它重摆，不等到下一个 50 ms tick。
 var _last_paint: Dictionary = {}
 var _slot_progress: Array[Dictionary] = []
@@ -298,9 +291,9 @@ func _finish_network_transition() -> void:
 
 ## 预载推进：每帧由 `StartupPreload.advance()` 同步装 3 个资源（没有工作线程；Web 单线程导出同样这么跑）。
 ## 欢迎页期间装共用组件、标题 ANI、音频、战斗 UI、菜单、野外与地图，之后片头／标题／野外继续装
-## 角色与怪物 ANI。等欢迎页首帧画出来（`_rendered_scene` 由 `_render()` 写入）再开始，免得解码负载挤进首帧。
+## 角色与怪物 ANI。等欢迎页首帧画出来再开始，免得解码负载挤进首帧。
 func _advance_startup_preload() -> void:
-	if _rendered_scene < 0 or _startup_preload.is_finished():
+	if _last_paint.is_empty() or _startup_preload.is_finished():
 		return
 	_startup_preload.advance()
 	_runtime.startup_load_ratio = _startup_preload.ratio()
@@ -508,14 +501,8 @@ func _present_state(paint: Dictionary) -> void:
 
 
 func _render(paint: Dictionary) -> void:
-	if int(paint.scene) != _rendered_scene:
-		if _field == null and int(paint.scene) in [11, 12, 13, 14, 15, 16, 17]:
-			_capture_title()
-		elif _capture_viewport != null:
-			_title.release_capture()
-		_rendered_scene = int(paint.scene)
 	_title.present(paint)
-	_background.present(paint.scene, _captured_background)
+	_background.present(paint.scene, _title._captured_background)
 	_prime_view.present(paint)
 	# 只有野外独占推进时才压住 Prime 的陈旧页面／收框相位，避免进岛回包重新显示静止的覆盖层。
 	# OPTION 主动打开的设置／帮助仍由 Prime 推进，必须保留画面与命中区（与 `_process` 同一判据）。
@@ -596,6 +583,11 @@ func _apply_effects(effects: Array) -> void:
 				_audio.play_music(self, int(effect.resource_id), int(effect.resource_id) == TITLE_MUSIC)
 			"title-music":
 				_play_title_music()
+			"scene-change":
+				if effect.from == PrimeTitleRuntime.TITLE and _field == null:
+					_capture_title()
+				elif effect.to == PrimeTitleRuntime.TITLE:
+					_title.release_capture()
 			"audio-stop-all":
 				_audio.stop_all(self, bool(effect.get("release", false)))
 			"settings-save":
@@ -1635,6 +1627,7 @@ func _start_field(slot: int, start: Dictionary = {}) -> bool:
 		_field = null
 		BigScenes.enter_menu()
 		return false
+	_title.release_capture()
 	_field_slot = slot
 	_evolution_blocked = false
 	queue_redraw()
