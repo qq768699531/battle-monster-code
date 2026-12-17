@@ -161,6 +161,7 @@ class UnwritableStore extends RefCounted:
 class IdentityStore extends RefCounted:
 	var slots: Array = [Story.initial_progress(0, 2), Story.initial_progress(1, 2)]
 	var save_error: int = OK
+	var save_attempts := 0
 
 	func load_slot(slot: int) -> Dictionary:
 		if slot not in [0, 1]:
@@ -168,6 +169,7 @@ class IdentityStore extends RefCounted:
 		return {"status": "ready", "progress": slots[slot].duplicate(true)}
 
 	func save(slot: int, progress: Dictionary) -> int:
+		save_attempts += 1
 		if save_error != OK:
 			return save_error
 		slots[slot] = progress.duplicate(true)
@@ -186,8 +188,10 @@ class IdentityEntry extends "res://game/prime/entry/entry.gd":
 
 
 class DownloadEntry extends IdentityEntry:
+	var refreshes := 0
+
 	func _refresh_slots() -> void:
-		pass
+		refreshes += 1
 
 
 class RealIdentityEntry extends "res://game/prime/entry/entry.gd":
@@ -393,6 +397,59 @@ func test_old_save_id_is_persisted_and_download_keeps_selected_id() -> void:
 	entry._on_service_response("download-save", 200, {"save": {"data": downloaded}})
 	assert_push_error("所选存档已更换")
 	assert_eq(store.slots[0].parameter.moneyBalance, 321, "请求期间切换存档不能覆盖新存档")
+	entry.free()
+
+
+func test_download_rechecks_slot_and_progress_before_writing() -> void:
+	var store := IdentityStore.new()
+	var entry := DownloadEntry.new()
+	entry._save_store = store
+	entry._runtime = Prime.new()
+	entry._service_island_id = "01123456789"
+	store.slots[0].networkId = entry._service_island_id
+	store.slots[1].networkId = "01987654321"
+	var before := store.slots.duplicate(true)
+	var downloaded := Story.initial_progress(0, 2)
+	downloaded.parameter.moneyBalance = 321.0
+	var payload := {"save": {"data": downloaded}}
+	entry._pending_service_action = {"action": "download-save", "slot": 1}
+	entry._on_service_response("download-save", 200, payload)
+	assert_push_error("所选存档已更换")
+	entry._pending_service_action.slot = 0
+	downloaded.slot = 1
+	entry._on_service_response("download-save", 200, payload)
+	assert_push_error("服务器存档格式无效")
+	downloaded.slot = 0
+	downloaded.parameter.moneyBalance = 321.5
+	entry._on_service_response("download-save", 200, payload)
+	assert_push_error("服务器存档格式无效")
+	assert_eq([store.save_attempts, entry.refreshes, store.slots], [0, 0, before])
+	assert_eq(entry._pending_service_action, {"action": "download-save", "slot": 0})
+	entry.free()
+
+
+func test_download_refreshes_only_after_successful_write() -> void:
+	var store := IdentityStore.new()
+	var entry := DownloadEntry.new()
+	entry._save_store = store
+	entry._runtime = Prime.new()
+	entry._service_island_id = "01123456789"
+	store.slots[1].networkId = entry._service_island_id
+	var before := store.slots.duplicate(true)
+	var downloaded := Story.initial_progress(1, 2)
+	downloaded.parameter.moneyBalance = 321.0
+	var payload := {"save": {"data": downloaded}}
+	entry._pending_service_action = {"action": "download-save", "slot": 1}
+	store.save_error = ERR_FILE_CANT_WRITE
+	entry._on_service_response("download-save", 200, payload)
+	assert_push_error("写入本地存档失败")
+	assert_eq([store.save_attempts, entry.refreshes, store.slots], [1, 0, before])
+	assert_eq(entry._pending_service_action, {"action": "download-save", "slot": 1})
+	store.save_error = OK
+	entry._on_service_response("download-save", 200, payload)
+	assert_eq([store.save_attempts, entry.refreshes, entry._pending_service_action], [2, 1, {}])
+	assert_eq([store.slots[0], store.slots[1].parameter.moneyBalance], [before[0], 321])
+	assert_true(store.slots[1].parameter.moneyBalance is int and downloaded.parameter.moneyBalance is float)
 	entry.free()
 
 
