@@ -1,6 +1,7 @@
 extends "res://tests/unit/gut_case.gd"
 
 const ActionScene = preload("res://game/battle/presentation/battle_action/battle_action.tscn")
+const ActorScene = preload("res://game/battle/combat/actor/actor.tscn")
 const FieldScene = preload("res://game/battle/field/field.tscn")
 const BattleScene = preload("res://game/battle/combat/battle.tscn")
 const ActionsScene = preload("res://game/battle/combat/actions/actions.tscn")
@@ -57,7 +58,7 @@ func test_attack_stays_on_battle_clock_until_return() -> void:
 	view._refresh_display()
 	view._run("attack", 0)
 	var field: Control = view.get_node("Field")
-	var monster: Node2D = field._actors[3].get_node("Pose/Monster")
+	var monster: Node2D = field._actors[3].battle_pose.monster
 	var largest_gap := 0.0
 	var last_frame := 0
 	var rewound := false
@@ -114,7 +115,7 @@ func _assert_visible_anchor_scenario(catalog: GameplayData, scenario: Array) -> 
 	view._run(scenario[1], target)
 	assert_eq(view.phase, "action")
 	var field: Control = view.get_node("Field")
-	var monster: Node2D = field._actors[actor].get_node("Pose/Monster")
+	var monster: Node2D = field._actors[actor].battle_pose.monster
 	monster.set_manual(true)
 	var timeline: AnimationPlayer = view._action._timeline
 	var reached_return := false
@@ -248,7 +249,7 @@ func test_return_stop_preserves_positions_before_attack_and_skill() -> void:
 			var targets: Dictionary = field.scene_motion_targets(battle.presentation_balls())
 			for index in 6:
 				var target: Control = targets[index]
-				target.position = Vector2((index + 1) * 17.0, (index + 1) * 4.0)
+				target.motion_offset = Vector2((index + 1) * 17.0, (index + 1) * 4.0)
 			view._state_25()
 			if interrupted:
 				view._action._timeline.advance(STEP * 2.0)
@@ -347,29 +348,30 @@ func test_return_continuously_halves_each_native_frame() -> void:
 	for start in [Vector2(40, 20), Vector2(-37.5, -13.25)]:
 		var action: Node = ActionScene.instantiate()
 		add_child_autofree(action)
-		var target := Control.new()
+		var target: Control = ActorScene.instantiate()
 		add_child_autofree(target)
 		action.begin_return({0: start}, {0: target})
 		var duration: float = action._timeline.current_animation_length
 		assert_almost_eq(duration, 11 * STEP, 0.001, "保持原回槽时长")
-		assert_eq(target.position, start, "进入回槽时不跳动")
+		assert_eq(target.motion_offset, start, "进入回槽时不跳动")
 		action._timeline.advance(STEP * 0.5)
-		var offset: Vector2 = target.position
+		var offset: Vector2 = target.motion_offset
+		assert_eq(target.status_icons.global_position - target.global_position, Vector2(offset.x, 20))
 		assert_almost_eq(offset.x, start.x * 0.75, 0.001, "半帧连续衰减")
 		assert_almost_eq(offset.y, start.y * 0.75, 0.001)
 		action._timeline.pause()
 		await get_tree().process_frame
 		await get_tree().process_frame
-		assert_eq(target.position, offset, "暂停播放器时没有另一套时钟推进位移")
+		assert_eq(target.motion_offset, offset, "暂停播放器时没有另一套时钟推进位移")
 		action._timeline.play(&"return")
 		action._timeline.advance(STEP * 1.5)
-		offset = target.position
+		offset = target.motion_offset
 		assert_almost_eq(offset.x, start.x * 0.25, 0.001, "两帧后剩余四分之一")
 		assert_almost_eq(offset.y, start.y * 0.25, 0.001)
 		action._timeline.advance(duration - STEP * 2.5)
 		assert_true(action._timeline.is_playing(), "不能因偏移变小而提前结束")
 		action._timeline.advance(STEP * 0.5)
-		assert_eq(target.position, Vector2.ZERO, "结束后回到原点")
+		assert_eq(target.motion_offset, Vector2.ZERO, "结束后回到原点")
 
 
 func test_repeated_hits_restart_recoil_on_the_hit_frame() -> void:

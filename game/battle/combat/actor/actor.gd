@@ -11,14 +11,24 @@ var _frozen_pose_applied := false
 const StatusIconScene = preload("res://engine/anim/monster_animation/monster_animation.tscn")
 const BattlePose = preload("res://game/battle/presentation/pose/pose.gd")
 
-@onready var status_icons: Node2D = $Statuses
-@onready var battle_pose: BattlePose = $Pose
+@onready var horizontal: Node2D = $Horizontal
+@onready var status_icons: Node2D = $Horizontal/Statuses
+@onready var battle_pose: BattlePose = $Horizontal/Pose
+
+## `Param_activeDraw` 的图标跟随对象横移，纵向固定在槽位 +20。
+## 动画轨道仍写一个向量；两轴各只有一个场景坐标，没有图标位置副本。
+var motion_offset: Vector2:
+	get:
+		return Vector2(horizontal.position.x, battle_pose.position.y)
+	set(value):
+		horizontal.position.x = value.x
+		battle_pose.position.y = value.y
 
 
 func idle_return_shift(ball: Dictionary) -> Vector2:
 	if _frozen:
-		return battle_pose.position
-	return battle_pose.idle_return_shift(ball)
+		return motion_offset
+	return horizontal.position + battle_pose.idle_return_shift(ball)
 
 
 func present(ball: Dictionary, pose: Dictionary) -> void:
@@ -29,7 +39,7 @@ func present(ball: Dictionary, pose: Dictionary) -> void:
 	if not _frozen:
 		_frozen_pose_applied = false
 	battle_pose.monster.set_running(not _frozen)
-	$Pose.visible = not pose.is_empty()
+	battle_pose.visible = not pose.is_empty()
 	if not pose.is_empty():
 		var revision := int(pose.get("revision", 0))
 		var action := int(pose.action)
@@ -46,18 +56,10 @@ func present(ball: Dictionary, pose: Dictionary) -> void:
 		# 待机与受击未声明 looped，仍沿用其持续播放约定。
 		battle_pose.present(ball, action, 1.0, looped, restart)
 	if int(ball.direction) == 1:
-		$Statuses.scale.x = -1.0
+		status_icons.scale.x = -1.0
 	else:
-		$Statuses.scale.x = 1.0
-	# 原生 `Param_activeDraw` 用对象**当前**坐标画状态图标（`Object_procDRAW` 传入的 a1／a2 已含
-	# `Battle_Monster_procPosition` 的逐帧位移与受击回弹），所以图标要跟姿态的位移走，不能钉在槽位上。
-	# y 轴留场景里的 20（原生 `Param_activeDraw` 的 `a2 + 20`）。
-	$Statuses.position.x = $Pose.position.x
+		status_icons.scale.x = 1.0
 	_present_statuses(ball)
-
-
-func sync_motion() -> void:
-	$Statuses.position.x = $Pose.position.x
 
 
 ## 按当前状态表重建图标：只画 `StatusEffect.ICONS` 里已取证的槽；

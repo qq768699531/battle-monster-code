@@ -248,8 +248,8 @@ func is_playing() -> bool:
 	return _timeline.is_playing() and current_step >= 0
 
 
-## `from` 为各槽当前局部 position，`targets` 为对应的实际 Control；归位点是局部原点。
-## 宿主在播放和暂停期间不能再写这些控件的 position。
+## `from` 为各槽当前位移，`targets` 为对应演员；归位点是局部原点。
+## 宿主在播放和暂停期间不能再写演员的 motion_offset。
 func begin_return(from: Dictionary, targets: Dictionary) -> void:
 	_timeline.stop(true)
 	var clip := _timeline.get_animation(&"return")
@@ -259,7 +259,7 @@ func begin_return(from: Dictionary, targets: Dictionary) -> void:
 		var track: int = RETURN_POSITION_TRACK_BASE + index
 		var target: Control = targets[index]
 		var start: Vector2 = from[index]
-		clip.track_set_path(track, NodePath("%s:position" % get_path_to(target)))
+		clip.track_set_path(track, NodePath("%s:motion_offset" % get_path_to(target)))
 		for key in clip.track_get_key_count(RETURN_WEIGHT_TRACK):
 			var weight: float = clip.track_get_key_value(RETURN_WEIGHT_TRACK, key)
 			clip.track_set_key_value(track, key, start * weight)

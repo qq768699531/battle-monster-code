@@ -22,7 +22,7 @@ func test_petrify_and_poison_icons_follow_statuses() -> void:
 
 func _visible_icons(actor_like: Control) -> int:
 	var count := 0
-	for child: Node in actor_like.get_node("Statuses").get_children():
+	for child: Node in actor_like.status_icons.get_children():
 		if child is CanvasItem and child.visible:
 			count += 1
 	return count
@@ -191,10 +191,12 @@ func test_icons_follow_the_pose_shift() -> void:
 	var actor_like: Control = ActorScene.instantiate()
 	add_child_autofree(actor_like)
 	var ball := {"direction": 0, "hp": 10, "statuses": {33: {"stacks": 1, "remaining": 17}}}
-	actor_like.get_node("Pose").position = Vector2(-5, 0)
 	actor_like.present(ball, {})
-	assert_eq(actor_like.get_node("Statuses").position, Vector2(-5, 20),
-		"图标随位移横移，y 仍是原生的 +20")
+	actor_like.motion_offset = Vector2(-5, -14)
+	assert_eq(actor_like.status_icons.global_position - actor_like.global_position, Vector2(-5, 20),
+		"不重画也跟随横移，图标不随本体跳跃")
+	assert_eq(actor_like.battle_pose.global_position - actor_like.global_position, Vector2(-5, -14))
+	assert_true(actor_like.status_icons.is_visible_in_tree(), "本体隐藏不影响状态图标")
 
 
 func test_transform_replaces_pose_and_restores_original_species() -> void:
