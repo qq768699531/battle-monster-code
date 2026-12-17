@@ -27,28 +27,6 @@ const SHIFT_STEP := 15
 		if is_node_ready():
 			_apply_position()
 
-## 原生 `Evt_msgSET`／`Qst_stdSET` 的标题高亮段。
-const HIGHLIGHT := "#C5"
-## 任务提示的图标帧（`Qst_stdSET`／`Qst_stdComplete` 的 `Game_infoInit(0x94, …)`）。
-const QUEST_ICON := 148
-
-
-## 任务接取／完成：标题高亮 + 后缀记录（fxt 409「(接受)」／410「(完成)」）。
-static func push_quest(title: String, suffix_record: int, source: String = Msg.SOURCE) -> bool:
-	if title.is_empty():
-		return say_record_icon(QUEST_ICON, suffix_record)
-	return notify(QUEST_ICON, HIGHLIGHT + title + resolve(source, suffix_record))
-
-
-## 任务进度：标题一行（带图标），目标「[当前/目标]」一行（无图标）。
-static func push_quest_progress(title: String, goal_text: String) -> bool:
-	var pushed := notify(QUEST_ICON, HIGHLIGHT + title)
-	notify(-1, "%s[%s]" % [HIGHLIGHT, goal_text])
-	return pushed
-
-
-## 原生 `JC_fxt2Return` 的默认来源就是 `Msg.SOURCE`；绝大多数提示文本都是这个表里的记录号。
-
 ## 全局唯一实例。原生 `Game_infoInit` 是**全局函数**，任何系统都能直接推一条；
 ## 本工程用静态实例指针复刻这一点：持有者 `_enter_tree()` 登记，`_exit_tree()` 注销。
 static var active: Node

@@ -45,6 +45,7 @@ const ShopListScene = preload("res://game/field/shops/shop_list/shop_list.tscn")
 const FoodShopScene = preload("res://game/field/shops/food_shop/food_shop.tscn")
 const QuestDetailScene = preload("res://game/field/quests/quest_detail/quest_detail.tscn")
 const QuestCompleteScene = preload("res://game/field/quests/quest_complete/quest_complete.tscn")
+const QuestNotice = preload("res://game/field/quests/quest_notice/quest_notice.gd")
 const GuildBattle = preload("res://game/field/guild/guild_battle/guild_battle.gd")
 const InnScene = preload("res://game/field/shops/inn/inn.tscn")
 const WarpConfirmScene = preload("res://game/field/map/warp_confirm/warp_confirm.tscn")
@@ -60,10 +61,6 @@ const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_an
 const WorldMapScene = preload("res://game/menu/world_map/world_map.tscn")
 const WorldMap = preload("res://game/menu/world_map/world_map.gd")
 const StoryPerformanceHost = preload("res://game/field/runtime/story_performance_host/story_performance_host.gd")
-## 伪道具（组 23–26）的入手提示文案记录（`Item_datBasic@0x843D8:54-64`）：组 23／25 取
-## `JC_fxt2Return(413)`「经验值」、组 24／26 取 `(414)`「金币」。正文由 `Item_stdAddEx:56-57`
-## 套 `JC_fxt2Return(415)` 拼成，`Game_infoInit` 传 `0xFFFFFFFF`，所以**没有图标**。
-## `Evt_msgSET@0x7CFC8:14` 的 `EX_knlSprintk(s, "#C5")`：任务提示正文的行内颜色码（调色板 5）。
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 const MapNameView = preload("res://game/field/map/map_name_view/map_name_view.gd")
 ## 地图坐标单位；角色通行由地图整数规则判定。
@@ -436,7 +433,7 @@ func _present_quest_set(quest_id: int, source := QuestSet.QUEST_SOURCE,
 	if quest_id < 0 or _assets == null:
 		return
 	var quest_title := _quest_title(quest_id, source)
-	MessageStack.push_quest(quest_title, suffix_record)
+	QuestNotice.push_quest(quest_title, suffix_record)
 
 
 func _ready() -> void:

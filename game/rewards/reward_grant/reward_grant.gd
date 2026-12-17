@@ -194,6 +194,7 @@ static func present_effects(effects: Array) -> void:
 				int(effect.nickname), int(effect.attribute))
 			continue
 		var kind := ItemKind.kind_of(int(effect.itemId))
+		# `Item_datBasic:54–64` 以组号选经验或金币，`Item_stdAddEx:56–57` 套用无图标提示。
 		var label: int
 		match kind:
 			InventoryRules.Pseudo.GROUP_23, InventoryRules.Pseudo.EXPERIENCE:

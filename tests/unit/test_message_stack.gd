@@ -2,6 +2,7 @@ extends "res://tests/unit/gut_case.gd"
 
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
+const QuestNotice = preload("res://game/field/quests/quest_notice/quest_notice.gd")
 const Msg = preload("res://engine/ui/msg/msg.gd")
 const StackScene = preload("res://engine/ui/message_stack/message_stack.tscn")
 
@@ -125,7 +126,7 @@ func test_icons_are_not_clipped_while_entering_or_at_rest() -> void:
 	stack.message_position = Vector2(30, 100)
 	viewport.add_child(stack)
 	stack.set_process(false)
-	for frame in [0, MessageStack.QUEST_ICON]:
+	for frame in [0, QuestNotice.QUEST_ICON]:
 		stack.clear_all()
 		var actual_icon: Texture2D = AssetCatalog.item_icon(frame)
 		var icon_size := Vector2i(actual_icon.get_size())
@@ -221,12 +222,12 @@ func test_message_enters_as_a_complete_visible_unit() -> void:
 	add_child_autofree(viewport)
 	var stack: CanvasLayer = StackScene.instantiate()
 	viewport.add_child(stack)
-	var source_icon: Texture2D = AssetCatalog.item_icon(MessageStack.QUEST_ICON)
+	var source_icon: Texture2D = AssetCatalog.item_icon(QuestNotice.QUEST_ICON)
 	var icon_size := Vector2i(source_icon.get_size())
 	var icon_image := Image.create(icon_size.x, icon_size.y, false, Image.FORMAT_RGBA8)
 	icon_image.fill(Color.RED)
-	stack._icons[MessageStack.QUEST_ICON] = ImageTexture.create_from_image(icon_image)
-	stack.push(MessageStack.QUEST_ICON, "#C5AV黄[3/5]")
+	stack._icons[QuestNotice.QUEST_ICON] = ImageTexture.create_from_image(icon_image)
+	stack.push(QuestNotice.QUEST_ICON, "#C5AV黄[3/5]")
 	var entry: Control = stack._entries[0]
 	assert_eq(entry.position.y, 5.0, "入场起点保留完整图标在视口内")
 	var frames: Array[Image] = []
@@ -365,13 +366,13 @@ func test_typed_entries_build_the_fixed_styles() -> void:
 		(AssetCatalog.text_message(Msg.SOURCE, Msg.Id.MONSTER_OBTAINED) % "毛球兽"),
 		"精灵提示 = 品级色 + 性格前缀 + 名称获得")
 
-	MessageStack.push_quest("测试任务", Msg.Id.QUEST_ACCEPT_SUFFIX)
-	assert_eq(int(_stack.pushed[2][0]), MessageStack.QUEST_ICON, "任务提示图标固定")
+	QuestNotice.push_quest("测试任务", Msg.Id.QUEST_ACCEPT_SUFFIX)
+	assert_eq(int(_stack.pushed[2][0]), QuestNotice.QUEST_ICON, "任务提示图标固定")
 	assert_eq(String(_stack.pushed[2][1]),
-		MessageStack.HIGHLIGHT + "测试任务" +
+		QuestNotice.HIGHLIGHT + "测试任务" +
 		AssetCatalog.text_message(Msg.SOURCE, Msg.Id.QUEST_ACCEPT_SUFFIX), "标题高亮 + 后缀")
 
-	MessageStack.push_quest_progress("测试任务", "0/5")
+	QuestNotice.push_progress("测试任务", "0/5")
 	assert_eq(_stack.pushed.size(), 5, "进度提示是标题 + 目标两行")
-	assert_eq(_stack.pushed[3][1], MessageStack.HIGHLIGHT + "测试任务", "标题行")
-	assert_eq(_stack.pushed[4][1], "%s[0/5]" % MessageStack.HIGHLIGHT, "目标行带方括号")
+	assert_eq(_stack.pushed[3][1], QuestNotice.HIGHLIGHT + "测试任务", "标题行")
+	assert_eq(_stack.pushed[4][1], "%s[0/5]" % QuestNotice.HIGHLIGHT, "目标行带方括号")

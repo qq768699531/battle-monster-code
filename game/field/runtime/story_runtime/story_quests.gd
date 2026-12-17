@@ -4,7 +4,6 @@ extends "res://game/field/runtime/story_runtime/story_rules.gd"
 ## 槽数据是 `progress["quests"]`（原生 `ParamData.quests`），视图句柄见 `quest_log()`；
 ## 推进由背包／战斗／事件三条路径共同触发，最终都汇到 `_advance_quest_goals()`。
 
-const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 const QuestNotice = preload("res://game/field/quests/quest_notice/quest_notice.gd")
 const EVENT_QUEST_TEXT_SOURCE := "evt/evtlist.fxt"
 
@@ -53,7 +52,7 @@ func announce_event_accepted(quest_id: int) -> void:
 		_story.notice_sink.call("quest-set", {"questId": quest_id})
 		return
 	var payload: String = AssetCatalog.text_message(EVENT_QUEST_TEXT_SOURCE, quest_id)
-	MessageStack.push_quest(payload.split("\t")[0].strip_edges(), Msg.Id.QUEST_ACCEPT_SUFFIX)
+	QuestNotice.push_quest(payload.split("\t")[0].strip_edges(), Msg.Id.QUEST_ACCEPT_SUFFIX)
 
 
 ## 原生 `Item_stdAddEx@0x85BE4:77` → `Qst_stdCHECK(2, 道具号)`：只有素材（第 3 组）会命中，

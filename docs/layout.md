@@ -8,6 +8,7 @@
 不放脚本、回调或自定义逻辑。需要新能力时扩展明确的契约和对应实现，不把逻辑塞进内容资源。
 物品编号与类别契约位于 `engine/data/item_kind/`；本作背包归属和堆叠规则位于 `game/inventory/item_inventory_rules/`。
 `game/rewards/reward_grant/` 按物品编号和数量生成获得提示，并解析技能合成、精灵、金币与经验的提示样式。
+`game/field/quests/quest_notice/` 组织任务接取、完成和进度提示；`engine/ui/message_stack/` 只负责通用文本解析、排槽和显示生命周期。
 
 ```text
 engine/          引擎块：输入、界面、动画、资源访问、存档等技术机制与运行基础设施
