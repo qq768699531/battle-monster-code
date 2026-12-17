@@ -1269,7 +1269,7 @@ func test_capture_uses_live_story_inventory() -> void:
 	var result: Dictionary = battle.capture({"id": 5001, "type": 5, "index": 1}, 0, story.consume_item)
 	assert_true(result.ok and result.caught and story.progress.inventory["5001"] == 1,
 		"捕获判定直接扣减内存存档，不等战斗结束")
-	var rows := Menu.native_inventory_rows(story.progress, story._gameplay(),
+	var rows := ItemInventoryRules.rows_for_bag(story.progress, story._gameplay(),
 		ItemInventoryRules.Bag.CAPTURE_BALLS)
 	assert_true(rows.size() == 1 and rows[0].quantity == 1, "重新打开背包时读取已扣减的数量")
 

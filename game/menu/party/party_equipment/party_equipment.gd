@@ -1,5 +1,7 @@
 extends Control
 
+const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
+
 ## 宿主页要开合这个框时，走这个成员（页面根不代为转发窗口信号）。
 @onready var window: Control = $Window
 
@@ -23,8 +25,8 @@ func _ready() -> void:
 
 
 func slot_count() -> int:
-	var rows: Array = host.Menu.native_inventory_rows(host._presentation_progress(),
-		host.gameplay_catalog, 1)
+	var rows: Array = ItemInventoryRules.rows_for_bag(host._presentation_progress(),
+		host.gameplay_catalog, ItemInventoryRules.Bag.EQUIPMENT)
 	return maxi(18, ceili(float(rows.size()) / 6.0) * 6)
 
 
@@ -49,8 +51,8 @@ func handle_key(key: String) -> bool:
 
 
 func _render_party_equipment() -> void:
-	var rows: Array = host.Menu.native_inventory_rows(host._presentation_progress(),
-		host.gameplay_catalog, 1)
+	var rows: Array = ItemInventoryRules.rows_for_bag(host._presentation_progress(),
+		host.gameplay_catalog, ItemInventoryRules.Bag.EQUIPMENT)
 	var capacity := slot_count()
 	host.selected_equipment_index = clampi(host.selected_equipment_index, 0, capacity - 1)
 	var selected_row: int = host.selected_equipment_index / 6

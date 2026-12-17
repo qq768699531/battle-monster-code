@@ -405,7 +405,7 @@ static func equip_party_member(progress: Dictionary, catalog: GameplayData,
 		return _equipment_error("成员原始装备参数不可用")
 	if args[3] >= 0:
 		return _equipment_error("成员已装备；请先卸下当前装备。")
-	var rows := native_inventory_rows(progress, catalog, 1)
+	var rows := ItemInventoryRules.rows_for_bag(progress, catalog, ItemInventoryRules.Bag.EQUIPMENT)
 	var selected: Dictionary = {}
 	for row: Dictionary in rows:
 		if row.get("id") == item_id and row.get("type") == ItemKind.Kind.EQUIPMENT:
@@ -483,7 +483,7 @@ static func unequip_party_member(progress: Dictionary, catalog: GameplayData,
 	var item: ItemDefinition = catalog.item(item_id)
 	var item_data := {}
 	if item != null:
-		item_data = item_row(item)
+		item_data = ItemInventoryRules.item_row(item)
 	return {"status": PartyChange.CHANGED, "item": item_data}
 
 
@@ -524,7 +524,7 @@ static func native_member_details(progress: Dictionary, catalog: GameplayData, i
 			sp = ball["max_sp"]
 	var equipment_data := {}
 	if item != null:
-		equipment_data = item_row(item)
+		equipment_data = ItemInventoryRules.item_row(item)
 	return {"ok": true, "member": member, "ball": ball, "unavailable": unavailable,
 		"hp": hp, "sp": sp, "equipment": equipment_data}
 
@@ -582,7 +582,7 @@ static func use_item(progress: Dictionary, catalog: GameplayData,
 	if not monsters is Array or (not direct and (member_index >= monsters.size() or \
 			not monsters[member_index] is Dictionary)):
 		return {"ok": false, "error": "此精灵不在当前队伍中"}
-	var rows := native_inventory_rows(progress, catalog, 0)
+	var rows := ItemInventoryRules.rows_for_bag(progress, catalog, ItemInventoryRules.Bag.ITEMS)
 	var selected: Dictionary = {}
 	for row: Dictionary in rows:
 		if row.get("id") == item_id and ItemEffect.supports(row):
@@ -1017,69 +1017,6 @@ static func discard_inventory_item(progress: Dictionary, item: Dictionary, count
 		inventory.erase(key)
 	progress["inventory"] = inventory
 	return {"ok": true, "remaining": owned - count}
-
-
-static func item_row(entry: ItemDefinition) -> Dictionary:
-	var row := {"id": entry.id, "type": entry.type, "index": entry.index,
-		"name": "原道具 %d:%d" % [entry.type, entry.index],
-		"grade_index": entry.grade_index, "icon": entry.icon}
-	if not entry.name_record.is_empty():
-		row["name_record"] = entry.name_record
-	if not entry.result_name_record.is_empty():
-		row["result_name_record"] = entry.result_name_record
-	if not entry.result_description_record.is_empty():
-		row["result_description_record"] = entry.result_description_record
-	if entry.purchase_price >= 0:
-		row["purchase_price"] = entry.purchase_price
-	if not entry.detail_slots.is_empty():
-		row["detail_slots"] = entry.detail_slots.duplicate()
-	return row
-
-
-static func native_inventory_rows(progress: Dictionary, catalog: GameplayData,
-		category: int) -> Array[Dictionary]:
-	var inventory: Variant = progress.get("inventory", {})
-	if not inventory is Dictionary:
-		inventory = {}
-
-	var quantities := {}
-	for key: Variant in inventory:
-		if not key is String or not key.is_valid_int() or key.length() > 9:
-			continue
-		var quantity: Variant = inventory[key]
-		if not quantity is int or quantity <= 0:
-			continue
-		var item_id := int(key)
-		quantities[item_id] = quantities.get(item_id, 0) + quantity
-
-	var rows: Array[Dictionary] = []
-	# 经验加成道具（`Ball_stdUse:1060-1070`）要按引用改写存档的 `standard_progress + 7`，
-	# 而 `ItemEffect.apply` 只拿得到道具行，所以行里带上参数表这一份引用（战斗与菜单同源）。
-	var parameter: Variant = progress.get("parameter")
-	for entry: ItemDefinition in catalog.items:
-		var item_id: int = entry.id
-		var type: int = entry.type
-		var index: int = entry.index
-		if item_id != ItemKind.id_of(type, index) or menu_item_bag(type, index) != category or \
-				not quantities.has(item_id):
-			continue
-		var row := item_row(entry)
-		row["quantity"] = quantities[item_id]
-		if parameter is Dictionary:
-			row["parameter"] = parameter
-		rows.append(row)
-		quantities.erase(item_id)
-
-	var unknown_ids: Array = quantities.keys()
-	unknown_ids.sort()
-	for item_id: Variant in unknown_ids:
-		var type := ItemKind.kind_of(item_id)
-		var index := ItemKind.index_of(item_id)
-		if menu_item_bag(type, index) != category:
-			continue
-		rows.append({"id": item_id, "type": type, "index": index,
-			"quantity": quantities[item_id], "name": "未解析原道具 %d" % item_id})
-	return rows
 
 
 static func menu_ball_icon(attribute_group: int, ball_icon_frames: Array[int]) -> Variant:

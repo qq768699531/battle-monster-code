@@ -410,7 +410,7 @@ func _refresh_item_cells() -> void:
 	%Items/ItemName.text = item_name
 	var explanation := ""
 	if record != null:
-		explanation = Menu.native_item_explanation(Menu.item_row(record), _text)
+		explanation = Menu.native_item_explanation(ItemInventoryRules.item_row(record), _text)
 	var explanation_label := %Items.get_node_or_null("Explanation") as Control
 	if explanation_label != null:
 		explanation_label.text = explanation

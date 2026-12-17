@@ -11,7 +11,7 @@ const StoryInventory = preload("res://game/field/runtime/story_runtime/story_inv
 const FieldRuntime = preload("res://game/field/runtime/field_runtime/field_runtime.gd")
 const FieldScene = preload("res://game/field/runtime/field_runtime/field_runtime.tscn")
 const WorldResources = preload("res://game/field/world_resources/world_resources.gd")
-const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
+const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
 
 class MemorySlot extends RefCounted:
@@ -139,7 +139,7 @@ func test_battle_drop_and_menu_discard_notify_once() -> void:
 	field.story.apply_battle_drops(drops)
 	assert_eq(changes, [true], "重复结算不重复通知")
 	field._open_menu()
-	field.menu_view.item_discard_item = MenuModel.item_row(
+	field.menu_view.item_discard_item = ItemInventoryRules.item_row(
 		field.menu_view.gameplay_catalog.item(1003))
 	var count: int = int(field.story.progress.inventory["1003"])
 	field.menu_view.item_discard_count = count + 1

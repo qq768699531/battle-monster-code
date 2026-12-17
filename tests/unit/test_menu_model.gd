@@ -1,6 +1,7 @@
 extends "res://tests/unit/gut_case.gd"
 
 const Menu = preload("res://game/menu/screen/menu_model/menu_model.gd")
+const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const Fixtures = preload("res://tests/unit/gameplay_fixtures.gd")
 const GuildBattle = preload("res://game/field/guild/guild_battle/guild_battle.gd")
@@ -461,6 +462,19 @@ func test_random_book_reports_invalid_inventory_as_technical_error() -> void:
 	assert_push_error("原物品背包存在重复数值键")
 	assert_true(result.get("status") == Story.RewardGrant.ItemStatus.ERROR, str(result))
 	assert_eq(progress.inventory["7013"], 1)
+
+
+func test_inventory_rows_keep_catalog_order_and_merge_numeric_keys() -> void:
+	var catalog := Fixtures.data({"items": [
+		{"id": 1017, "type": 1, "index": 17},
+		{"id": 1001, "type": 1, "index": 1},
+	]})
+	var progress := {"inventory": {"1003": 4, "1001": 2, "01001": 3, "1017": 1,
+		"2001": 1, "1002": 7, "1004": 0}, "parameter": {}}
+	var rows := ItemInventoryRules.rows_for_bag(progress, catalog, ItemInventoryRules.Bag.ITEMS)
+	assert_eq(rows.map(func(row: Dictionary) -> int: return row.id), [1017, 1001, 1002, 1003])
+	assert_eq(rows[1].quantity, 5)
+	assert_true(is_same(rows[0].parameter, progress.parameter))
 
 
 func test_legacy_suite() -> void:

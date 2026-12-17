@@ -1,7 +1,7 @@
 extends Control
 ## 邮件附件的数据绑定；通用行、物品格与数字图标由引擎组件绘制。
 
-const Menu = preload("res://game/menu/screen/menu_model/menu_model.gd")
+const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const PartyPresentation = preload("res://game/menu/party/party_presentation.gd")
 const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
@@ -67,7 +67,7 @@ func _present_item(gift: Dictionary) -> void:
 		return
 	_cell.present_cell(_assets.item_icon(item.icon), FRAME, false,
 		SlotGrade.of(item.grade_index, false), int(gift.quantity))
-	_item_text.text = PartyPresentation.item_name(Menu.item_row(item), _item_names)
+	_item_text.text = PartyPresentation.item_name(ItemInventoryRules.item_row(item), _item_names)
 
 
 func _present_monster(source: Dictionary) -> void:

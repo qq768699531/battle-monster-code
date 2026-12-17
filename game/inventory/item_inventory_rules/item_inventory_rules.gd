@@ -1,6 +1,6 @@
 extends RefCounted
 
-## 本作背包归属与堆叠规则；道具编号编码和类别契约由引擎侧 ItemKind 定义。
+## 本作背包归属、堆叠规则和道具行；道具编号编码和类别契约由引擎侧 ItemKind 定义。
 
 const ItemKind = preload("res://engine/data/item_kind/item_kind.gd")
 const CaptureBall = preload("res://game/inventory/capture_ball/capture_ball.gd")
@@ -17,13 +17,14 @@ const PSEUDO_KINDS := [Pseudo.GROUP_23, Pseudo.GROUP_24, Pseudo.EXPERIENCE, Pseu
 
 enum Bag {
 	ITEMS = 0,          ## 原生袋 0：第 1／7 组，战斗道具窗口的普通道具页
+	EQUIPMENT = 1,      ## 第 2 组，队伍装备选择与装备提交使用同一袋。
 	SKILL_BOOKS = 3,    ## 原生袋 3：第 4 组（技能书）。`Item_fndBag` 把 `IK_BOOK` 映到
 	                    ## `INVENTORY_BAG_BOOK` = 3，`Menu_Item_SetMenuList` 的 `case 3` 给
 	                    ## 「合成」（`Menu_List_Set(0xAu)` → 文案 177）＋「丢弃」（`Menu_List_Set(6u)`）
 	CAPTURE_BALLS = 4,  ## 原生袋 4：捕获球页（`Battle_Item_Capture_Get` 只列这一袋）
 }
 
-## 原生袋号 1、2、5 只由 `bag_of` 的「组 2–6 → 袋 组号−1」规则产生，尚无消费点可证语义，故不登记。
+## 原生袋号 2、5 只由 `bag_of` 的「组 2–6 → 袋 组号−1」规则产生，尚无消费点可证语义，故不登记。
 ## 菜单道具页的袋数是 0–5 共 6 个。
 const BAG_COUNT := 6
 
@@ -68,3 +69,67 @@ static func canonical_numeric_key(value: String) -> String:
 	if stripped.is_empty() and not value.is_empty():
 		return "0"
 	return stripped
+
+
+static func item_row(entry: ItemDefinition) -> Dictionary:
+	var row := {"id": entry.id, "type": entry.type, "index": entry.index,
+		"name": "原道具 %d:%d" % [entry.type, entry.index],
+		"grade_index": entry.grade_index, "icon": entry.icon}
+	if not entry.name_record.is_empty():
+		row["name_record"] = entry.name_record
+	if not entry.result_name_record.is_empty():
+		row["result_name_record"] = entry.result_name_record
+	if not entry.result_description_record.is_empty():
+		row["result_description_record"] = entry.result_description_record
+	if entry.purchase_price >= 0:
+		row["purchase_price"] = entry.purchase_price
+	if not entry.detail_slots.is_empty():
+		row["detail_slots"] = entry.detail_slots.duplicate()
+	return row
+
+
+## 同编号的存档键合并数量，已知项按目录顺序，未解析项按编号升序排在末尾。
+static func rows_for_bag(progress: Dictionary, catalog: GameplayData,
+		category: int) -> Array[Dictionary]:
+	var inventory: Variant = progress.get("inventory", {})
+	if not inventory is Dictionary:
+		inventory = {}
+
+	var quantities := {}
+	for key: Variant in inventory:
+		if not key is String or not key.is_valid_int() or key.length() > 9:
+			continue
+		var quantity: Variant = inventory[key]
+		if not quantity is int or quantity <= 0:
+			continue
+		var item_id := int(key)
+		quantities[item_id] = quantities.get(item_id, 0) + quantity
+
+	var rows: Array[Dictionary] = []
+	# 经验加成道具（`Ball_stdUse:1060-1070`）要按引用改写存档的 `standard_progress + 7`，
+	# 而 `ItemEffect.apply` 只拿得到道具行，所以行里带上参数表这一份引用（战斗与菜单同源）。
+	var parameter: Variant = progress.get("parameter")
+	for entry: ItemDefinition in catalog.items:
+		var item_id: int = entry.id
+		var type: int = entry.type
+		var index: int = entry.index
+		if item_id != ItemKind.id_of(type, index) or bag_of(type, index) != category or \
+				not quantities.has(item_id):
+			continue
+		var row := item_row(entry)
+		row["quantity"] = quantities[item_id]
+		if parameter is Dictionary:
+			row["parameter"] = parameter
+		rows.append(row)
+		quantities.erase(item_id)
+
+	var unknown_ids: Array = quantities.keys()
+	unknown_ids.sort()
+	for item_id: Variant in unknown_ids:
+		var type := ItemKind.kind_of(item_id)
+		var index := ItemKind.index_of(item_id)
+		if bag_of(type, index) != category:
+			continue
+		rows.append({"id": item_id, "type": type, "index": index,
+			"quantity": quantities[item_id], "name": "未解析原道具 %d" % item_id})
+	return rows

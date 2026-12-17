@@ -12,7 +12,7 @@ const TouchControls = preload("res://game/field/runtime/touch_controls/touch_con
 const Common = preload("res://game/prime/pages/market_common/market_common.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
-const Menu = preload("res://game/menu/screen/menu_model/menu_model.gd")
+const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 const PartyPresentation = preload("res://game/menu/party/party_presentation.gd")
 const IslandId = preload("res://game/prime/network/island_id/island_id.gd")
 const BALL_FRAME = preload("res://engine/ui/window_frame/slot_filled.tres")
@@ -487,7 +487,7 @@ func _present_gift_form(paint: Dictionary) -> void:
 	var grade: Variant = SlotGrade.of(item.grade_index, false)
 	_gift_icon.present_cell(_catalog.item_icon(item.icon), BALL_FRAME, false, grade,
 		int(gift.get("quantity", 0)))
-	_gift_name.text = PartyPresentation.item_name(Menu.item_row(item), _item_names)
+	_gift_name.text = PartyPresentation.item_name(ItemInventoryRules.item_row(item), _item_names)
 
 
 func _money_text(value: int, spaced := true) -> String:

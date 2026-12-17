@@ -120,7 +120,7 @@ func _on_navigation_fallback(key: String) -> bool:
 
 func _render_items() -> void:
 	_sync_navigation()
-	var rows: Array = host.Menu.native_inventory_rows(host.story_runtime.progress,
+	var rows: Array = ItemInventoryRules.rows_for_bag(host.story_runtime.progress,
 		host.gameplay_catalog, host.selected_bag_category)
 	var capacity: int = host.item_capacity()
 	host.selected_item_index = clampi(host.selected_item_index, 0, capacity - 1)

@@ -550,7 +550,8 @@ func open_party_equipment() -> void:
 func equip_selected_party_member() -> bool:
 	if not party_equip_open or _pages.party_equipment.window.is_transitioning():
 		return false
-	var rows := Menu.native_inventory_rows(story_runtime.progress, gameplay_catalog, 1)
+	var rows := ItemInventoryRules.rows_for_bag(story_runtime.progress, gameplay_catalog,
+		ItemInventoryRules.Bag.EQUIPMENT)
 	if selected_equipment_index < 0 or selected_equipment_index >= rows.size():
 		return false
 	var result: Dictionary = Menu.equip_party_member(story_runtime.progress, gameplay_catalog,
@@ -1033,7 +1034,7 @@ func buy_network_offer(offer: Dictionary) -> Error:
 
 
 func _selected_inventory_item() -> Dictionary:
-	var rows := Menu.native_inventory_rows(story_runtime.progress, gameplay_catalog,
+	var rows := ItemInventoryRules.rows_for_bag(story_runtime.progress, gameplay_catalog,
 		selected_bag_category)
 	if selected_item_index < 0 or selected_item_index >= rows.size():
 		return {}
@@ -1167,7 +1168,7 @@ func _native_catalog_item_name(item_type: int, index: int) -> String:
 	if gameplay_catalog != null:
 		entry = gameplay_catalog.item(ItemKind.id_of(item_type, index))
 	if entry != null and entry.type == item_type and entry.index == index:
-		return _native_item_name(Menu.item_row(entry))
+		return _native_item_name(ItemInventoryRules.item_row(entry))
 	return "原材料 %d" % index
 
 

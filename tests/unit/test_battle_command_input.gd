@@ -189,6 +189,23 @@ func test_battle_item_and_capture_windows_clip_body_on_open_and_close() -> void:
 			player.advance(0.05)
 
 
+func test_item_window_restores_cursor_and_cancels_without_consuming() -> void:
+	var items: Control = ItemsScene.instantiate()
+	add_child_autofree(items)
+	var progress := {"inventory": {"1001": 3, "1019": 1, "7006": 1, "7020": 2},
+		"parameter": {"moneyBalance": 0}}
+	var before := progress.duplicate(true)
+	watch_signals(items)
+	items.open_items("item", progress, Presentation.new(AssetCatalog), {"selected": 1})
+	var window := UiWindows.top(UiWindows.Kind.WINDOW)
+	window.advance_transition(0.5)
+	assert_eq([items.rows.size(), items.selected, items.rows[items.selected].id], [2, 1, 7020])
+	items.handle_key("Escape")
+	window.advance_transition(0.5)
+	assert_signal_emit_count(items, "cancelled", 1)
+	assert_eq(progress, before)
+
+
 func test_item_window_gui_controls_and_shake() -> void:
 	var page: Control = BattleScene.instantiate()
 	add_child_autofree(page)
