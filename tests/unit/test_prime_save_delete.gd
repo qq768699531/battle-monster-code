@@ -5,6 +5,7 @@ extends "res://tests/unit/gut_case.gd"
 ## `slot_substate` 就停在 1／2，存档页把每个键都当成提示框的键，永远回不到槽位选择。
 
 const Prime = preload("res://tests/unit/prime_presented_context.gd")
+const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const C = preload("res://game/prime/data/runtime_constants/runtime_constants.gd")
 const UI = preload("res://game/prime/ui/layout/layout.gd")
 
@@ -26,12 +27,18 @@ func _press(context: RefCounted, key: int) -> Array:
 	return effects
 
 
-func test_delete_prompt_closes_and_the_page_takes_keys_again() -> void:
-	var context: RefCounted = Prime.new()
+func _occupied_slot() -> Prime:
+	var context := Prime.new()
 	context.scene = C.SAVE_SELECT
-	var slots: Array[bool] = [true, false]
-	context.save_slots = slots
-	context.window_state = 4
+	context.save_slots = [true, false]
+	var progress: Array[Dictionary] = [Story.initial_progress(0, 2), {}]
+	context.view.slot_progress = progress
+	context.window_state = UI.WINDOW_PHASE.STABLE
+	return context
+
+
+func test_delete_prompt_closes_and_the_page_takes_keys_again() -> void:
+	var context := _occupied_slot()
 
 	_press(context, UI.PanelKey.MIDDLE)
 	_frames(context, 10)
@@ -60,11 +67,7 @@ func test_delete_prompt_closes_and_the_page_takes_keys_again() -> void:
 
 func test_declined_delete_keeps_its_close_animation_and_does_not_write() -> void:
 	for key in [TouchCode.Key.OK, TouchCode.Key.BACK]:
-		var context: RefCounted = Prime.new()
-		context.scene = C.SAVE_SELECT
-		var slots: Array[bool] = [true, false]
-		context.save_slots = slots
-		context.window_state = 4
+		var context := _occupied_slot()
 		_press(context, UI.PanelKey.MIDDLE)
 		_frames(context, 10)
 		var effects := _press(context, key)
