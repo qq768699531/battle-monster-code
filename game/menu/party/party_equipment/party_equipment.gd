@@ -1,4 +1,5 @@
 extends Control
+## 装备页持有光标和可见区；确认时按当前背包解析道具 ID，交给菜单提交。
 
 const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 
@@ -6,6 +7,8 @@ const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/it
 @onready var window: Control = $Window
 
 var host: Control
+var _grid: GridContainer
+var _selected := 0
 var _first_index := 0
 
 
@@ -18,59 +21,78 @@ func _ready() -> void:
 		if not opened:
 			host.party_equip_open = false
 			host._render_content())
-	for slot in range(18):
-		var button: Button = $Window/Bounds/Content/Layout/Body/Grid.get_child(slot)
+	_grid = $Window/Bounds/Content/Layout/Body/Grid
+	for slot in range(_grid.get_child_count()):
+		var button: Button = _grid.get_child(slot)
 		button.pressed.connect(func():
-			host._select_party_equipment(_first_index + slot))
+			_select(_first_index + slot))
 
 
-func slot_count() -> int:
-	var rows: Array = ItemInventoryRules.rows_for_bag(host._presentation_progress(),
+func reset_selection() -> void:
+	_selected = 0
+	_first_index = 0
+
+
+func _equipment_rows() -> Array[Dictionary]:
+	return ItemInventoryRules.rows_for_bag(host._presentation_progress(),
 		host.gameplay_catalog, ItemInventoryRules.Bag.EQUIPMENT)
-	return maxi(18, ceili(float(rows.size()) / 6.0) * 6)
 
 
-func _move_selection(direction: int) -> void:
-	host._select_party_equipment(posmod(host.selected_equipment_index + direction,
-		slot_count()))
+func _slot_count(count: int) -> int:
+	return maxi(_grid.get_child_count(), ceili(float(count) / _grid.columns) * _grid.columns)
+
+
+func _select(index: int, wrap := false) -> void:
+	if not host.party_equip_open or window.is_transitioning():
+		return
+	var capacity := _slot_count(_equipment_rows().size())
+	if wrap:
+		index = posmod(index, capacity)
+	elif index < 0 or index >= capacity:
+		return
+	_selected = index
+	host.notice = ""
+	host._render_content()
 
 
 func handle_key(key: String) -> bool:
-	if $Window.is_transitioning():
+	if window.is_transitioning():
 		return true
 	if key in ["Escape", "Backspace"]:
 		host.notice = ""
-		$Window.close_window()
+		window.close_window()
 	elif key in ["Enter", "Space"]:
-		host.equip_selected_party_member()
+		var rows := _equipment_rows()
+		if _selected < rows.size():
+			host.equip_selected_party_member(int(rows[_selected].id))
 	elif key in ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]:
 		var direction: int = {"ArrowLeft": -1, "ArrowRight": 1,
-			"ArrowUp": -6, "ArrowDown": 6}[key]
-		_move_selection(direction)
+			"ArrowUp": -_grid.columns, "ArrowDown": _grid.columns}[key]
+		_select(_selected + direction, true)
 	return true
 
 
 func _render_party_equipment() -> void:
-	var rows: Array = ItemInventoryRules.rows_for_bag(host._presentation_progress(),
-		host.gameplay_catalog, ItemInventoryRules.Bag.EQUIPMENT)
-	var capacity := slot_count()
-	host.selected_equipment_index = clampi(host.selected_equipment_index, 0, capacity - 1)
-	var selected_row: int = host.selected_equipment_index / 6
-	var first_row := clampi(int(host.equipment_scroll_start / 6), 0, capacity / 6 - 3)
+	var rows := _equipment_rows()
+	var capacity := _slot_count(rows.size())
+	_selected = clampi(_selected, 0, capacity - 1)
+	var selected_row := _selected / _grid.columns
+	var visible_rows := _grid.get_child_count() / _grid.columns
+	var total_rows := capacity / _grid.columns
+	var first_row := clampi(_first_index / _grid.columns, 0, total_rows - visible_rows)
 	if selected_row < first_row:
 		first_row = selected_row
-	elif selected_row >= first_row + 3:
-		first_row = selected_row - 2
-	_first_index = first_row * 6
-	host.equipment_scroll_start = _first_index
+	elif selected_row >= first_row + visible_rows:
+		first_row = selected_row - visible_rows + 1
+	_first_index = first_row * _grid.columns
 	window.set_title(host._menu_text(76))
 	$Window/Bounds/Content/Layout/Body/Count.present("%d/%d" % [rows.size(), capacity])
 	var balance: Variant = host._presentation_progress().get("parameter", {}).get("moneyBalance")
 	($Window/Bounds/Content/Layout/Body/Money as CurrencyAmount).present_balance(balance)
-	for slot in range(18):
+	for slot in range(_grid.get_child_count()):
 		var index := _first_index + slot
-		var cell := $Window/Bounds/Content/Layout/Body/Grid.get_child(slot) as ItemCell
-		var is_selected: bool = index == host.selected_equipment_index
+		var cell := _grid.get_child(slot) as ItemCell
+		var is_selected := index == _selected
 		var frame_index := 0
 		if is_selected:
 			frame_index = 1
@@ -89,8 +111,8 @@ func _render_party_equipment() -> void:
 			quantity = int(item.quantity)
 		cell.present_cell(icon, frame, is_selected, grade, quantity)
 	var selected: Dictionary = {}
-	if host.selected_equipment_index < rows.size():
-		selected = rows[host.selected_equipment_index]
+	if _selected < rows.size():
+		selected = rows[_selected]
 	$Window/Bounds/Content/Layout/Body/DetailFrame.present_id(int(selected.get("id", -1)),
 		maxi(1, int(selected.get("quantity", 1))), 1)
-	host._pages.items._update_scrollbar($Window/Bounds/Content/Layout/Body/Scrollbar, selected_row, capacity / 6)
+	$Window/Bounds/Content/Layout/Body/Scrollbar.set_page(selected_row, total_rows)

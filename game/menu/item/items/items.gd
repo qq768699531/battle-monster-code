@@ -254,7 +254,3 @@ func _present_book_result(text: String) -> void:
 		if line.visible:
 			line.text = layout.lines[index].text
 			line.set_line(layout.lines[index])
-
-
-func _update_scrollbar(scrollbar: Control, page: int, page_count: int) -> void:
-	scrollbar.call("set_page", page, page_count)
