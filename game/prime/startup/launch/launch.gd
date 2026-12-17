@@ -4,11 +4,18 @@ extends Node2D
 const MAIN := "res://main.tscn"
 const MonsterContent = preload("res://engine/data/monster_content/monster_content.gd")
 const MAX_PENDING := 5
+const WEB_SHADERS: Array[Shader] = [
+	preload("res://game/battle/presentation/battle_transition/encounter_zoom.gdshader"),
+	preload("res://engine/anim/native_blend/native_blend_add.gdshader"),
+	preload("res://engine/ui/number/native_number_palette.gdshader"),
+]
 var _pending: Array[String] = []
 var _queue: Array[String] = []
 var _loading: Dictionary[String, Array] = {}
 var _total := 0
 var _main: PackedScene
+var _next_shader: int = 0
+@onready var _warmup: ColorRect = $Warmup
 
 
 func _ready() -> void:
@@ -22,6 +29,8 @@ func _ready() -> void:
 func _start_loading() -> void:
 	if not _request(AssetCatalog.monster_manifest_path):
 		return
+	if OS.has_feature("web"):
+		_warm_web_shader()
 	set_process(true)
 
 
@@ -73,6 +82,19 @@ func _progress() -> float:
 	var fraction := []
 	ResourceLoader.load_threaded_get_status(MAIN, fraction)
 	return 0.5 + 0.5 * float(fraction[0])
+
+
+## WebGL 在首次绘制时才编译程序。首屏之后每帧在不透明背景下提交一个像素，
+## 不实例化战斗业务，也不把预热加入欢迎页的完成条件。
+func _warm_web_shader() -> void:
+	if _next_shader == WEB_SHADERS.size():
+		_warmup.hide()
+		return
+	var material: ShaderMaterial = _warmup.material
+	material.shader = WEB_SHADERS[_next_shader]
+	_warmup.show()
+	_next_shader += 1
+	RenderingServer.frame_post_draw.connect(_warm_web_shader, CONNECT_ONE_SHOT)
 
 
 func _enter_main() -> void:
