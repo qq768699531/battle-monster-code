@@ -3,11 +3,9 @@ extends Node2D
 
 const ConfirmLayout = preload("res://engine/ui/confirm_layout/confirm_layout.gd")
 const WindowGeometry = preload("res://engine/ui/window_transition/window_geometry.gd")
+const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
 
 @onready var _box: Control = $ConfirmBox
-
-var _content_key := ""
-
 
 func _ready() -> void:
 	_box.set_choice_mouse_enabled(false)
@@ -19,10 +17,14 @@ func presentation_phase() -> Vector2i:
 	return _box.window.presentation_phase()
 
 
-func dismiss() -> void:
+func finish_message(state: int) -> void:
+	if not visible:
+		return
+	if state == WindowTransition.BoxPhase.CLOSING_BODY:
+		_box.present_player_phase(state)
+		return
 	_box.present_player_phase(0)
 	_box.hide()
-	_content_key = ""
 	hide()
 
 
@@ -44,18 +46,17 @@ func button_rects(layout: Dictionary, _single: bool) -> Array[Rect2i]:
 	return _box.choice_rects(layout.rect)
 
 
-func present(layout: Dictionary, state: int, labels: Array, selected: int) -> void:
-	var text := "\n".join(layout.lines)
-	var single := labels.size() == 1
-	var key := "%d:%s:%s" % [layout.rect.size.x, single, text]
-	if key != _content_key:
-		_content_key = key
-		_box.width = layout.rect.size.x
-		if single:
-			_box.present_message(text)
-		else:
-			_box.present_select(text, selected)
-	elif not single:
-		_box.set_selection(selected)
+func open_message(layout: Dictionary, state: int, single: bool, selected: int) -> void:
+	show()
+	var text: String = "\n".join(layout.lines)
+	_box.width = layout.rect.size.x
+	if single:
+		_box.present_message(text)
+	else:
+		_box.present_select(text, selected)
 	_box.show()
 	_box.present_player_phase(state)
+
+
+func present_selection(selected: int) -> void:
+	_box.set_selection(selected)

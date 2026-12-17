@@ -496,7 +496,9 @@ func _load_prime_pages() -> void:
 
 func _present_state(paint: Dictionary) -> void:
 	paint["number_pad_digit_held"] = _runtime != null and _runtime._held_key == NumberPad.Key.DIGIT
-	_prime_view.sync_dialogs(paint)
+	var requests: Dictionary = _runtime.take_dialog_requests(paint)
+	if not requests.is_empty():
+		_prime_view.apply_dialog_requests(requests, paint)
 	_render(paint)
 
 

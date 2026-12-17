@@ -628,12 +628,12 @@ func test_network_modal_paints_without_slot_substate() -> void:
 	add_child_autofree(dialog)
 	assert_true(dialog.configure(get_node("/root/AssetCatalog")), "对话框页装得上资源")
 	var paint := {"scene": 15, "modal_state": 2, "modal_selection": 0}
-	dialog.sync_dialogs(paint)
+	dialog.apply_requests({"modal": 2}, paint)
 	assert_true(dialog.overlay_active(paint), "模态开着一律压整层")
 	assert_gt(dialog.modal_layout(paint).size(), 0, "兜底正文也能算出来")
 	assert_eq(dialog.regions(paint).size(), 0, "开窗期间不接受按钮输入")
 	paint.modal_state = 4
-	dialog.sync_dialogs(paint)
+	dialog.present(paint)
 	assert_eq(dialog.regions(paint).size(), 2, "是／否两颗键")
 
 

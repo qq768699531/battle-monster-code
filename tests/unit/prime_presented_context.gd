@@ -41,7 +41,7 @@ func present_view() -> void:
 		paint["warning_kind"] = warning_kind
 		paint["warning_state"] = warning_state
 		paint["warning_text"] = warning_text
-	view.sync_dialogs(paint)
+	view.apply_dialog_requests(take_dialog_requests(paint), paint)
 	view.present(paint)
 
 
@@ -60,7 +60,7 @@ func tick(delta: float) -> Dictionary:
 		apply_presentation({"startup_progress": state.startup_progress,
 			"startup_ready": state.startup_ready})
 	var result := super.tick(delta)
-	view.sync_dialogs(result.paint)
+	view.apply_dialog_requests(take_dialog_requests(result.paint), result.paint)
 	view.present(result.paint)
 	var window: Control = view._presented_window()
 	if window != null:

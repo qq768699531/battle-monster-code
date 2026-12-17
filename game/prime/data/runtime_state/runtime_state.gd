@@ -100,7 +100,6 @@ var warning_state: int:
 	get: return _warning_state
 	set(value):
 		_warning_state = value
-		_warning_request = value
 		_warning_request_pending = true
 
 var page_scroll: int:
@@ -136,7 +135,6 @@ var modal_state: int:
 	get: return _modal_state
 	set(value):
 		_modal_state = value
-		_modal_request = value
 		_modal_request_pending = true
 
 
@@ -178,13 +176,25 @@ var _window_state := WindowPhase.HIDDEN
 var _modal_state := 0
 var _warning_state := 0
 var _window_request := 0
-var _modal_request := 0
-var _warning_request := 0
 var _window_request_pending := false
 var _modal_request_pending := false
 var _warning_request_pending := false
 ## 警告暂借提示槽时保留底下模态的业务状态；模态收完后暂停，警告结束再重新展开。
 var _modal_suspended := false
+
+
+## 业务写入的相位只投递一次。警告队列可能已推进到下一条，旧帧不能提前消费新请求。
+func take_dialog_requests(paint: Dictionary) -> Dictionary:
+	var requests: Dictionary = {}
+	if _modal_request_pending and _modal_state == paint.get("modal_state", 0):
+		requests.modal = _modal_state
+		_modal_request_pending = false
+	if _warning_request_pending and _warning_state == paint.get("warning_state", 0):
+		requests.warning = _warning_state
+		_warning_request_pending = false
+	return requests
+
+
 ## 只消费页面播放器的状态；未交给页面的新播放请求不能被旧状态覆盖。
 func apply_presentation(state: Dictionary) -> void:
 	if state.has("window"):
@@ -192,19 +202,15 @@ func apply_presentation(state: Dictionary) -> void:
 		if not _window_request_pending or _window_request == sample.y:
 			_window_state = sample.x
 			_window_request_pending = false
-	if state.has("modal"):
+	if state.has("modal") and not _modal_request_pending:
 		var sample: Vector2i = state.modal
-		if not _modal_request_pending or _modal_request == sample.y:
-			if _modal_suspended and sample.x == -4:
-				_modal_state = 0
-			else:
-				_modal_state = sample.x
-			_modal_request_pending = false
-	if state.has("warning"):
+		if _modal_suspended and sample.x == -4:
+			modal_state = 0
+		else:
+			_modal_state = sample.x
+	if state.has("warning") and not _warning_request_pending:
 		var sample: Vector2i = state.warning
-		if not _warning_request_pending or _warning_request == sample.y:
-			_warning_state = sample.x
-			_warning_request_pending = false
+		_warning_state = sample.x
 	if state.has("startup_progress"):
 		startup_progress = state.startup_progress
 		startup_ready = state.startup_ready
@@ -215,7 +221,7 @@ func apply_presentation(state: Dictionary) -> void:
 ## 先跑的那页把 −4 吃掉，后面的页永远等不到收尾，提示框就永久留在屏幕上。
 func close_modal_phase() -> void:
 	if _modal_state == -4:
-		_modal_state = 0
+		modal_state = 0
 
 
 var _keys: Array[int] = []
