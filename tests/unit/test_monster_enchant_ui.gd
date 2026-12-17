@@ -254,13 +254,17 @@ func test_orb_picker_keeps_owned_quantity_when_selected() -> void:
 	assert_eq(view._describe_item(7000, slot).get("quantity"), 2, "刷新后同步最新持有数")
 
 
-func test_item_picker_uses_one_frame_for_grid_and_description() -> void:
+func test_item_picker_encloses_grid_and_description_with_pixel_borders() -> void:
 	var view := _view()
 	view._press_enchant()
 	view._confirm()
-	assert_true(view.item_panel.get_theme_stylebox("panel") is StyleBoxFlat
-		and view.item_description.get_theme_stylebox("panel") is StyleBoxEmpty,
-		"只保留外层面板边框，说明区不再绘制独立边框")
+	for panel: Control in [view.item_panel, view.item_description]:
+		var borders := panel.find_children("*", "Control", false, false).filter(
+			func(child: Node) -> bool:
+				return child.get_script() == preload("res://engine/ui/pixel_border/pixel_border.gd"))
+		assert_eq(borders.size(), 1, "外框和说明区各使用一个像素边框")
+		var border: Control = borders[0]
+		assert_true(border.visible and border.size == panel.size)
 	var frame: Rect2 = view.item_panel.get_rect()
 	assert_true(frame.encloses(view.item_grid.get_rect())
 		and frame.encloses(view.item_description.get_rect()),
