@@ -73,6 +73,7 @@ offset_bottom = 18.0
 grow_horizontal = 1
 grow_vertical = 1
 bg_color = Color(0, 0, 0, 1)
+border_colors = PackedColorArray(1, 1, 1, 1)
 
 [node name="Attribute" parent="." unique_id=158414201 instance=ExtResource("pixel_border_component")]
 layout_mode = 0

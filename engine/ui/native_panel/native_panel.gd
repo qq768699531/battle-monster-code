@@ -8,7 +8,7 @@ extends Control
 	set(value):
 		border_color = value
 		_sync_pixel_border()
-@export var border_colors: PackedColorArray = []:
+@export var border_colors := PackedColorArray():
 	set(value):
 		border_colors = value
 		_sync_pixel_border()
