@@ -29,12 +29,10 @@ signal setting_changed(settings: Dictionary, key: String, previous_value: int)
 const Layout = preload("res://game/prime/ui/layout/layout.gd")
 const PrimeConstants = preload("res://game/prime/data/runtime_constants/runtime_constants.gd")
 const SettingsStore = preload("res://game/prime/settings/prime_settings_store/prime_settings_store.gd")
-const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
+const TextPageRuntime = preload("res://game/prime/pages/text_page_runtime/text_page_runtime.gd")
 const BattleView = preload("res://game/battle/presentation/battle_view/battle_view.gd")
 ## 帮助页正文源（`Battle_Method_init` 的 `EFC_fsLoadRES("skt/method.fxt")`）。
 const HELP_SOURCE := "skt/method.fxt"
-## 帮助页正文的原生折行宽度（`Menu_info1_Draw` 的正文框；Prime 方式页同样是 173）。
-const HELP_TEXT_WIDTH := 173.0
 ## 帮助页正文源两两成对（标题、正文）：条目数就是 `JC_fxtCOUNT(...) / 2`
 ## （`Battle_Method_init`）。
 const HELP_RECORD_STRIDE := 2
@@ -469,18 +467,9 @@ func _load_help_pages() -> bool:
 		var text := ""
 		if body.get("text") is String:
 			text = String(body.get("text", ""))
-		var title_layout := TextLayout.layout(heading.text, Layout.UI_FONT, Layout.FONT_SIZE,
-			0.0, false, Color("#FFB655"))
-		var body_layout := TextLayout.layout(text, Layout.UI_FONT, Layout.FONT_SIZE,
-			HELP_TEXT_WIDTH, true)
-		if not title_layout.error.is_empty() or not body_layout.error.is_empty():
-			push_error("战斗系统菜单：%s:%d %s%s" % [HELP_SOURCE, index,
-				title_layout.error, body_layout.error])
+		var page: Dictionary = TextPageRuntime.layout_page(PrimeConstants.METHOD, index, heading.text, text)
+		if page.is_empty():
 			return false
-		var lines: Array[String] = []
-		for line: Dictionary in body_layout.lines:
-			lines.append(line.text)
-		pages.append({"title": heading.text, "lines": lines,
-			"title_line": title_layout.lines[0], "rich_lines": body_layout.lines})
+		pages.append(page)
 	_help_pages = pages
 	return true
