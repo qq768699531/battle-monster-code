@@ -77,9 +77,11 @@ class FieldHost extends Node2D:
 
 class MusicRequests extends Node:
 	var requests: Array[int] = []
+	var settings_applied: int = 0
 	var music_id := -1
 
 	func apply_settings(_owner: Node, _settings: Dictionary) -> bool:
+		settings_applied += 1
 		return true
 
 	func play_music(_owner: Node, resource_id: int, _preview: bool = false) -> bool:
@@ -125,6 +127,12 @@ func test_title_music_follows_transitions_not_rendering() -> void:
 	entry._render(paint)
 	entry._render(paint)
 	assert_eq(audio.requests, [], "渲染不能请求音乐")
+	entry._apply_effects([])
+	entry._apply_effects([])
+	assert_eq(audio.settings_applied, 0, "空帧不重放设置")
+	entry._runtime.settings.sound_mode = 1
+	entry._apply_effects([{"kind": "setting-changed", "setting_key": "sound_mode", "previous_value": 0}])
+	assert_eq(audio.settings_applied, 1, "声音模式由设置事件生效")
 	entry._title.title_entrance_finished.connect(entry._play_title_music)
 	entry._title._on_animation_finished(&"title")
 	entry._title._on_animation_finished(&"title")

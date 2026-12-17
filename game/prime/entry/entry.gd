@@ -556,7 +556,6 @@ func _play_title_music() -> void:
 
 
 func _apply_effects(effects: Array) -> void:
-	_audio.apply_settings(self, _runtime.settings)
 	for effect_value: Variant in effects:
 		if not effect_value is Dictionary:
 			continue
@@ -636,7 +635,7 @@ func _apply_setting_effect(effect: Dictionary, settings: Dictionary) -> void:
 
 ## 一行设置改值当场产生的效果（`Menu_Setup_mKeyPressed`）：音量当场作用到总线、非 0 时
 ## 再试听 123 号音效，振动按档位振一次。速度只存（原生只在该画布是 `CANVAS_GAME` 时才
-## `EFC_thrSPEED`）、声音模式与画面只改字节，原生都没有即时调用，所以这里也不产生效果。
+## `EFC_thrSPEED`）。声音模式变更时更新播放策略，不触发试听。
 ## **全工程唯一的一张「哪一行 → 什么效果」映射表**：Prime 设置页（`prime/settings_runtime.gd`
 ## 只发 `setting-changed`）与战斗内系统菜单（`apply_setting_change`）都落到这里，不要在别处再写一份。
 ## 野外菜单的环境设定直接开 Prime 设置页（`shared_page_requested`），改值走同一条 `setting-changed`，
@@ -647,6 +646,8 @@ func _setting_effects(settings: Dictionary, setting_key: String, previous_value:
 		effects.append({"kind": "audio-volume"})
 		if int(settings.volume) > 0:
 			effects.append({"kind": "audio-request", "resource_id": VOLUME_PREVIEW_RESOURCE_ID})
+	elif setting_key == "sound_mode":
+		effects.append({"kind": "audio-volume"})
 	elif setting_key == "vibration" and int(settings.vibration) != previous_value:
 		var duration_ms := int(SETTING_VIBRATION_MS[int(settings.vibration)])
 		if duration_ms > 0:
@@ -678,8 +679,7 @@ func _battle_finished(_outcome: Dictionary) -> void:
 ## 两边共用 `_setting_effects` 与 `_apply_setting_effect`。写盘不在这里
 ## （原生 `Param_setupSAVE()` 只在 CLR 调）。
 func apply_setting_change(settings: Dictionary, setting_key: String, previous_value: int) -> void:
-	# 启动层每帧都会按自己那份 `_runtime.settings` 重放音量，所以改值同时把它同步过来，
-	# 否则离开战斗后（回标题或回地图）会被旧值改回去。
+	# 战斗结束回到地图时仍使用这份设置。
 	_runtime.set_settings(settings)
 	for effect: Dictionary in _setting_effects(settings, setting_key, previous_value):
 		_apply_setting_effect(effect, settings)
@@ -2225,6 +2225,7 @@ func _open_field_page(page: int) -> void:
 	_runtime.modal_state = 0
 	if page == PrimeTitleRuntime.SETTINGS:
 		_runtime.set_settings(_field.menu_view._settings)
+		_audio.apply_settings(self, _runtime.settings)
 		_runtime.settings_selected = 0
 		# 游戏内 OPTION 的环境设定：`EFC_mainTouchSTYLE` 对 `MENU_STATE_OPTION` 的层 4 返回 35，
 		# 底部只有半透明摇杆 + OK/CLR（没有窗口内图标）。
