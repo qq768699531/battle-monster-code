@@ -12,13 +12,12 @@ const WHEEL_CLIPS := [
 
 
 func test_wheel_motion_is_continuous_between_samples() -> void:
-	var state := WheelScene.get_state()
-	var player := state.get_node_count() - 1
-	var library: AnimationLibrary
-	for property in state.get_node_property_count(player):
-		if state.get_node_property_name(player, property) == &"libraries":
-			var libraries: Dictionary = state.get_node_property_value(player, property)
-			library = libraries[&""]
+	var wheel := WheelScene.instantiate()
+	autofree(wheel)
+	var players := wheel.find_children("*", "AnimationPlayer")
+	assert_eq(players.size(), 1)
+	var player: AnimationPlayer = players[0]
+	var library := player.get_animation_library(&"")
 	assert_not_null(library)
 	for clip: StringName in WHEEL_CLIPS:
 		var animation := library.get_animation(clip)
