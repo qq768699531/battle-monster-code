@@ -90,18 +90,22 @@ func test_pixel_border_components_clip_child_content_to_their_bounds() -> void:
 	assert_false(border.get("inset_corners"), "NativePanel 转发角点配置")
 
 
+func _border_mask_row(segments: Array[Rect2i], y: int) -> String:
+	var row := ""
+	for x in range(3, 11):
+		var pixel := "."
+		for segment: Rect2i in segments:
+			if segment.has_point(Vector2i(x, y)):
+				pixel = "#"
+		row += pixel
+	return row
+
+
 func test_pixel_border_two_rings_match_original_row_mask() -> void:
 	var segments := PixelBorder.outline_segments(Rect2i(3, 5, 8, 8), 2)
 	var rows: Array[String] = []
 	for y in range(5, 13):
-		var row := ""
-		for x in range(3, 11):
-			var pixel := "."
-			for segment: Rect2i in segments:
-				if segment.has_point(Vector2i(x, y)):
-					pixel = "#"
-			row += pixel
-		rows.append(row)
+		rows.append(_border_mask_row(segments, y))
 	assert_eq(rows, [
 		".######.", "########", "###..###", "##....##",
 		"##....##", "###..###", "########", ".######.",
