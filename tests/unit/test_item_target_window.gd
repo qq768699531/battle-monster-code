@@ -134,7 +134,6 @@ func test_item_use_stays_open_until_clear() -> void:
 			"ability_inputs": [14, 13, 12, 11, 17, 16],
 			"attribute_inputs": [16, 4, 22, 2, 11, 2]}]})
 	menu.selected_tab = MenuModel.Tab.ITEMS
-	menu.selected_item_index = 0
 	assert_true(menu.use_selected_item(), "进二级选择窗")
 	var target: Control = menu._pages.item_target
 	target.window.advance_transition(0.075)

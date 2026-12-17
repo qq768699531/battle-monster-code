@@ -14,12 +14,16 @@ func _ready() -> void:
 		get_child(index).pressed.connect(func(): _select(index))
 
 
+func open_for(item: Dictionary) -> void:
+	_actions = host.Menu.item_actions(item)
+	host.selected_item_action = 0
+	host.item_actions_open = true
+
+
 func present() -> void:
 	visible = host.item_actions_open
 	if not visible:
 		return
-	_actions = host.Menu.item_actions(host._selected_inventory_item())
-	host.selected_item_action = clampi(host.selected_item_action, 0, maxi(0, _actions.size() - 1))
 	for row in range(get_child_count()):
 		var button: GradientButton = get_child(row)
 		button.visible = row < _actions.size()

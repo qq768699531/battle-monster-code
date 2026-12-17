@@ -95,6 +95,18 @@ func set_rows(value: int) -> void:
 	rows = value
 
 
+func set_capacity(value: int) -> void:
+	slot_grid.set_capacity(value)
+
+
+func present_entries(entries: Array, describe: Callable) -> void:
+	slot_grid.present_entries(entries, describe)
+
+
+func first_index() -> int:
+	return slot_grid.visible_index(0)
+
+
 func set_cursor(index: int) -> void:
 	if slot_grid != null:
 		slot_grid.set_cursor(index)

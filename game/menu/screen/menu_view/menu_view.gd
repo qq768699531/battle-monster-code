@@ -90,11 +90,15 @@ var status_allocation_open := false
 var status_confirmation_open := false
 var selected_status_attribute := 0
 var pending_status_allocation: Array[int] = [0, 0, 0]
-var selected_bag_category := ItemInventoryRules.Bag.ITEMS
-var item_navigation_open := false
-var item_focus := 0
-var selected_item_index := 0
-var item_scroll_start := 0
+var selected_bag_category: int:
+	get:
+		return _pages.items.grid.category
+var item_navigation_open: bool:
+	get:
+		return _pages.items.grid.navigation
+var selected_item_index: int:
+	get:
+		return _pages.items.grid.cursor()
 var item_target_open: bool:
 	get:
 		return not item_target_item.is_empty()
@@ -199,6 +203,7 @@ func _ready() -> void:
 		push_error(_native_ui_error)
 	_build_frame()
 	if story_runtime != null:
+		_pages.items.configure_bag()
 		_render_content()
 
 
@@ -228,8 +233,6 @@ func bind(story: StoryRuntime, catalog: GameplayData, text: Variant, quest_count
 		selected_party_member_index = int(party_order[0])
 	party_equip_open = false
 	party_equipment_display_open = false
-	item_navigation_open = false
-	item_focus = 0
 	if item_target_open:
 		_leave_item_target()
 	item_actions_open = false
@@ -263,15 +266,17 @@ func bind(story: StoryRuntime, catalog: GameplayData, text: Variant, quest_count
 	notice = ""
 	closed = false
 	if is_node_ready():
+		_pages.items.grid.navigation = false
+		_pages.items.grid.zone = 0
+		_pages.items.configure_bag()
 		_render_content()
 
 
 ## 宿主只复用正常关到顶层的菜单；每次重开仍从默认页和最新文本开始。
 func prepare_reopen() -> void:
 	selected_tab = MenuModel.Tab.STATUS
-	selected_bag_category = ItemInventoryRules.Bag.ITEMS
-	selected_item_index = 0
-	item_scroll_start = 0
+	_pages.items.grid.category = ItemInventoryRules.Bag.ITEMS
+	_pages.items.grid.set_cursor(0)
 	help_page_index = 0
 	help_scroll_line = 0
 	_settings.clear()
@@ -325,10 +330,11 @@ func select_tab(index: int) -> void:
 	status_confirmation_open = false
 	selected_status_attribute = 0
 	pending_status_allocation = [0, 0, 0]
-	item_navigation_open = false
-	item_focus = 0
-	selected_item_index = 0
-	item_scroll_start = 0
+	_pages.items.grid.navigation = false
+	_pages.items.grid.zone = 0
+	_pages.items.grid.set_cursor(0)
+	if index == MenuModel.Tab.ITEMS:
+		_pages.items.configure_bag()
 	help_open = false
 	settings_open = false
 	notice = ""
@@ -392,7 +398,7 @@ func close_menu() -> void:
 		return
 	status_navigation_open = false
 	status_skill_open = false
-	item_navigation_open = false
+	_pages.items.grid.navigation = false
 	status_allocation_open = false
 	status_confirmation_open = false
 	pending_status_allocation = [0, 0, 0]
@@ -829,10 +835,12 @@ func _render_content() -> void:
 
 
 func open_selected_item_actions() -> bool:
-	if item_discard_open or item_target_open or _selected_inventory_item().is_empty():
+	if item_discard_open or item_target_open:
 		return false
-	selected_item_action = 0
-	item_actions_open = true
+	var item: Dictionary = _selected_inventory_item()
+	if item.is_empty():
+		return false
+	_pages.items.actions.open_for(item)
 	notice = ""
 	_render_content()
 	return true
