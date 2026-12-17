@@ -2937,32 +2937,36 @@ func _reopen_guild_menu(position: int) -> void:
 	_open_guild_menu(position)
 
 
-## 原生状态 6 先按 `Qst_stdNPC` 的任务门槛或最高名次拒绝挑战，提示时保留列表；
-## 通过才 `SetNext(7 / 8 / 9)`，不播关窗（新页自己重播开窗动画）。
+## 先按任务门槛或最高名次拒绝挑战；通过后等列表窗收完才切入目标页。
 func _guild_menu_selected(action: String) -> void:
+	if action == "challenge":
+		var table := _quest_table_resource()
+		if table == null:
+			return
+		var code := Story.guild_code(story.progress)
+		var pending := story.quest_log().npc_pending_record(table, guild_npc_id)
+		var notice_id := -1
+		if not pending.is_empty() and int(pending["guild_rank"]) >= code:
+			notice_id = Msg.Id.GUILD_CHALLENGE_QUEST
+		elif pending.is_empty() and code <= 1:
+			notice_id = Msg.Id.GUILD_CHALLENGE_TOP
+		if notice_id >= 0:
+			MessageStack.say(_assets.text_message(Msg.SOURCE, notice_id))
+			return
+	if guild_menu_view == null or not is_instance_valid(guild_menu_view):
+		_enter_guild_page(action)
+		return
+	guild_menu_view.close_then(_enter_guild_page.bind(action))
+
+
+func _enter_guild_page(action: String) -> void:
+	_free_guild_pages()
 	match action:
 		"info":
-			_free_guild_pages()
 			_open_guild_info(0)
 		"challenge":
-			var table := _quest_table_resource()
-			if table == null:
-				return
-			var code := Story.guild_code(story.progress)
-			var pending := story.quest_log().npc_pending_record(table, guild_npc_id)
-			var notice_id := -1
-			if not pending.is_empty():
-				if int(pending["guild_rank"]) >= code:
-					notice_id = Msg.Id.GUILD_CHALLENGE_QUEST
-			elif code <= 1:
-				notice_id = Msg.Id.GUILD_CHALLENGE_TOP
-			if notice_id >= 0:
-				MessageStack.say(_assets.text_message(Msg.SOURCE, notice_id))
-				return
-			_free_guild_pages()
 			_open_guild_challenge()
 		_:
-			_free_guild_pages()
 			_open_guild_quest()
 
 

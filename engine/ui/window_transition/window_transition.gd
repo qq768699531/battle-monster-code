@@ -2,9 +2,11 @@
 extends Control
 ## 窗口开合动画的播放与状态恢复。
 ##
-## `Bounds` 与 `Content` 由场景中的 `CenterContainer` 按共同固有尺寸居中；开合动画只控制
-## 构件显隐与透明度，不改变窗口几何，因此动态正文定位和父级裁剪在整个过渡中保持一致。
-## `Content`、`Bounds/Body`、`Bounds/Footer`、`Bounds/Interior` 的显隐挂在 `open`／`close` 动画轨道上。
+## 根控件保持稳态窗框尺寸；场景轨道只驱动 `Bounds`，正文裁切与页脚随其边界移动。
+## `Content` 按内框下沿裁切，`Layout` 保持稳态尺寸，避免正文随动画重新排版。
+## `Outline` 在页脚之后绘制，避免浮点高度取整时页脚覆盖内框底边。
+## 条形高度 Box4 为 22、Box2 为 16，展开到稳态前各向外过冲 6 像素。
+## 贝塞尔轨道近似此前的对称正弦缓动，230 像素高度变化的误差小于 0.05 像素。
 ## 开窗先应用首相位，等请求所在帧绘制结束再启用播放器；同步装载页面的耗时不计入开窗。
 ## AnimationPlayer 仍是唯一时钟，宿主无需为图鉴或调试页单独延迟、计时或重播。
 ##
@@ -15,9 +17,6 @@ extends Control
 
 signal transition_finished(opened: bool)
 signal phase_changed(value: int)
-signal content_geometry_changed
-signal content_opacity_changed
-signal content_visibility_changed
 signal footer_input(slot: int, event: InputEvent)
 signal footer_pressed(slot: int)
 signal footer_released
@@ -25,6 +24,7 @@ signal footer_released
 const WindowGeometry = preload("res://engine/ui/window_transition/window_geometry.gd")
 const UiWindowManager = preload("res://engine/ui/window_manager/ui_window_manager.gd")
 const WindowFooter = preload("res://engine/ui/window_footer/window_footer.gd")
+const DEFAULT_WINDOW_SIZE := Vector2i(228, 240)
 
 ## 窗框种类：原生 `Menu_win_Box4_DrawWindow@0x4F82C`（带头部白条／标题／页脚，正文窗）与
 ## `Menu_win_Box2_DrawWindow@0x4ADE8`（带填充的确认框，无头部、无标题、无页脚）。
@@ -69,43 +69,43 @@ const BOX4_CHROME_NODES := [
 	set(value):
 		kind = value
 		if is_node_ready():
-			_apply_chrome()
-
-## 保留既有场景的序列化配置；窗口过渡不再改变窗框几何。
-@export var collapsed_height := 22
+			_apply_geometry()
 ## 头部白条高度（原生 `Menu_win_Box4_Draw(..., widtha, height)` 的 height；世界地图是 12）。
 @export var header_height := 16:
 	set(value):
 		header_height = value
 		if is_node_ready():
-			_apply_chrome()
+			_apply_geometry()
 ## 两侧白边宽度（`Menu_win_Box4_Draw` 的第一个参数；资料／说明／世界地图窗是 12）。
 @export var side_width := 1:
 	set(value):
 		side_width = value
 		if is_node_ready():
-			_apply_chrome()
-## 窗口正文尺寸；CenterContainer 在场景布局中以该尺寸为最小值居中。
+			_apply_geometry()
+## 窗口正文尺寸；`Vector2i.ZERO` 使用通用窗口默认尺寸。
 @export var window_size := Vector2i.ZERO:
 	set(value):
 		window_size = value
 		if is_node_ready():
-			_update_minimum_size()
+			_normal_rect = _base_rect()
+			_apply_frame()
+			_apply_geometry()
 @export var phase := BoxPhase.STABLE:
 	set(value):
 		phase = value
 		if is_node_ready():
-			_apply_chrome()
+			_apply_geometry()
 			phase_changed.emit(value)
 			_sync_membership()
-## 正文挂载时是否按窗口局部坐标保留原始位置；关闭时将原设计坐标换算为窗口局部坐标。
+## 正文挂载时是否按窗口局部坐标保留原始位置；关闭时保留页面设计坐标。
 @export var content_follows_window := false:
 	set(value):
 		content_follows_window = value
-## 开本级时旧窗层的去向：false = 出栈（管理器收起它，调用方自己关窗／释放），
-## true = 旧窗层留在栈里先收起，本级关掉后自动恢复（菜单收起 `Frame` 再开二级选择窗那种）。
+## 开本级时旧窗层的去向：false = 出栈，true = 保留并在本级关完后重新展开。
 ## 窗口栈、背景层与冻结判据都归 `UiWindows`（`engine/ui/window_manager`）。
 @export var keep_previous := false
+## 允许仅靠显隐／相位展示的页面登记；显式开窗的组合场景可关闭。
+@export var implicit_open := true
 ## 某些原生演出重放上一张抓帧，而不是重新抓取当前画面。
 @export var reuse_previous_background := false
 ## 开合动画播放倍率；默认保持原生逐相位时长，页面可按表现需求单独调整。
@@ -126,9 +126,11 @@ var transition_alpha := 1.0:
 var _player_request := BoxPhase.HIDDEN
 var _player_apply_alpha := true
 var _alpha_owner: CanvasItem
-var _dialog_started := false
-var _dialog_waiting := false
+var _waiting := false
+var _admitted := false
 
+var _normal_rect: Rect2i
+var _layout_origin: Vector2
 ## Box4 稳态下场景自己声明的构件显隐与页脚颜色（见 `BOX4_CHROME_NODES`）。
 var _box4_chrome_visible: Dictionary = {}
 var _box4_title_visible: bool
@@ -136,19 +138,19 @@ var _box4_footer_color: Color
 
 
 func _ready() -> void:
+	_admitted = implicit_open
 	$AnimationPlayer.speed_scale = transition_speed
+	_layout_origin = position
+	_normal_rect = _base_rect()
+	_apply_frame()
 	_box4_title_visible = $Bounds/Title.visible
 	_box4_footer_color = $Bounds/Footer.color
 	for path: String in BOX4_CHROME_NODES:
 		_box4_chrome_visible[path] = (get_node(path) as Control).visible
 	$AnimationPlayer.animation_finished.connect(_finished)
-	$Content.visibility_changed.connect(func() -> void: content_visibility_changed.emit())
-	$Bounds.item_rect_changed.connect(func() -> void: content_geometry_changed.emit())
-	$Content.item_rect_changed.connect(func() -> void: content_geometry_changed.emit())
 	for slot: FooterSlot in [FooterSlot.LEFT, FooterSlot.RIGHT, FooterSlot.MIDDLE]:
 		_footer(slot).gui_input.connect(_on_footer_gui_input.bind(slot))
-	_apply_chrome()
-	_update_minimum_size()
+	_apply_geometry()
 	_sync_membership()
 
 
@@ -157,8 +159,8 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_VISIBILITY_CHANGED:
 		if not is_visible_in_tree() and _player_request > BoxPhase.HIDDEN:
 			_player_request = BoxPhase.HIDDEN
-		if not is_visible_in_tree() and not _dialog_waiting:
-			_dialog_started = false
+		if not is_visible_in_tree() and not _waiting:
+			_admitted = implicit_open
 		_sync_membership()
 
 
@@ -166,7 +168,7 @@ func _notification(what: int) -> void:
 ## 相位 0／-4 是「一点窗框都不画」，即使节点还可见也不算开着。
 func window_open() -> bool:
 	return is_inside_tree() and is_visible_in_tree() and phase != BoxPhase.HIDDEN and \
-		phase != BoxPhase.CLOSED and (kind != BoxKind.BOX2 or _dialog_started)
+		phase != BoxPhase.CLOSED and _admitted and not _waiting
 
 
 func window_reuses_background() -> bool:
@@ -251,6 +253,8 @@ func footer_available(slot: FooterSlot) -> bool:
 
 func footer_rect(slot: FooterSlot) -> Rect2i:
 	var footer: Control = _footer(slot)
+	if is_inside_tree():
+		return Rect2i(footer.get_global_rect())
 	var panel := Rect2(_base_rect())
 	var start := panel.position + panel.size * Vector2(footer.anchor_left, footer.anchor_top) + \
 		Vector2(footer.offset_left, footer.offset_top)
@@ -276,9 +280,6 @@ func _footer(slot: FooterSlot) -> Control:
 ## 窗框整体透明度（设置页按相位淡入淡出）：组件参数，页面不改 Bounds。
 func set_chrome_alpha(alpha: float) -> void:
 	$Bounds.modulate.a = alpha
-	$Content.modulate.a = alpha
-	$Content.refresh_mask_alpha()
-	content_opacity_changed.emit()
 
 
 static func _sine_ease(value: float) -> float:
@@ -296,7 +297,7 @@ func advance_transition(delta: float) -> void:
 
 
 func presentation_phase() -> Vector2i:
-	if _dialog_waiting:
+	if _waiting:
 		return Vector2i(BoxPhase.BAR_FADED, _player_request)
 	return Vector2i(phase, _player_request)
 
@@ -305,19 +306,17 @@ func presentation_phase() -> Vector2i:
 func present_player_phase(state: int, apply_alpha := true, alpha_owner: CanvasItem = null) -> float:
 	_player_apply_alpha = apply_alpha
 	_alpha_owner = alpha_owner
-	if kind == BoxKind.BOX2:
-		if state in [BoxPhase.HIDDEN, BoxPhase.CLOSED]:
-			var manager := _window_manager()
-			if manager != null:
-				manager.call("cancel_dialog_open", self)
-			_dialog_started = false
-		elif state > 0 and not _dialog_started:
-			var manager := _window_manager()
-			if manager != null and not bool(manager.call("request_dialog_open", self)):
-				_player_request = state
-				return 1.0
-			_dialog_started = true
-			_sync_membership()
+	if state in [BoxPhase.HIDDEN, BoxPhase.CLOSED] and _waiting:
+		var manager := _window_manager()
+		if manager != null:
+			manager.call("cancel_open", self)
+	elif state > 0 and not _admitted:
+		var manager := _window_manager()
+		if manager != null and not bool(manager.call("request_open", self)):
+			_player_request = state
+			return 1.0
+		_admitted = true
+		_sync_membership()
 	if state != _player_request:
 		_player_request = state
 		if state == BoxPhase.BAR_FADED or state == BoxPhase.CLOSING_BODY:
@@ -327,7 +326,7 @@ func present_player_phase(state: int, apply_alpha := true, alpha_owner: CanvasIt
 			else:
 				close_window()
 		elif state == BoxPhase.STABLE and is_transitioning() and \
-				$AnimationPlayer.current_animation == &"open":
+				$AnimationPlayer.current_animation in [&"open", &"open_box2"]:
 			pass
 		elif not is_transitioning() or state in [BoxPhase.HIDDEN, BoxPhase.CLOSED] \
 				or (state == BoxPhase.STABLE and phase != state):
@@ -354,17 +353,17 @@ func phase_fraction() -> float:
 
 
 func window_rect() -> Rect2:
-	var frame := Rect2(_base_rect())
+	var frame: Rect2 = $Bounds.get_rect()
 	var transform := get_transform()
 	return Rect2(transform * frame.position, transform.basis_xform(frame.size))
 
 
 func content_alpha() -> float:
-	return $Content.modulate.a
+	return $Bounds.modulate.a
 
 
 func content_visible() -> bool:
-	return $Content.is_visible_in_tree()
+	return $Bounds/Content.is_visible_in_tree()
 
 
 ## 标题区图标（世界地图/传送页）：组件参数，页面不再覆盖 Bounds 内部节点。
@@ -374,39 +373,36 @@ func set_title_icon(texture: Texture2D) -> void:
 
 
 func set_content(node: CanvasItem) -> void:
-	if node.get_parent() != $Content:
-		var original_position := (get_global_transform().affine_inverse() * node.get_global_transform()).origin
-		node.reparent($Content, not content_follows_window)
+	if node.get_parent() != $Bounds/Content/Layout:
+		var original_position: Vector2 = ($Bounds/Content/Layout.get_global_transform().affine_inverse() * \
+			node.get_global_transform()).origin
+		node.reparent($Bounds/Content/Layout, not content_follows_window)
 		if not content_follows_window:
-			node.set("position", original_position - Vector2(_base_rect().position))
-
-
-func minimum_window_size() -> Vector2:
-	var minimum := Vector2(228, 240)
-	if window_size != Vector2i.ZERO:
-		minimum = Vector2(window_size)
-	return minimum
-
-
-func _update_minimum_size() -> void:
-	$Bounds.update_minimum_size()
-	$Content.update_minimum_size()
+			node.set("position", original_position)
 
 
 ## 正文单独裁切到内框下沿，标题与页脚仍由完整窗口区域裁切。
 func set_body_content(node: CanvasItem) -> void:
-	node.reparent($Content/BodyClip, true)
+	if node.get_parent() != $Bounds/Content/Layout:
+		node.reparent($Bounds/Content/Layout, true)
+
+
+func set_footer_content(node: CanvasItem) -> void:
+	if node.get_parent() != $Bounds/FooterContent:
+		node.reparent($Bounds/FooterContent, true)
 
 
 ## 正文与页脚命中区共用容器时，只将正文子节点交给内框裁剪。
 func set_body_children(container: Control, footer: Array[Node]) -> void:
 	for child: CanvasItem in container.get_children():
-		if child not in footer:
+		if child in footer:
+			set_footer_content(child)
+		else:
 			set_body_content(child)
 
 
 func set_body_content_visible(value: bool) -> void:
-	$Content/BodyClip.visible = value
+	$Bounds/Content/Layout.visible = value
 
 
 func set_chrome_visible(value: bool) -> void:
@@ -416,14 +412,16 @@ func set_chrome_visible(value: bool) -> void:
 ## 开窗：先 `show()` 再播开窗。确认框收窗后会 `hide()`（`confirm_box` 的收尾），
 ## 同一颗窗换页重开（逃跑选页 → 结果页）时只播动画不 show 的话，页面会停在隐藏状态。
 func open_window() -> void:
-	if kind == BoxKind.BOX2 and not _dialog_started:
-		var manager := _window_manager()
-		if manager != null and not bool(manager.call("request_dialog_open", self)):
-			return
-		_dialog_started = true
+	var manager := _window_manager()
+	if manager != null and not bool(manager.call("request_open", self)):
+		return
+	_admitted = true
 	show()
 	$AnimationPlayer.process_mode = Node.PROCESS_MODE_DISABLED
-	$AnimationPlayer.play("open")
+	var animation: StringName = &"open"
+	if kind == BoxKind.BOX2:
+		animation = &"open_box2"
+	$AnimationPlayer.play(animation)
 	$AnimationPlayer.advance(0)
 	if not RenderingServer.frame_post_draw.is_connected(_resume_transition):
 		RenderingServer.frame_post_draw.connect(_resume_transition, CONNECT_ONE_SHOT)
@@ -444,37 +442,39 @@ static func _window_manager() -> Node:
 
 
 func close_window() -> void:
-	if _dialog_waiting:
+	if _waiting:
 		var manager := _window_manager()
 		if manager != null:
-			manager.call("cancel_dialog_open", self)
+			manager.call("cancel_open", self)
 		transition_finished.emit(false)
 		return
 	_resume_transition()
-	$AnimationPlayer.play("close")
+	var animation: StringName = &"close"
+	if kind == BoxKind.BOX2:
+		animation = &"close_box2"
+	$AnimationPlayer.play(animation)
 	$AnimationPlayer.advance(0)
 
 
 func is_transitioning() -> bool:
-	return _dialog_waiting or $AnimationPlayer.is_playing()
+	return _waiting or $AnimationPlayer.is_playing()
 
 
-func set_dialog_waiting(value: bool) -> void:
-	_dialog_waiting = value
+func set_waiting(value: bool) -> void:
+	_waiting = value
 
 
 
 ## 中止开合：把轨道改过的一切落回稳态（相位 4），组件立刻可当作稳态窗用。
 func stop_transition() -> void:
-	if _dialog_waiting:
+	if _waiting:
 		var manager := _window_manager()
 		if manager != null:
-			manager.call("cancel_dialog_open", self)
-		_dialog_started = false
+			manager.call("cancel_open", self)
 	_resume_transition()
 	$AnimationPlayer.stop()
 	phase = BoxPhase.STABLE
-	for node: Control in [$Bounds, $Content, $Bounds/Body, $Bounds/Footer, $Bounds/Interior]:
+	for node: Control in [$Bounds, $Bounds/Content, $Bounds/Body, $Bounds/Footer, $Bounds/Interior]:
 		node.visible = true
 	set_chrome_alpha(1.0)
 
@@ -483,7 +483,7 @@ func stop_transition() -> void:
 func _sync_phase_visibility() -> void:
 	var body := phase != BoxPhase.HIDDEN and phase != BoxPhase.CLOSED
 	$Bounds.visible = body
-	$Content.visible = body
+	$Bounds/Content.visible = body
 	$Bounds/Body.visible = body
 	$Bounds/Footer.visible = body
 	$Bounds/Interior.visible = body
@@ -493,12 +493,41 @@ func _sync_phase_visibility() -> void:
 	set_chrome_alpha(chrome_alpha)
 
 
+func _apply_geometry() -> void:
+	_apply_chrome()
+	if $AnimationPlayer.is_playing():
+		return
+	var frame: Rect2i
+	if kind == BoxKind.BOX2:
+		frame = WindowGeometry.box2_window_rect(_normal_rect, phase)
+	else:
+		frame = WindowGeometry.box4_window_rect(_normal_rect, phase)
+	$Bounds.anchor_top = 0.0
+	$Bounds.anchor_bottom = 0.0
+	$Bounds.offset_top = frame.position.y - _normal_rect.position.y
+	$Bounds.offset_bottom = $Bounds.offset_top + frame.size.y
+
+
+func _apply_frame() -> void:
+	set_anchors_preset(Control.PRESET_TOP_LEFT, true)
+	size = Vector2(_normal_rect.size)
+	position = _layout_origin + Vector2(_normal_rect.position)
+
+
 func _apply_chrome() -> void:
 	var clip_inset := 0.0
+	$Bounds/Content.offset_bottom = $Bounds/Body.offset_bottom
 	if kind == BoxKind.BOX2:
 		clip_inset = BOX2_BORDER_WIDTH
-	$Content.clip_inset = clip_inset
-	$Content.queue_redraw()
+		$Bounds/Content.offset_bottom = -clip_inset
+	$Bounds/Content.offset_left = clip_inset
+	$Bounds/Content.offset_top = clip_inset
+	$Bounds/Content.offset_right = -clip_inset
+	$Bounds/Content/Layout.position = Vector2(-clip_inset, -clip_inset)
+	var layout_height := float(_normal_rect.size.y)
+	if kind == BoxKind.BOX4:
+		layout_height += $Bounds/Body.offset_bottom
+	$Bounds/Content/Layout.size = Vector2(_normal_rect.size.x, layout_height)
 	if kind == BoxKind.BOX2:
 		_apply_box2_chrome()
 	else:
@@ -540,10 +569,12 @@ func _apply_box2_chrome() -> void:
 
 
 func _base_rect() -> Rect2i:
-	return WindowGeometry.box4_window_frame(Vector2i(minimum_window_size()))
+	if window_size == Vector2i.ZERO:
+		return WindowGeometry.box4_window_frame(DEFAULT_WINDOW_SIZE)
+	return WindowGeometry.box4_window_frame(window_size)
 
 
 func _finished(animation: StringName) -> void:
-	if animation == &"close":
-		_dialog_started = false
-	transition_finished.emit(animation == &"open")
+	if animation in [&"close", &"close_box2"]:
+		_admitted = implicit_open
+	transition_finished.emit(animation in [&"open", &"open_box2"])

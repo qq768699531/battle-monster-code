@@ -28,12 +28,17 @@ const FEEL_UNKNOWN := "--/%d" % ItemEffect.FEEL_MAX
 @onready var name_label: Control = $Name
 @onready var attribute_icon: TextureRect = $Vitals/Attribute
 @onready var toggle: Button = $Toggle
+@onready var _equip_toggle: TextureRect = $Toggle/Equip
+@onready var _passive_toggle: TextureRect = $Toggle/Passive
 @onready var _equipment_name_color: Color = $Equipment/Name.color
 @onready var _controller: Control = get_node(controller_path)
 
+var _toggle_requested_visible := true
+var _toggle_mounted := false
+
 
 func _ready() -> void:
-	$Toggle.pressed.connect(toggle_equipment)
+	toggle.pressed.connect(toggle_equipment)
 	for index in range(6):
 		var slot: Button = $Skills/Slots.get_child(index)
 		if party_view and not detail_view:
@@ -63,8 +68,30 @@ func toggle_equipment() -> void:
 	host._render_content()
 
 
+func mount_toggle(window: Control) -> void:
+	_toggle_requested_visible = toggle.visible
+	_toggle_mounted = true
+	window.set_footer_content(toggle)
+	visibility_changed.connect(_sync_toggle_visibility)
+	_sync_toggle_visibility()
+
+
+func set_toggle_visible(value: bool) -> void:
+	_toggle_requested_visible = value
+	_sync_toggle_visibility()
+
+
+func _sync_toggle_visibility() -> void:
+	toggle.visible = _toggle_requested_visible
+	if _toggle_mounted:
+		toggle.visible = _toggle_requested_visible and is_visible_in_tree()
+
+
 func toggle_rect(origin: Vector2i) -> Rect2i:
-	return Rect2i(origin + Vector2i(position + $Toggle.position), Vector2i($Toggle.size))
+	if not is_node_ready():
+		return Rect2i(origin + Vector2i(position + $Toggle.position), Vector2i($Toggle.size))
+	var local_position: Vector2 = get_global_transform().affine_inverse() * toggle.global_position
+	return Rect2i(origin + Vector2i(position + local_position), Vector2i(toggle.size))
 
 
 func present(member: Dictionary, details: Dictionary) -> void:
@@ -340,9 +367,9 @@ func _present_mode(presentation: Dictionary = {}) -> void:
 		toggle_visible = presentation.toggle_visible
 	$Skills.visible = not equipment_open
 	$Equipment.visible = equipment_open
-	$Toggle.visible = toggle_visible
-	$Toggle/Equip.visible = not equipment_open
-	$Toggle/Passive.visible = equipment_open
+	set_toggle_visible(toggle_visible)
+	_equip_toggle.visible = not equipment_open
+	_passive_toggle.visible = equipment_open
 
 
 func _present_metric(metric: Control, value: Variant, unknown := "--", percentage := false) -> void:

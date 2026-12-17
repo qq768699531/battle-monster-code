@@ -17,7 +17,7 @@ func _ready() -> void:
 			host.party_equip_open = false
 			host._render_content())
 	for slot in range(18):
-		var button: Button = $Window/Content/BodyClip/Body/Grid.get_child(slot)
+		var button: Button = $Window/Bounds/Content/Layout/Body/Grid.get_child(slot)
 		button.pressed.connect(func():
 			host._select_party_equipment(_first_index + slot))
 
@@ -62,12 +62,12 @@ func _render_party_equipment() -> void:
 	_first_index = first_row * 6
 	host.equipment_scroll_start = _first_index
 	window.set_title(host._menu_text(76))
-	$Window/Content/BodyClip/Body/Count.present("%d/%d" % [rows.size(), capacity])
+	$Window/Bounds/Content/Layout/Body/Count.present("%d/%d" % [rows.size(), capacity])
 	var balance: Variant = host._presentation_progress().get("parameter", {}).get("moneyBalance")
-	($Window/Content/BodyClip/Body/Money as CurrencyAmount).present_balance(balance)
+	($Window/Bounds/Content/Layout/Body/Money as CurrencyAmount).present_balance(balance)
 	for slot in range(18):
 		var index := _first_index + slot
-		var cell := $Window/Content/BodyClip/Body/Grid.get_child(slot) as ItemCell
+		var cell := $Window/Bounds/Content/Layout/Body/Grid.get_child(slot) as ItemCell
 		var is_selected: bool = index == host.selected_equipment_index
 		var frame_index := 0
 		if is_selected:
@@ -89,6 +89,6 @@ func _render_party_equipment() -> void:
 	var selected: Dictionary = {}
 	if host.selected_equipment_index < rows.size():
 		selected = rows[host.selected_equipment_index]
-	$Window/Content/BodyClip/Body/DetailFrame.present_id(int(selected.get("id", -1)),
+	$Window/Bounds/Content/Layout/Body/DetailFrame.present_id(int(selected.get("id", -1)),
 		maxi(1, int(selected.get("quantity", 1))), 1)
-	host._pages.items._update_scrollbar($Window/Content/BodyClip/Body/Scrollbar, selected_row, capacity / 6)
+	host._pages.items._update_scrollbar($Window/Bounds/Content/Layout/Body/Scrollbar, selected_row, capacity / 6)

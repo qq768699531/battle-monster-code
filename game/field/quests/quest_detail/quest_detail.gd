@@ -39,8 +39,7 @@ const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 ##
 ## 点「世界地图」进**层 1**：原生 `Qst_chtDRAW` 的层 1 只画
 ## `Menu_world_Draw(&QstData.detail, …)`，本页同等处理——详情窗框、标题与正文全部让开，
-## 复用 `scenes/menu/world_map.tscn` 那扇 228×208 窗；CLR 只把层号写回 0 并把两个窗口共用的
-## 开合相位写 1（`Qst_chtKeyPress` 的 `:26-28`），即地图窗同帧退场、详情窗从条形重开。
+## 复用 `scenes/menu/world_map.tscn` 那扇 228×208 窗；切换时先收完当前窗口再展开下一扇。
 ##
 ## 页脚右侧的奖励三项是**本移植新增**（原生详情页不显示奖励，`Field_Quest_Complete_SetResult`
 ## 只在交任务时入账），按任务要求补在 `[关联地域]` 那一行的右端。
@@ -118,6 +117,8 @@ var _notice := "":
 			return
 		MessageStack.say(value)
 var _closing := false
+var _pending_map_data: Variant = null
+var _pending_map_focus := -1
 ## 确认框在收拢中（`Qst_chtKeyPress:52` 已把 `+7` 写 -1、层号仍是 2，等 `Qst_chtRUN`
 ## 收到 -4 才回详情层）。原生层 2 没有「收拢中」分支：`-5` 仍按当前选中项处理（`:57-89`），
 ## 方向键（换选中项）与 CLR（再写一次 -1）在这段里没有可做的事。所以 `handle_key` 只吞这两类，
@@ -149,6 +150,7 @@ func _ready() -> void:
 	$Confirm.chosen.connect(_on_confirm_choice)
 	_world_map = $WorldMap
 	_world_map.close_requested.connect(_close_world_map)
+	_world_map.closed.connect(_finish_world_map_close)
 
 
 ## `assets` = `AssetCatalog`；`log` 取自 `story.quest_log()`（同一个 `progress["quests"]` 字典）。
@@ -177,6 +179,7 @@ func present(assets: Node, table: QuestTable, log: QuestLog, id: int,
 		push_error("任务 %d 的 %s 正文不足 %d 段：%d" % [id, QuestSet.QUEST_SOURCE, MIN_SEGMENTS, segments.size()])
 		return false
 	_closing = false
+	_pending_map_data = null
 	_layer = LAYER_DETAIL
 	_page = PAGE_MAP
 	_choice = CHOICE_YES
@@ -347,21 +350,31 @@ func _open_map() -> void:
 	if data == null:
 		_notice = "世界地图节点表缺失；未打开世界地图。"
 		return
-	# 原生 `Qst_chtDRAW` 的层 1 **只画** `Menu_world_Draw` 一扇窗：详情窗框、标题、正文、页脚
-	# 整段不画。这里按「窗口栈」处理：详情页三块可见层收起（根节点与它那一层定格背景保留），
-	# 地图窗压在最上面并复用详情页的遮罩／快照——不重新抓帧，所以不会把详情窗拍进背景里。
-	window.set_chrome_visible(false)
+	_pending_map_data = data
+	_pending_map_focus = focus_map_id
+	_closing = true
+	window.close_window()
+
+
+func _show_world_map() -> void:
+	if not is_inside_tree() or not is_visible_in_tree() or _pending_map_data == null:
+		return
+	var data: Variant = _pending_map_data
+	var focus_map_id: int = _pending_map_focus
+	_pending_map_data = null
 	body.visible = false
 	window.set_body_content_visible(false)
 	$Confirm.hide()
 	if not _world_map.open(_assets, data, int(_progress.get("mapId", 0)),
 			_progress.get("warpEnabled", {}), _progress.get("warpPassed", {}),
 			segments, focus_map_id):
-		window.set_chrome_visible(true)
 		body.visible = true
 		window.set_body_content_visible(true)
+		_closing = false
+		window.open_window()
 		return
 	_layer = LAYER_WORLD_MAP
+	_closing = false
 
 
 ## 任务文本资源 page 3 的第一个地图号（`QuestMark.RELATED_PAGE` 与 `Map_worldDRAW`
@@ -374,22 +387,20 @@ func _first_region_id() -> int:
 	return -1
 
 
-## `Qst_chtKeyPress` 层 1 的 `-16`：只把层号写回 0、把**共用的开合相位** `MainData + 3` 写 1
-## （`:26-28`），页面本身不关。详情窗（`Qst_chtDRAW` 层 0 的 `Menu_win_Box4_DrawWindow(228, 212, …)`）
-## 与世界地图窗（`Menu_world_Draw` 的 `Menu_win_Box4_DrawWindow(228, 208, …, 12, 12)`，`:101`
-## 把推进后的值写回同一个变量）共用这一个相位，所以原生没有「地图窗收拢」那一段：层号一换层 0 就不再
-## 调 `Menu_world_Draw`，地图窗同帧消失，写回的 1 让详情窗从条形重放开窗动画。
-## 所以这里不播世界地图窗的 `close`，直接让它退场再重放详情窗的 `open`（对应相位 1 起的一段）。
+## 返回时先播地图的收窗动画，结束信号到达后再重开详情。
 func _close_world_map() -> void:
-	if _closing or _layer != LAYER_WORLD_MAP or _world_map.closing():
+	if _closing or _layer != LAYER_WORLD_MAP or _world_map.closing() or \
+			_world_map.window.is_transitioning():
 		return
-	# 层 0 只画 `Menu_win_Box4_DrawWindow`：地图窗同帧退场，逐拍（`Map_worldDRAW` 的镜头折半）也停。
-	_world_map.leave()
+	_closing = true
+	_world_map.close()
+
+
+func _finish_world_map_close() -> void:
 	_layer = LAYER_DETAIL
-	# 窗口栈出栈：恢复详情页的可见层，相位从条形重放（原生写回 1）。
-	window.set_chrome_visible(true)
 	body.visible = true
 	window.set_body_content_visible(true)
+	_closing = false
 	window.open_window()
 
 
@@ -473,6 +484,9 @@ func _resolve_confirm(choose_yes: bool) -> void:
 
 func _transition_finished(opened: bool) -> void:
 	if opened:
+		return
+	if _pending_map_data != null:
+		_show_world_map.call_deferred()
 		return
 	hide()
 	_closing = false

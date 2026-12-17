@@ -39,7 +39,7 @@ func test_item_target_opens_as_single_window() -> void:
 	await get_tree().process_frame
 	var window: Control = menu.get_node("item_target")
 	var win: Control = window.get_node("Window")
-	var window_party: Control = win.get_node("Content/Body/Party")
+	var window_party: Control = win.get_node("Bounds/Content/Layout/Body/Party")
 	var menu_party: Control = menu.get_node("party")
 	menu.story_runtime.progress = {"monsters": [{"nativeArguments": [49, 5, 0, -1, 0],
 		"nickname": 0, "hp": 5, "sp": 5}], "partyOrder": [0], "monsterCapacity": 6, "itemCapacity": [72, 72, 72, 72, 72, 72],
@@ -123,14 +123,27 @@ func test_item_use_stays_open_until_clear() -> void:
 	menu.selected_tab = MenuModel.Tab.ITEMS
 	menu.selected_item_index = 0
 	assert_true(menu.use_selected_item(), "进二级选择窗")
-	await wait_seconds(0.3)
 	var target: Control = menu._pages.item_target
+	target.window.advance_transition(0.075)
+	await RenderingServer.frame_post_draw
+	assert_lt(target.window.window_rect().size.y, 214.0, "选择页正文随窗展开")
+	assert_true((target.window.get_node("Bounds/Content") as Control).clip_contents)
+	var target_body: Control = target._party.get_parent()
+	var target_body_size: Vector2 = target_body.size
+	await wait_seconds(0.3)
+	assert_eq(target_body.size, target_body_size, "选择页内容自身布局不随裁切区伸缩")
 	var party: Control = target._party
 	var frame: Rect2 = target.window.window_rect()
 	assert_eq(party.global_position, Vector2(0, -13), "选择页正文保留设计坐标")
 	var slots: Array = party.selection_geometry().slots
 	for slot: Rect2i in slots:
 		assert_true(frame.encloses(Rect2(slot)), "精灵格完整位于窗口内")
+	var toggle: Button = party.get_node("Monster").toggle
+	assert_true(frame.encloses(toggle.get_global_rect()), "选择页切换按钮位于底栏")
+	_click(viewport, toggle.get_global_rect().get_center())
+	assert_true(menu.party_equipment_display_open, "选择页切换按钮可点击")
+	_click(viewport, toggle.get_global_rect().get_center())
+	assert_false(menu.party_equipment_display_open, "选择页切换按钮可恢复")
 	_click(viewport, Vector2(slots[1].get_center()))
 	assert_eq(menu.selected_party_member_index, 1, "点击窗口内第二只精灵")
 	_click(viewport, Vector2(slots[0].get_center()))
@@ -153,19 +166,37 @@ func test_item_use_stays_open_until_clear() -> void:
 	assert_true(menu.item_target_open, "空位按 OK 不关窗")
 	assert_eq(int(menu.story_runtime.progress.inventory.get("1017", 0)), 1, "空位不会消耗道具")
 	menu.cancel_item_target()
+	target.window.advance_transition(0.075)
+	await RenderingServer.frame_post_draw
+	assert_lt(target.window.window_rect().size.y, 214.0, "选择页正文随窗收缩")
 	await wait_seconds(0.3)
 	assert_false(menu.get_node("item_target").visible, "CLR 后关窗")
 	assert_true(menu.get_node("Frame").visible, "关窗后菜单窗框回来")
 	menu.selected_tab = MenuModel.Tab.PARTY
 	menu.selected_party_member_index = 0
 	menu.open_party_detail()
-	await wait_seconds(0.3)
 	var detail: Control = menu._pages.party_detail
+	detail.window.advance_transition(0.075)
+	await RenderingServer.frame_post_draw
+	assert_lt(detail.window.window_rect().size.y, 199.0, "详细情报随窗展开")
+	assert_true((detail.window.get_node("Bounds/Content") as Control).clip_contents)
+	var detail_body: Control = detail.monster.get_parent()
+	var detail_body_size: Vector2 = detail_body.size
+	await wait_seconds(0.3)
+	assert_eq(detail_body.size, detail_body_size, "详细情报内部布局不随裁切区伸缩")
 	assert_true(menu.party_details_open, "打开详细情报")
 	assert_eq(detail.monster.global_position, Vector2.ZERO, "详细情报正文保留设计坐标")
 	assert_true(detail.window.window_rect().encloses(detail._caption.get_global_rect()),
 		"详细情报标题完整位于窗口内")
+	var detail_toggle: Button = detail.monster.toggle
+	assert_true(detail.window.window_rect().encloses(detail_toggle.get_global_rect()),
+		"详细情报切换按钮位于窗口内")
+	_click(viewport, detail_toggle.get_global_rect().get_center())
+	assert_true(menu.party_equipment_display_open, "详细情报切换按钮可点击")
 	detail.handle_key("Escape")
+	detail.window.advance_transition(0.075)
+	await RenderingServer.frame_post_draw
+	assert_lt(detail.window.window_rect().size.y, 199.0, "详细情报随窗收缩")
 	await wait_seconds(0.3)
 	assert_false(menu.party_details_open, "详细情报可返回")
 	menu.queue_free()

@@ -95,6 +95,23 @@ func test_challenge_gate_top_rank_stays_in_guild_menu() -> void:
 	MessageStack.active = previous
 
 
+func test_challenge_opens_after_guild_window_closes() -> void:
+	var field := _challenge_field(3, [{"id": 0, "npc": 46, "guild_rank": 2}])
+	assert_true(field._open_guild_menu())
+	var menu: Control = field.guild_menu_view
+	menu.window.advance_transition(1.0)
+	menu.handle_key("Enter")
+	menu.window.advance_transition(0.075)
+	assert_false(field.challenge_opened)
+	assert_true(menu.visible, "旧窗口收拢中途仍可见")
+	menu.handle_key("Enter")
+	menu.window.advance_transition(1.0)
+	await get_tree().process_frame
+	assert_true(field.challenge_opened)
+	field.story.dispose()
+	field.story = null
+
+
 func test_challenge_gate_uses_native_order_and_boundary() -> void:
 	var previous: Node = MessageStack.active
 	var stack := FakeStack.new()

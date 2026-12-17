@@ -517,6 +517,14 @@ func test_sell_list_cancel_and_collect() -> void:
 	market.run(context)
 	context.close_modal_phase()
 	assert_eq(int(market.modal_id), 0, "收框后不再吞键")
+	context.advance_phases(0.2)
+	assert_eq(int(context.warning_state), 4, "取消成功提示先展开")
+	context.key_down(TouchCode.Key.OK)
+	context.tick(0.0)
+	context.key_up()
+	context.advance_phases(0.2)
+	context.tick(0.0)
+	assert_eq(int(context.warning_kind), 0, "关闭成功提示后才能进入下一次确认")
 	market.complete(context, "market-mine", 200, {"total": 1, "page": 1, "limit": 6, "listings": [
 		{"id": "bbbbbbbbbbbbbbbb", "seller": "player", "seller_id": "01123456789", "price": 80, "status": "sold", "buyer": "other",
 			"monster": _monster(species)}]})
@@ -795,8 +803,8 @@ func test_attribute_page_drives_the_shared_mastery_view() -> void:
 	# Enter→OK 必须留在宿主（entry → prime runtime）那一层，组件不能再吃键盘。
 	assert_false(mastery.is_processing_input(), "组件不抢键盘输入，Enter 交给宿主当 OK")
 	# 只写相位不跑开合动画时，窗框里的正文必须自己显出来（`Content` 在场景里默认隐藏）。
-	assert_true(mastery.get_node("Window/Content").visible, "正文层已显示")
-	assert_true(mastery.get_node("Window/Content/BodyClip/Body/MasteryPage/Row0").visible, "属性格可见")
+	assert_true(mastery.get_node("Window/Bounds/Content").visible, "正文层已显示")
+	assert_true(mastery.get_node("Window/Bounds/Content/Layout/Body/MasteryPage/Row0").visible, "属性格可见")
 	assert_eq(page.layout_geometry().cells, BuyAttrView.geometry().cells,
 		"正文重挂前后的命中区一致")
 	for state in [2, -2]:
@@ -804,7 +812,7 @@ func test_attribute_page_drives_the_shared_mastery_view() -> void:
 		paint.window_geometry_phase = 2.5
 		page.present(paint)
 		var frame: Control = mastery.get_node("Window")
-		var clip: Control = frame.get_node("Content/BodyClip")
+		var clip: Control = frame.get_node("Bounds/Content")
 		assert_true(clip.clip_contents)
 		assert_almost_eq(clip.get_global_rect().end.y,
 			frame.window_rect().end.y + frame.get_node("Bounds/Body").offset_bottom, 0.01)
@@ -814,7 +822,7 @@ func test_attribute_page_drives_the_shared_mastery_view() -> void:
 		"window_state": 4, "window_geometry_phase": 4.0, "window_transition_alpha": 1.0,
 		"network_market_attr": 4, "network_market_waiting": false})
 	await get_tree().process_frame
-	var old_slot: Control = mastery.get_node("Window/Content/BodyClip/Body/MasteryPage/Row3")
+	var old_slot: Control = mastery.get_node("Window/Bounds/Content/Layout/Body/MasteryPage/Row3")
 	var portrait: Node2D = old_slot.get_node("Clip/Portrait")
 	assert_true(bool(portrait.get("_grayscale")), "取消选中后组件标了灰度")
 	var sprites: Dictionary = portrait.get("_source_materials")
@@ -1231,7 +1239,7 @@ func test_pages_present_a_frame_without_missing_nodes() -> void:
 		assert_true(bool(page.visible), "页面在 state 4 呈现：%s" % scenes[index])
 		if index < 4:
 			var body_clip: Control = page._body_clip
-			var clip: Control = body_clip.get_parent()
+			var clip: Control = body_clip.get_parent().get_parent()
 			var body: Control = body_clip.get_node("Body")
 			var original_size := body.size
 			for state in [2, -2]:

@@ -22,6 +22,7 @@ func _ready() -> void:
 	var content: Control = $Body
 	window.set_content(content)
 	window.set_body_content(content)
+	monster.mount_toggle(window)
 	host = get_parent()
 	_on_phase_changed(window.phase)
 
@@ -36,7 +37,7 @@ func _on_transition_finished(opened: bool) -> void:
 func _on_phase_changed(phase: int) -> void:
 	if not is_node_ready():
 		return
-	monster.toggle.visible = phase == 4
+	monster.set_toggle_visible(phase == 4)
 	phase_changed.emit(phase)
 
 

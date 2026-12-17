@@ -10,14 +10,12 @@ var _catalog: Object
 var _navigation_enabled := false
 var last_error := ""
 @onready var window: Control = $Frame
-@onready var _frame_rect := UI.box4_window_frame(window.window_size)
 @onready var _body: Node2D = $Body
 @onready var _previous: Control = $PreviousArrow
 @onready var _next: Control = $NextArrow
 @onready var _back_hit: Control = $BackHit
 @onready var _scroll: Control = $Scroll
 @onready var _page_number: Control = $PageNumber
-var _back_hit_y := 0.0
 
 
 func _ready() -> void:
@@ -25,7 +23,7 @@ func _ready() -> void:
 		window.set_content(node)
 	for node: CanvasItem in [_body, _previous, _next, _scroll, _page_number]:
 		window.set_body_content(node)
-	_back_hit_y = _back_hit.position.y
+	window.set_footer_content(_back_hit)
 
 
 func configure(catalog: Object) -> bool:
@@ -73,9 +71,7 @@ func present(paint: Dictionary) -> void:
 	if not visible:
 		return
 	modulate.a = window.present_player_phase(state, false, self)
-	var rect: Rect2 = window.window_rect()
 	window.set_title(_catalog.text_message(Msg.SOURCE, Msg.Id.HELP_TITLE))
-	_back_hit.position.y = _back_hit_y + rect.size.y - _frame_rect.size.y
 	_scroll.visible = paint.page.lines.size() > 12
 	_page_number.visible = paint.page_count > 1
 	_body.present(paint)

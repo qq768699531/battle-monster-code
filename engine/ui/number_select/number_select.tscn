@@ -18,6 +18,7 @@ script = ExtResource("script")
 [node name="Window" parent="." unique_id=841574058 instance=ExtResource("window")]
 anchors_preset = 0
 kind = 1
+implicit_open = false
 window_size = Vector2i(160, 80)
 phase = -4
 content_follows_window = true

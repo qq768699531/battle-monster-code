@@ -482,9 +482,9 @@ func test_save_and_help_windows_share_continuous_frame_motion() -> void:
 	entry._runtime.set_pages(Prime.METHOD, [{"title": "Help", "lines": ["text"]}])
 	entry._runtime.set_pages(Prime.INFO, [{"title": "Info", "lines": ["text"]}])
 	for page in [
-		{"scene": Prime.SAVE_SELECT, "path": "Slots/Window", "body": "Slots/Window/Content"},
-		{"scene": Prime.METHOD, "path": "TextPage/Frame", "body": "TextPage/Frame/Content/BodyClip/Body"},
-		{"scene": Prime.INFO, "path": "Info/Frame", "body": "Info/Frame/Content/BodyClip/Body"},
+		{"scene": Prime.SAVE_SELECT, "path": "Slots/Window", "body": "Slots/Window/Bounds/Content"},
+		{"scene": Prime.METHOD, "path": "TextPage/Frame", "body": "TextPage/Frame/Bounds/Content/Layout/Body"},
+		{"scene": Prime.INFO, "path": "Info/Frame", "body": "Info/Frame/Bounds/Content/Layout/Body"},
 	]:
 		entry._runtime.scene = page.scene
 		entry._runtime.window_state = 1
@@ -1084,9 +1084,9 @@ func test_settings_footer_uses_its_visible_controls() -> void:
 		assert_eq(repeats.pop_back(), 1)
 		assert_eq(released.size(), 1)
 		released.clear()
-	for item: Array in [["Window/Content/BodyClip/Rows/Row0/Decrease", TouchCode.Pad.LEFT, 1],
-			["Window/Content/BodyClip/Rows/Row0/Increase", TouchCode.Pad.RIGHT, 1],
-			["Window/Content/BodyClip/Rows/Row4/Select", TouchCode.Pad.DOWN, 4]]:
+	for item: Array in [["Window/Bounds/Content/Layout/Rows/Row0/Decrease", TouchCode.Pad.LEFT, 1],
+			["Window/Bounds/Content/Layout/Rows/Row0/Increase", TouchCode.Pad.RIGHT, 1],
+			["Window/Bounds/Content/Layout/Rows/Row4/Select", TouchCode.Pad.DOWN, 4]]:
 		var row_hit: Control = settings.get_node(item[0])
 		_click(row_hit.get_global_rect().get_center())
 		assert_eq(pressed.size(), 1, "重复配置不得重复连接")
@@ -1098,7 +1098,7 @@ func test_settings_footer_uses_its_visible_controls() -> void:
 		entry._runtime.settings_selected = index
 		entry._present_state(entry._runtime._paint(0.0))
 		await wait_process_frames(1)
-		var increase: Control = settings.get_node("Window/Content/BodyClip/Rows/Row%d/Increase" % index)
+		var increase: Control = settings.get_node("Window/Bounds/Content/Layout/Rows/Row%d/Increase" % index)
 		_click(increase.get_global_rect().get_center())
 		assert_eq(pressed, [TouchCode.Pad.RIGHT], "每个枚举行均处理自己的增加事件")
 		assert_eq(repeats, [1])
@@ -1236,8 +1236,8 @@ func test_network_and_save_contents_belong_to_their_windows() -> void:
 	entry._runtime.window_state = 4
 	entry._present_state(entry._runtime._paint(0.0))
 	var notice: Node = entry._prime_view._notice
-	var notice_window: CanvasItem = notice._content.get_parent().get_parent()
-	assert_eq(notice_window.name, &"Frame", "网络提示正文属于窗口，不会进入背景快照")
+	assert_true(notice.presentation_window().is_ancestor_of(notice._content),
+		"网络提示正文属于窗口，不会进入背景快照")
 	assert_true(notice._body.is_visible_in_tree(), "提示正文在初始网络页显示")
 	entry._runtime.network_menu_open = true
 	entry._present_state(entry._runtime._paint(0.0))
@@ -1251,8 +1251,8 @@ func test_network_and_save_contents_belong_to_their_windows() -> void:
 	entry._runtime.window_state = 4
 	entry._present_state(entry._runtime._paint(0.0))
 	var slots: Node = entry._prime_view._slots
-	var slot_window: CanvasItem = slots._content.get_parent().get_parent()
-	assert_eq(slot_window.name, &"Window", "存档页内容与窗框一起排除在背景快照之外")
+	assert_true(slots.presentation_window().is_ancestor_of(slots._content),
+		"存档页内容与窗框一起排除在背景快照之外")
 	assert_true(slots._content.is_visible_in_tree(), "开始游戏的存档页内容可见")
 
 

@@ -169,8 +169,8 @@ func test_battle_item_and_capture_windows_clip_body_on_open_and_close() -> void:
 	var presentation := Presentation.new(AssetCatalog)
 	var window: Control = items.get_node("Window")
 	var player: AnimationPlayer = window.get_node("AnimationPlayer")
-	var clip: Control = window.get_node("Content/BodyClip")
-	var body: Control = clip.get_node("Body")
+	var clip: Control = window.get_node("Bounds/Content")
+	var body: Control = clip.get_node("Layout/Body")
 	var original_size := body.size
 	assert_true(clip.is_ancestor_of(items._body.cell(0)))
 	assert_true(clip.clip_contents)

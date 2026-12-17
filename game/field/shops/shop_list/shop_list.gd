@@ -70,7 +70,6 @@ func present(story: Object, assets: Node, next_shop_mode: int = 0,
 	cursor = clampi(position, 0, maxi(0, entries.size() - 1))
 	_closing = false
 	$Goods.hide()
-	$Window/Bounds.visible = true
 	body.visible = true
 	var title := Msg.Id.SHOP_EQUIPMENT_TITLE
 	if shop_mode_code == 0:
@@ -111,32 +110,24 @@ func row_messages() -> Array:
 	return entries
 
 
-## 原生确认直接 `SetNext(13 / 14 / 15)`，不播关窗；新页自己重播开窗动画。
-## 第三行是食物制作：原生切到状态 15，本页保持打开、由宿主接 `food_requested` 切页。
+## 切页先收当前窗；完成信号再打开买卖页或通知宿主进入食物制作。
 func _confirm() -> void:
 	if not _accepts_input() or entries.is_empty():
 		return
-	if entries[cursor] == FOOD_ENTRY:
+	close_then(_open_entry.bind(cursor))
+
+
+func _open_entry(index: int) -> void:
+	if entries[index] == FOOD_ENTRY:
 		food_requested.emit()
-		return
-	_open_goods(cursor)
-
-
-func _open_goods(mode: int) -> void:
-	# 原生 `SetNext(ITEM_BUY／SELL)` 是换页：列表页整页不再画，所以连 `Content` 一起收起，
-	# 否则行卡片与页脚 OK／CLR 的命中区会留在买页下面（可见或可点）。
-	$Window/Bounds.visible = false
-	body.visible = false
-	window.set_body_content_visible(false)
-	$Goods.present(_story, _assets, mode, shop_mode_code)
+	else:
+		$Goods.present(_story, _assets, index, shop_mode_code)
 
 
 func _close_goods() -> void:
 	$Goods.hide()
-	$Window/Bounds.visible = true
-	body.visible = true
-	window.set_body_content_visible(true)
 	_render()
+	window.open_window()
 
 
 ## 行内容与条数：装备店恒 2 行；道具店只有 148 号地图多一行「食物制作」。

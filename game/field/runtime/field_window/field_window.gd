@@ -40,6 +40,7 @@ var content_follows_window: bool:
 
 ## 关页已开始（也是输入处理的前置守卫）。
 var _closing := false
+var _after_close := Callable()
 
 ## 页面内容容器（页面根的直属子节点，运行期交给窗口内容区）。
 var body: Control
@@ -51,6 +52,12 @@ func _ready() -> void:
 	window.transition_finished.connect(_on_window_finished)
 	window.transition_finished.connect(transition_finished.emit)
 	window.phase_changed.connect(phase_changed.emit)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and not is_visible_in_tree():
+		_after_close = Callable()
+		_closing = false
 
 
 ## 关页入口（原生 −16／CLR）。
@@ -65,6 +72,16 @@ func closing() -> bool:
 	return _closing
 
 
+## 切页与关页共用播放器；目标动作只在完整收窗后执行。
+func close_then(action: Callable) -> bool:
+	if _closing or window.is_transitioning() or not action.is_valid():
+		return false
+	_closing = true
+	_after_close = action
+	window.close_window()
+	return true
+
+
 ## 开始关页：播收拢动画，播完才走 `_on_window_finished(false)`。
 func _begin_close() -> void:
 	window.close_window()
@@ -75,7 +92,20 @@ func _begin_close() -> void:
 func _on_window_finished(opened: bool) -> void:
 	if opened:
 		return
+	if _after_close.is_valid():
+		var action := _after_close
+		_after_close = Callable()
+		_call_after_close.call_deferred(action)
+		return
 	_finish_close()
+
+
+func _call_after_close(action: Callable) -> void:
+	if not is_inside_tree() or not is_visible_in_tree():
+		_closing = false
+		return
+	_closing = false
+	action.call()
 
 
 ## 关页稳态：隐藏本页、复位标志、通知宿主摘页（瞬时关页也走这一条）。

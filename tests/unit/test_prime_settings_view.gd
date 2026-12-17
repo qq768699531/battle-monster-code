@@ -21,7 +21,7 @@ func test_first_frame_fills_row_text() -> void:
 	var context := Context.new()
 	context.window_state = 1
 	_present(view, context)
-	var caption = view.get_node("Window/Content/BodyClip/Rows/Row0/Content/Caption")
+	var caption = view.get_node("Window/Bounds/Content/Layout/Rows/Row0/Content/Caption")
 	assert_true(view.window.is_transitioning(), "首帧就开始播通用窗口的 open 动画")
 	assert_eq([view.window.get_node("Bounds/Title").text, caption.text], ["环境设定", "速度"],
 		"首帧标题与行文字都已填好")
@@ -39,8 +39,8 @@ func test_open_phase_shows_window_content() -> void:
 	_present(view, context)
 	view.window.advance_transition(0.2)
 	_present(view, context)
-	var body: Control = view.get_node("Window/Content/Body")
-	assert_eq([view.window.get_node("Content").visible, body.mouse_filter],
+	var body: Control = view.get_node("Window/Bounds/Content/Layout/Body")
+	assert_eq([view.window.content_visible(), body.mouse_filter],
 		[true, Control.MOUSE_FILTER_IGNORE], "开窗后内容可见，且整页不吃鼠标")
 
 
@@ -52,23 +52,21 @@ func test_settings_content_and_footer_follow_window_transition() -> void:
 	var context := Context.new()
 	context.window_state = 1
 	_present(view, context)
-	var body := view.get_node("Window/Content/Body") as Control
+	var body := view.get_node("Window/Bounds/Content/Layout/Body") as Control
 	var accept := view.get_node("Window/Bounds/FooterLeft") as Control
-	var row := view.get_node("Window/Content/BodyClip/Rows/Row0") as Node2D
-	var clip := view.get_node("Window/Content") as Control
-	var body_clip := view.get_node("Window/Content/BodyClip") as Control
+	var row := view.get_node("Window/Bounds/Content/Layout/Rows/Row0") as Node2D
+	var clip := view.get_node("Window/Bounds/Content") as Control
 	assert_true(clip.clip_contents)
-	assert_true(body_clip.clip_contents)
-	assert_almost_eq(body_clip.get_global_rect().end.y,
+	assert_almost_eq(clip.get_global_rect().end.y,
 		view.window.window_rect().end.y + view.window.get_node("Bounds/Body").offset_bottom, 0.01)
-	assert_true(accept.global_position.y >= body_clip.get_global_rect().end.y)
+	assert_true(accept.global_position.y >= clip.get_global_rect().end.y)
 	assert_true(body.is_visible_in_tree())
 	assert_true(accept.is_visible_in_tree())
 	assert_almost_eq(accept.global_position.y, view.window.window_rect().end.y - 15.0, 0.01)
 	assert_almost_eq(row.global_position.y, view.window.window_rect().position.y + 40.0, 0.01)
 	view.window.advance_transition(0.1)
 	_present(view, context)
-	assert_almost_eq(body_clip.get_global_rect().end.y,
+	assert_almost_eq(clip.get_global_rect().end.y,
 		view.window.window_rect().end.y + view.window.get_node("Bounds/Body").offset_bottom, 0.01)
 	assert_true(body.is_visible_in_tree())
 	assert_true(accept.is_visible_in_tree())
@@ -83,7 +81,7 @@ func test_settings_content_and_footer_follow_window_transition() -> void:
 	assert_true(accept.is_visible_in_tree())
 	view.window.advance_transition(0.075)
 	_present(view, context)
-	assert_almost_eq(body_clip.get_global_rect().end.y,
+	assert_almost_eq(clip.get_global_rect().end.y,
 		view.window.window_rect().end.y + view.window.get_node("Bounds/Body").offset_bottom, 0.01)
 	assert_almost_eq(accept.global_position.y, view.window.window_rect().end.y - 15.0, 0.01)
 	view.window.advance_transition(0.075)
