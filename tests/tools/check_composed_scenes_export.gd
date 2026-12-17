@@ -133,7 +133,6 @@ func _check() -> void:
 		second_map._canvas._camera_player.get_animation(&"camera_move"), "世界地图未共用镜头动画")
 	second_map.handle_key("ArrowRight")
 	second_map._canvas._camera_player.advance(0.4)
-	second_map._canvas._sync_camera()
 	_expect(second_map._canvas.camera() == second_map._canvas.centered_camera(4),
 		"世界地图切换后镜头位置错误")
 	map.queue_free()

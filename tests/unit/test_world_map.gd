@@ -56,6 +56,7 @@ func test_links_and_labels_only_include_original_visible_nodes() -> void:
 		5: {"column": 2, "row": 0, "links": [2]},
 	}
 	var canvas := RecordingCanvas.new()
+	canvas._map_layer = _window._canvas._map_layer
 	canvas._data = data
 	canvas._layer = WorldMapRules.layer_ids(data, false)
 	canvas._draw_links()
@@ -122,19 +123,20 @@ func test_direction_switch_keeps_camera_on_the_map_across_instances() -> void:
 	player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	_window.handle_key("ArrowRight")
 	player.advance(0.05)
-	assert_eq(canvas._camera_rig.position, Vector2(38, 57), "镜头按场景曲线先移动一半")
+	assert_eq(canvas.camera(), Vector2i(38, 57), "镜头按场景曲线先移动一半")
+	assert_eq(canvas._marker.global_position - canvas.global_position, canvas.node_center(2))
+	canvas._sync_display()
+	canvas._sync_display()
+	assert_eq(canvas.focus_id(), 4, "刷新不改变导航目标")
 	_window.handle_key("ArrowLeft")
-	assert_eq(canvas._camera_rig.position, Vector2(38, 57), "途中反向不跳回起点")
+	assert_eq(canvas.camera(), Vector2i(38, 57), "途中反向不跳回起点")
 	player.advance(0.4)
-	canvas._sync_camera()
 	assert_eq(canvas.camera(), canvas.centered_camera(2), "反向后回到原地图")
 	_window.handle_key("ArrowRight")
 	player.advance(0.4)
-	canvas._sync_camera()
 	assert_eq(canvas.camera(), canvas.centered_camera(4), "方向切换后镜头应落在目标地图")
 	canvas.recenter()
 	player.advance(0.4)
-	canvas._sync_camera()
 	canvas.recenter()
 
 	var second: Control = WorldMapScene.instantiate()
@@ -146,7 +148,6 @@ func test_direction_switch_keeps_camera_on_the_map_across_instances() -> void:
 		other._camera_player.get_animation(&"camera_move"), "地图实例共用镜头动画资源")
 	second.handle_key("ArrowRight")
 	other._camera_player.advance(0.4)
-	other._sync_camera()
 	assert_eq(other.camera(), other.centered_camera(4), "新地图窗口的镜头不能受上一实例影响")
 
 
