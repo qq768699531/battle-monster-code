@@ -41,6 +41,8 @@ func test_common_window_outline_uses_default_pixel_border() -> void:
 	assert_eq(edge.get_script(), PixelBorderScript)
 	assert_eq(edge.get("border_color"), Color(0.72549, 0.72549, 0.72549, 1))
 	assert_false(edge.get("inset_corners"), "内容边框四角不内缩")
+	var body: Control = edge.get_parent() as Control
+	assert_eq(edge.size, body.size - Vector2(2 * _window.side_width, 0), "内框扣除两侧装饰后铺满正文")
 	var box2: Control = _window.get_node("Bounds/Box2")
 	assert_eq(box2.get_script(), PixelBorderScript)
 	assert_eq(box2.get("border_width"), 1)
