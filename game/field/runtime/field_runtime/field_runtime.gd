@@ -694,11 +694,7 @@ func _advance_step(delta: float) -> void:
 		_ensure_manual_motion()
 		if not _drain_effects():
 			return
-		# 事件链结束才恢复跟随者；已销毁的对象等待重建指令。
-		if _event_covered and not Followers.event_step_running(story.progress):
-			_event_covered = false
-			if not _summons_removed:
-				_sync_actors()
+		_finish_event_cover()
 		_advance_npc_idle(delta)
 		_advance_actor_animations(delta, objects_paused)
 		_tick_map_harvest()
@@ -1134,6 +1130,15 @@ func _mark_event_screen_black() -> void:
 	if _event_covered or story == null or not Followers.event_step_running(story.progress):
 		return
 	_event_covered = true
+	if not _summons_removed:
+		_sync_actors()
+
+
+## 事件链结束才恢复跟随者；已销毁的对象等待重建指令。
+func _finish_event_cover() -> void:
+	if not _event_covered or Followers.event_step_running(story.progress):
+		return
+	_event_covered = false
 	if not _summons_removed:
 		_sync_actors()
 

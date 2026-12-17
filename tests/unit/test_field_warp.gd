@@ -27,6 +27,48 @@ class WarpField:
 		return true
 
 
+class CoveredField extends FieldRuntime:
+	func _sync_quest_icons() -> void:
+		pass
+
+
+class ActorList extends Node2D:
+	var counts: Array[int] = []
+
+	func sync(actors: Array, _bindings: Array) -> void:
+		counts.append(actors.size())
+
+	func set_story_presentation_active(_active: bool) -> void:
+		pass
+
+
+func test_covered_rebuild_waits_for_event_end() -> void:
+	var field: CoveredField = CoveredField.new()
+	autofree(field)
+	var actors: ActorList = ActorList.new()
+	field.add_child(actors)
+	field._actors = actors
+	field.story = Story.new(null, Story.initial_progress(0, 2), StoryBattle)
+	field.story.map = {"info": {}}
+	var progress: Dictionary = field.story.progress
+	progress.actors = [{"id": 0, "x": 1.0, "y": 2.0}]
+	progress.monsters = [{"species": 1}]
+	progress.partyOrder = [0]
+	field._sync_actors()
+	progress.cursor = 1
+	field._mark_event_screen_black()
+	field._mark_event_screen_black()
+	field.story._emit("summons-removed")
+	field.story._emit("summons-rebuilt")
+	assert_true(field._drain_effects())
+	field._finish_event_cover()
+	assert_eq(actors.counts, [2, 1, 1, 1], "黑屏中销毁与重建均不露出跟随者")
+	progress.cursor = 0
+	field._finish_event_cover()
+	field._finish_event_cover()
+	assert_eq(actors.counts, [2, 1, 1, 1, 2], "事件结束只恢复一次")
+
+
 class ContactField extends WarpField:
 	var entered: Dictionary = {}
 	var cancelled: Array[int] = []
