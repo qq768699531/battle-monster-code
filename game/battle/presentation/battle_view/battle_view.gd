@@ -1310,8 +1310,8 @@ func _show_capture_stage(stage: int, frame: int, target: int) -> void:
 		effect_requested.emit(Sound.CAPTURE_FAILURE)
 	if stage == Battle.CaptureStage.OBTAINED:
 		effect_requested.emit(Sound.CAPTURE_SUCCESS)
-		if target >= 0 and target < _display_balls.size():
-			_display_balls[target] = {}
+		if target >= 0 and target < _display_balls.size() and battle.is_captured(target):
+			_display_balls[target] = battle.balls[target].duplicate(true)
 		var record: Dictionary = _capture_record
 		_capture_record = {}
 		if record.is_empty():

@@ -791,10 +791,12 @@ func test_failed_capture_consumes_action_before_the_next_ally_captures() -> void
 		return true
 	var item := {"id": 5000, "type": 5, "index": 0}
 	var first: Dictionary = battle.capture(item, 0, consume)
+	assert_false(battle.is_captured(0) or not battle.targets().has(0))
 	assert_eq([first.ok, first.caught, int(first.steps[0].actor),
 		battle.turns, battle.actor, inventory["5000"], int(battle.balls[3].speed)],
 		[true, false, 3, 1, 4, 1, 0], "首次失败扣球并消耗行动，轮到下一只我方精灵")
 	var second: Dictionary = battle.capture(item, 0, consume)
+	assert_true(battle.is_captured(0) and not battle.targets().has(0) and battle.targets().has(1))
 	assert_eq([second.ok, second.caught, int(second.steps[0].actor),
 		battle.turns, battle.actor, inventory["5000"], battle.balls[0].is_empty()],
 		[true, true, 4, 2, 5, 0, true], "下一只精灵重新判定捕获，不沿用失败结果")
@@ -899,11 +901,12 @@ func test_legacy_suite() -> void:
 			return false
 		inventory[key] -= count
 		return true
+	var original_hp: int = capture.balls[0].hp
 	var attempt: Dictionary = capture.capture(plain, 0, consume)
 	assert_true(attempt.ok and attempt.caught and capture.balls[0].is_empty() and
-		int(capture.settlement_enemy(0).hp) == 0 and
+		int(capture.settlement_enemy(0).hp) == original_hp and
 		attempt.steps.size() == 60 and int(attempt.record.species) == 93 and inventory["5000"] == 1,
-		"a successful capture removes the enemy while retaining its defeated record")
+		"捕获保留结算记录，不把目标体力清零")
 	var failed_capture := Battle.new(_battle_enemies(), _battle_party(),
 		func(limit: int) -> int: return limit - 1)
 	failed_capture.allow_flee = true

@@ -207,8 +207,8 @@ static func passive_id_of(ball: Dictionary) -> int:
 var balls: Array[Dictionary] = []
 ## 开场先手判定最后命中的对象；表现层入栈一次后消费。
 var opening_passive_owner: int = NO_TARGET
-## 捕获移除战斗对象，但原生敌方记录仍供胜利结算使用。
-var _captured_enemies: Dictionary = {}
+## 捕获从在场槽移到这里，保留原体力供结算；只有阵亡者留在场上显示墓碑。
+var _captured_enemies: Dictionary[int, Dictionary] = {}
 var actor := -1
 var result: Variant = null
 var turns := 0
@@ -390,8 +390,12 @@ static func is_awakened(ball: Dictionary) -> bool:
 	return int(ball.get("feel_state", ItemEffect.FeelState.NORMAL)) == ItemEffect.FeelState.AWAKENED
 
 
+func is_captured(index: int) -> bool:
+	return _captured_enemies.has(index)
+
+
 func settlement_enemy(index: int) -> Dictionary:
-	if _captured_enemies.has(index):
+	if is_captured(index):
 		return _captured_enemies[index]
 	return balls[index]
 
@@ -1661,8 +1665,6 @@ func capture(item: Dictionary, target_index: int, consume_item: Callable) -> Dic
 		record = capture_record(target)
 	var steps: Array[Dictionary] = capture_timeline(target_index, caught)
 	if caught:
-		target["hp"] = 0
-		target["sp"] = 0
 		_captured_enemies[target_index] = target
 		balls[target_index] = {}
 	var outcome: String = "失败"
