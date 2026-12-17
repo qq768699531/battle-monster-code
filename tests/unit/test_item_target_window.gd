@@ -12,12 +12,27 @@ const Fixtures = preload("res://tests/unit/gameplay_fixtures.gd")
 
 class TitleWindow extends Control:
 	var title := ""
+	var requests: int = 0
 
 	func set_title(value: String) -> void:
 		title = value
 
 	func open_window() -> void:
-		pass
+		requests += 1
+
+	func close_window() -> void:
+		requests += 1
+
+
+func _assert_refresh_only(menu: Control, target: Control) -> void:
+	var original: Control = target.window
+	var probe: TitleWindow = TitleWindow.new()
+	target.window = probe
+	for pass_index: int in range(3):
+		menu._render_content()
+	target.window = original
+	assert_eq(probe.requests, 0, "刷新不请求开关窗口")
+	probe.free()
 
 
 func test_open_refreshes_title() -> void:
@@ -54,10 +69,8 @@ func test_item_target_opens_as_single_window() -> void:
 	assert_eq(window_party.get_script(), PartyScript, "正文复用 party.gd，不另写一套")
 	assert_ne(window_party, menu_party, "窗口自带独立实例")
 	menu.selected_tab = MenuModel.Tab.ITEMS
-	menu.party_navigation_open = true
-	menu.selected_party_member_index = 0
-	menu.item_target_open = true
-	menu._render_content()
+	menu.begin_item_target({"id": 1031})
+	_assert_refresh_only(menu, window)
 	assert_true(window.visible, "进入二级选择时开窗")
 	await wait_seconds(0.3)
 	assert_eq(win.phase, 4, "开窗动画到稳态相位")
@@ -73,8 +86,8 @@ func test_item_target_opens_as_single_window() -> void:
 		assert_true(slots.cell(index).visible, "第 %d 个精灵格位显示" % index)
 	assert_true(window_party.get_node("Monster/Skills").visible, "被动技能栏显示")
 	assert_false(window_party.get_node("Monster/Equipment").visible, "装备栏不同时显示")
-	menu.item_target_open = false
-	menu._render_content()
+	menu.cancel_item_target()
+	_assert_refresh_only(menu, window)
 	await wait_seconds(0.3)
 	assert_false(window.visible, "关窗动画结束后隐藏")
 	assert_true(menu.get_node("Frame").visible, "关窗后菜单窗框回来")

@@ -235,8 +235,7 @@ func test_menu_queues_evolution_after_shared_progress_changes() -> void:
 	field.story = Story.new(FixtureWorld.new(), progress, StoryBattle)
 	menu.bind(field.story, catalog, null)
 	menu.item_applied.connect(field._menu_item_applied)
-	menu.item_target_open = true
-	menu.item_target_item = ItemInventoryRules.item_row(catalog.item(1031))
+	menu.begin_item_target(ItemInventoryRules.item_row(catalog.item(1031)))
 	watch_signals(field)
 	assert_true(menu.use_selected_item_on_target())
 	assert_eq(get_signal_parameters(field, "evolution_requested"), [49, 0])
