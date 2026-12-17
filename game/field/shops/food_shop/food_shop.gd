@@ -36,6 +36,7 @@ const MINIMUM_MONEY := MONEY_COST - 1
 const PRODUCT_KIND := 1
 ## 食谱资源缺失／空表时的原因；非空串时显示在详情面板的提示行。
 var load_error := ""
+var cursor: int = 0
 
 var _recipes: FoodRecipes
 var _entries: Array[Dictionary] = []
