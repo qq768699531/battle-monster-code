@@ -117,6 +117,15 @@ func test_configured_position_moves_active_entries_without_restarting_them() -> 
 	assert_eq(stack.slot_at(1).text, "second")
 
 
+func _missing_red_pixels(image: Image, origin: Vector2i, size: Vector2i, minimum: float) -> int:
+	var missing := 0
+	for y in range(size.y):
+		for x in range(size.x):
+			if image.get_pixel(origin.x + x, origin.y + y).r < minimum:
+				missing += 1
+	return missing
+
+
 func test_icons_are_not_clipped_while_entering_or_at_rest() -> void:
 	var viewport := SubViewport.new()
 	viewport.size = Vector2i(400, 240)
@@ -142,11 +151,7 @@ func test_icons_are_not_clipped_while_entering_or_at_rest() -> void:
 		await RenderingServer.frame_post_draw
 		var entering := viewport.get_texture().get_image()
 		var origin: Vector2 = stack.message_position + entry.position + Vector2(10, 5) - (Vector2(icon_size) * 0.5).floor()
-		var missing := 0
-		for y in range(icon_size.y):
-			for x in range(icon_size.x):
-				if entering.get_pixel(roundi(origin.x) + x, roundi(origin.y) + y).r < 0.15:
-					missing += 1
+		var missing := _missing_red_pixels(entering, Vector2i(roundi(origin.x), roundi(origin.y)), icon_size, 0.15)
 		assert_eq(missing, 0, "入场时完整图标均可见：%s" % icon_size)
 		entry._animation.play()
 		entry._movement.play()
@@ -157,11 +162,7 @@ func test_icons_are_not_clipped_while_entering_or_at_rest() -> void:
 		await RenderingServer.frame_post_draw
 		var settled := viewport.get_texture().get_image()
 		origin = stack.message_position + entry.position + Vector2(10, 5) - (Vector2(icon_size) * 0.5).floor()
-		missing = 0
-		for y in range(icon_size.y):
-			for x in range(icon_size.x):
-				if settled.get_pixel(int(origin.x) + x, int(origin.y) + y).r < 0.9:
-					missing += 1
+		missing = _missing_red_pixels(settled, Vector2i(origin), icon_size, 0.9)
 		assert_eq(missing, 0, "停稳时完整图标均可见：%s" % icon_size)
 		assert_eq(entry._label.global_position.x, stack.message_position.x + MessageStack.ICON_INDENT,
 			"带图标的正文保持原有缩进")
@@ -205,11 +206,12 @@ func test_native_text_preserves_colors_and_literal_brackets() -> void:
 	for y in range(98, 112):
 		for x in range(30, 120):
 			var pixel := image.get_pixel(x, y)
-			if pixel.r > 0.8 and pixel.g > 0.8:
-				if pixel.b < 0.2:
-					yellow += 1
-				elif pixel.b > 0.8:
-					white += 1
+			if not (pixel.r > 0.8 and pixel.g > 0.8):
+				continue
+			if pixel.b < 0.2:
+				yellow += 1
+			elif pixel.b > 0.8:
+				white += 1
 	assert_gt(yellow, 0, "高亮段以黄色绘制")
 	assert_gt(white, 0, "普通段以白色绘制")
 
@@ -245,21 +247,7 @@ func test_message_enters_as_a_complete_visible_unit() -> void:
 		text_origins.append(origin)
 		assert_lt(entry.position.y, previous_y, "完整消息连续上移")
 		previous_y = entry.position.y
-		var background_origin := Vector2i(entry._background.global_position)
-		var missing_background := 0
-		for y in range(int(entry._background.size.y)):
-			for x in range(int(entry._background.size.x)):
-				if image.get_pixel(background_origin.x + x, background_origin.y + y).a < 0.02:
-					missing_background += 1
-		assert_eq(missing_background, 0, "入场时完整底板始终可见")
-		var icon_origin := Vector2i(entry._icon.global_position + entry._icon.offset)
-		var missing_icon := 0
-		for y in range(icon_size.y):
-			for x in range(icon_size.x):
-				var pixel := image.get_pixel(icon_origin.x + x, icon_origin.y + y)
-				if pixel.r < 0.1 or pixel.r <= pixel.g:
-					missing_icon += 1
-		assert_eq(missing_icon, 0, "入场时完整图标始终可见")
+		_assert_entry_pixels(image, entry, icon_size)
 		entry._animation.play()
 		entry._movement.play()
 	var yellow_pixels := 0
@@ -267,14 +255,39 @@ func test_message_enters_as_a_complete_visible_unit() -> void:
 	for y in range(10):
 		for x in range(int(entry._label.size.x)):
 			var settled := frames[2].get_pixel(text_origins[2].x + x, text_origins[2].y + y)
-			if settled.r > 0.8 and settled.g > 0.8 and settled.b < 0.2:
-				yellow_pixels += 1
-				for index in [0, 1]:
-					var entering := frames[index].get_pixel(text_origins[index].x + x, text_origins[index].y + y)
-					if entering.r < 0.1 or entering.g < 0.1 or entering.b > 0.2:
-						missing_text += 1
+			if not (settled.r > 0.8 and settled.g > 0.8 and settled.b < 0.2):
+				continue
+			yellow_pixels += 1
+			missing_text += _missing_glyph_samples(frames, text_origins, x, y)
 	assert_gt(yellow_pixels, 0, "最终正文存在黄色字形")
 	assert_eq(missing_text, 0, "入场期间正文的全部字形像素均存在")
+
+
+func _assert_entry_pixels(image: Image, entry: Control, icon_size: Vector2i) -> void:
+	var background_origin := Vector2i(entry._background.global_position)
+	var missing_background := 0
+	for y in range(int(entry._background.size.y)):
+		for x in range(int(entry._background.size.x)):
+			if image.get_pixel(background_origin.x + x, background_origin.y + y).a < 0.02:
+				missing_background += 1
+	assert_eq(missing_background, 0, "入场时完整底板始终可见")
+	var icon_origin := Vector2i(entry._icon.global_position + entry._icon.offset)
+	var missing_icon := 0
+	for y in range(icon_size.y):
+		for x in range(icon_size.x):
+			var pixel := image.get_pixel(icon_origin.x + x, icon_origin.y + y)
+			if pixel.r < 0.1 or pixel.r <= pixel.g:
+				missing_icon += 1
+	assert_eq(missing_icon, 0, "入场时完整图标始终可见")
+
+
+func _missing_glyph_samples(frames: Array[Image], origins: Array[Vector2i], x: int, y: int) -> int:
+	var missing := 0
+	for index in [0, 1]:
+		var entering := frames[index].get_pixel(origins[index].x + x, origins[index].y + y)
+		if entering.r < 0.1 or entering.g < 0.1 or entering.b > 0.2:
+			missing += 1
+	return missing
 
 
 func test_each_entry_finishes_on_its_own_scene_lifetime() -> void:
