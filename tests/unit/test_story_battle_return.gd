@@ -151,7 +151,7 @@ func _anna_clown_return(members: Array[Dictionary], expected_result: String) -> 
 	assert_true(field.start_slot(store, 0, resources, AssetCatalog))
 	var deadline := Time.get_ticks_msec() + 120000
 	var entered := false
-	var result_observed := false
+	var completed_results: Array[String] = []
 	var resumed := false
 	var finished := false
 	var final_dialogue := false
@@ -164,11 +164,14 @@ func _anna_clown_return(members: Array[Dictionary], expected_result: String) -> 
 			field.confirm_dialogue()
 		field.advance(get_process_delta_time())
 		if field.battle_view != null:
-			entered = true
 			var view = field.battle_view
+			if not entered:
+				entered = true
+				# 败北可在同一次推进中提交并移除战斗视图，下一帧不一定还能读到结果。
+				view.completed.connect(func(outcome: Dictionary) -> void:
+					completed_results.append(outcome.result))
 			if not view.auto_mode and view.phase in ["command", "target"]:
 				view.press("Book")
-			result_observed = result_observed or view.battle.result == expected_result
 			if view.phase in ["result", "defeat"]:
 				view.press("Enter")
 		if int(field.story.progress.eventId) == 33 and int(field.dialogue.get("group", -1)) == 0:
@@ -178,7 +181,7 @@ func _anna_clown_return(members: Array[Dictionary], expected_result: String) -> 
 			break
 		await get_tree().process_frame
 	assert_true(entered, "须实际进入营救安娜的小丑战斗")
-	assert_true(result_observed, "须通过真实战斗得到 %s 结果" % expected_result)
+	assert_eq(completed_results, [expected_result], "真实战斗须且仅须提交一次预期终局")
 	assert_true(resumed, "退出战斗后须到达原版后续对白")
 	assert_true(finished and final_dialogue, "完整播放战后剧情并推进任务，不能停在黑幕或中途对白")
 	if not finished:
