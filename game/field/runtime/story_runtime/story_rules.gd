@@ -155,6 +155,20 @@ static func normalize_integer_types(value: Variant) -> Variant:
 	return value
 
 
+## 多条记录并存时，按入口原有的提示优先级取第一条。挑战进度本身不是未决交易。
+static func pending_transaction_key(progress: Dictionary) -> String:
+	for key: String in [MarketTransaction.KEY, IslandBoxTransaction.KEY, IslandProgressTransaction.KEY,
+			BattleTransaction.KEY, MailTransaction.KEY]:
+		if progress.has(key):
+			return key
+	return ""
+
+
+## 旧账户迁移和新编号分配还要检查挑战进度，不能只按未决交易判断。
+static func has_network_records(progress: Dictionary) -> bool:
+	return progress.has(BattleChallenge.KEY) or not pending_transaction_key(progress).is_empty()
+
+
 ## 下载只接受完整进度，不导入其他存档的未决事务。用已核对的本地 ID 校验副本，
 ## 不修改回包；无效时返回 null，由入口报告并停止写盘。
 static func downloaded_progress(save: Variant, slot: int, network_id: String) -> Variant:
@@ -162,11 +176,7 @@ static func downloaded_progress(save: Variant, slot: int, network_id: String) ->
 		return null
 	var progress: Dictionary = normalize_integer_types(save.data)
 	progress["networkId"] = network_id
-	for key: String in [MarketTransaction.KEY, IslandBoxTransaction.KEY, BattleTransaction.KEY,
-			MailTransaction.KEY, IslandProgressTransaction.KEY]:
-		if progress.has(key):
-			return null
-	if not validate_progress(progress, slot):
+	if not pending_transaction_key(progress).is_empty() or not validate_progress(progress, slot):
 		return null
 	progress.erase("networkIdentities")
 	return progress
