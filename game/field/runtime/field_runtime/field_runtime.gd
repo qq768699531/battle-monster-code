@@ -738,8 +738,7 @@ func _advance_wild_respawns(delta: float) -> void:
 
 
 func _advance_wild(delta: float) -> void:
-	if not _encounter.is_empty() or \
-			story.stable_state().is_empty():
+	if not _encounter.is_empty() or not story.is_event_idle():
 		return
 	var hero := Vector2(_actor(0).x, _actor(0).y) * TILE
 	var contacted := Wild.contact(story.progress.actors, hero)
@@ -1199,8 +1198,7 @@ static func _point(point: Dictionary) -> Vector2:
 
 func _position_camera(delta: float = 0.0) -> void:
 	var dimensions: Vector2 = Vector2(_map_view.map_size_tiles) * TILE
-	var idle: bool = not story.running and int(story.progress.cursor) == 0 and \
-		story._pending.is_empty() and story._motions.is_empty()
+	var idle := story.is_event_idle()
 	var locked := {}
 	if not idle and _camera.actor_id >= 0:
 		locked = _actor(_camera.actor_id)
@@ -1938,9 +1936,8 @@ func _npc_movement_gate(npc_id: int) -> int:
 ## 50% 概率 `Field_procNext(npc, 40)` → 在 home ±40 px 内随机 `Object_objARRIVE(..., 5)`
 ## 走一段。每段结束回待机，等下一次判定。
 func _advance_npc_idle(delta: float) -> void:
-	if story == null or not focused or story.running or story.objects_paused() or \
-			int(story.progress.cursor) != 0 or not story._pending.is_empty() or \
-			not story._motions.is_empty() or _has_story_field_motion() or \
+	if story == null or not focused or not story.is_event_idle() or story.objects_paused() or \
+			_has_story_field_motion() or \
 			menu_open or book_open or save_open or service_open() or \
 			world_map_view != null or battle_view != null or \
 			not _encounter.is_empty() or not narration.is_empty() or not mastery.is_empty():
@@ -3538,10 +3535,9 @@ func _enter_warp(warp: Dictionary) -> bool:
 ##   拒绝存档——`Field_Basic_mKeyPressed:62` 的 else 分支回 `common/msg.fxt` 38「现在无法存档」、
 ##   `Menu_Option_mKeyPressed:37-40` 回 198。事件号存在全局进度里，由
 ##   `StoryRuntime.save_admitted()` 判（存档里有 `eventId`，读档后仍然成立）。
-## - 稳定快照门：事件脚本、对话、战斗期间 `story.stable_state()` 为空。
+## - 稳定快照门：与 `story.stable_state()` 共用事件空闲判据。
 func save_blocked() -> bool:
-	return story == null or not story.save_admitted() or \
-		story.stable_state().is_empty()
+	return story == null or not story.save_admitted() or not story.is_event_idle()
 
 
 ## 直接保存和菜单确认都要检查现场；事件指令自带快照，不经过手动保存入口。
@@ -4136,12 +4132,8 @@ func set_island_box_pending(value: bool) -> void:
 
 
 func island_progress_snapshot(saved: Dictionary) -> Dictionary:
-	# 原生战后联网回执会调用 Game_saveSAVE，即使脚本战斗的事件仍在继续；
-	# 与 opcode 34 的自动保存一样，复制现场进度，不套手动存档的稳定状态门。
-	var live: Dictionary = story.progress.duplicate(true)
-	for actor: Dictionary in live.actors:
-		actor.erase("wild")
-	return Story.with_saved_location(live, saved)
+	# 战后回执按 Game_saveSAVE 记录现场奖励，但保留原槽地点。
+	return Story.with_saved_location(story.save_snapshot(), saved)
 
 
 func finish_island_progress(points: int) -> void:

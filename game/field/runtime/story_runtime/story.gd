@@ -408,14 +408,19 @@ func on_island_map() -> bool:
 	return is_island_map(int(progress["mapId"]))
 
 
+## 镜头、野怪、NPC 和手动保存只需判断事件是否空闲，不为逐帧查询复制整份进度。
+func is_event_idle() -> bool:
+	return not running and _pending.is_empty() and _motions.is_empty() and progress["cursor"] == 0
+
+
 func stable_state() -> Dictionary:
-	# This is a native in-memory snapshot, not a persistence implementation.
-	if running or not _pending.is_empty() or not _motions.is_empty() or progress["cursor"] != 0:
+	if not is_event_idle():
 		return {}
-	return _save_snapshot()
+	return save_snapshot()
 
 
-func _save_snapshot() -> Dictionary:
+## 剧情选项和岛上战后结算可在事件中取现场副本；手动存档必须经 stable_state。
+func save_snapshot() -> Dictionary:
 	var state := progress.duplicate(true)
 	for actor: Dictionary in state.actors:
 		actor.erase("wild")

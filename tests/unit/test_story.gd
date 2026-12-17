@@ -1017,7 +1017,7 @@ func test_real_story_map_records_survive_between_events() -> void:
 	assert_eq(later[55].kind, Story.Op.MOVE_RECTS)
 	assert_eq(later[56].kind, Story.Op.EVENT_OBJECTS)
 	assert_true(story._instructions._op_move_rects(first[24].arguments))
-	var reloaded: Story = Story.new(resources, story._save_snapshot(), StoryBattle)
+	var reloaded: Story = Story.new(resources, story.save_snapshot(), StoryBattle)
 	assert_eq(reloaded._move_rects, [[8, 13, 17, 2, 1]])
 	assert_true(reloaded._instructions._op_move_rects(later[55].arguments))
 	assert_true(reloaded._instructions._op_event_objects(later[56].arguments))

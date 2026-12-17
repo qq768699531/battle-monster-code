@@ -365,7 +365,7 @@ func complete_story_choice(id: int, index: int) -> bool:
 	if not _jump_event(int(targets[index])):
 		return false
 	_story._pending.clear()
-	_story._emit("save", {"progress": _story._save_snapshot()})
+	_story._emit("save", {"progress": _story.save_snapshot()})
 	pump()
 	return true
 
