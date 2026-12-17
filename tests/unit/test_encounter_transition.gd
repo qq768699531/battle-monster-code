@@ -44,11 +44,12 @@ func test_encounter_interpolates_between_native_samples() -> void:
 
 
 func test_title_motion_interpolates_between_samples() -> void:
-	var state := TitleScene.get_state()
-	var player_index := state.get_node_count() - 1
-	var libraries: Dictionary = state.get_node_property_value(player_index, 0)
-	var library: AnimationLibrary = libraries[&""]
-	var animation := library.get_animation(&"action_005")
+	var title := TitleScene.instantiate()
+	autofree(title)
+	var players := title.find_children("*", "AnimationPlayer")
+	assert_eq(players.size(), 1)
+	var player: AnimationPlayer = players[0]
+	var animation := player.get_animation(&"action_005")
 	var positions := {
 		"Frame003:transform": -141.0,
 		"Frame004:transform": 17.0,
