@@ -18,8 +18,11 @@ func release() -> void:
 	_story = null
 
 
-func _actors() -> void:
-	_story._emit("actors", {"actors": _story.progress["actors"]})
+func _actors(placed_actor_id: int = -1) -> void:
+	var effect: Dictionary = {"actors": _story.progress["actors"]}
+	if placed_actor_id >= 0:
+		effect["placed_actor_id"] = placed_actor_id
+	_story._emit("actors", effect)
 
 
 func cancel_non_player_motions() -> void:

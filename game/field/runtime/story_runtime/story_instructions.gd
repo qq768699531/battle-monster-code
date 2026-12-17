@@ -207,7 +207,10 @@ func _op_place_actor(p: Array) -> bool:
 	actor.erase("animationEndMode")
 	if id == 0:
 		s["player"] = {"x": floori(float(actor["x"])), "y": floori(float(actor["y"]))}
-	_story._actor_pool._actors()
+	if p[1] != 0:
+		_story._actor_pool._actors(int(actor.id))
+	else:
+		_story._actor_pool._actors()
 	return true
 
 

@@ -121,6 +121,33 @@ func test_blocked_manual_motion_keeps_walk_animation_playing() -> void:
 	Engine.max_fps = previous_fps
 
 
+func test_scripted_placement_interrupts_manual_motion_only_when_consumed() -> void:
+	var actors: FieldActors = FieldActors.new()
+	add_child_autofree(actors)
+	actors.configure(AssetCatalog)
+	actors.set_collision_map(_motion_map())
+	var runtime: ManualField = ManualField.new()
+	runtime._actors = actors
+	runtime.story = Story.new(Provider.new(), Story.initial_progress(0), StoryBattle)
+	runtime.hero = {"id": 0, "x": 1.0, "y": 2.0, "action": 0, "direction": 32}
+	runtime.story.progress.actors = [runtime.hero]
+	runtime.story.take_effects()
+	runtime._sync_actors()
+	actors.motion_cancelled.connect(runtime._on_actor_motion_cancelled)
+	runtime._push_walk_direction(Vector2i.RIGHT)
+	var motion: int = runtime._manual_motion_id
+	assert_ne(motion, -1)
+	assert_true(runtime.story._instructions._op_place_actor([0, 1005, 0, 0, 0]))
+	runtime._sync_actors()
+	assert_eq(runtime._manual_motion_id, motion)
+	assert_true(runtime._drain_effects())
+	assert_eq(runtime._manual_motion_id, -1)
+	assert_eq(actors.snapshot()[0].position, Vector2(168, 88))
+	runtime.story.dispose()
+	runtime.story = null
+	runtime.free()
+
+
 func _npc_bindings() -> Array:
 	var world := WorldResources.new()
 	world._assets = AssetCatalog

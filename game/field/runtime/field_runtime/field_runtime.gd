@@ -892,9 +892,7 @@ func _apply_move_effect(effect: Dictionary) -> bool:
 		push_error("剧情移动速度必须是数字。")
 		return false
 	# Object_objARRIVE 覆盖同一对象的旧目的地，先取消旧移动避免互相对拉。
-	for motion_id: int in _motions.keys():
-		if int(_motions[motion_id].actor.get("id", -1)) == int(actor.id):
-			_cancel_field_motion(motion_id)
+	_cancel_actor_motion(int(actor.id), true)
 	var motion_id := int(effect.id)
 	if not _actors.start_motion(int(actor.id), motion_id, _point(actor),
 			_point(effect.destination), float(speed)):
@@ -908,6 +906,13 @@ func _apply_move_effect(effect: Dictionary) -> bool:
 	if bool(effect.follow):
 		_follow_story_actor(effect)
 	return true
+
+
+## 换目的地先提交当前位置；剧情摆位或传送已经写好落点，不能再用旧位置覆盖。
+func _cancel_actor_motion(actor_id: int, commit_position: bool) -> void:
+	for motion_id: int in _motions.keys():
+		if int(_motions[motion_id].actor.id) == actor_id:
+			_cancel_field_motion(motion_id, commit_position)
 
 
 func _cancel_field_motion(effect_id: int, commit_position: bool = true) -> void:
@@ -984,6 +989,8 @@ func _drain_effects() -> bool:
 				_map_name_view.present(effect.text, _map_name_source)
 				_map_name_source = MapNameView.Source.STORY
 			"actors":
+				if effect.has("placed_actor_id"):
+					_cancel_actor_motion(int(effect.placed_actor_id), false)
 				_sync_actors()
 			"summons-removed":
 				# 原生 `Evt_stdPROC:292-293`（opcode 0xC）：`Map_summonREMOVE` + `Map_summonFREE`，
