@@ -422,11 +422,6 @@ const SERVICE_PAGES := {
 }
 
 
-## `Game_infoInit(icon_frame, text)`：图标帧号 < 0 表示无图标。
-func _push_message(icon_frame: int, text: String) -> void:
-	MessageStack.notify(icon_frame, text)
-
-
 ## 任务页接取／完成提示：事件接取由事件执行时直接推送，见 StoryQuests。
 func _present_quest_set(quest_id: int, source := QuestSet.QUEST_SOURCE,
 		suffix_record := Msg.Id.QUEST_ACCEPT_SUFFIX) -> void:
