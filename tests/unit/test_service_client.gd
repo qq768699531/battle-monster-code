@@ -223,10 +223,8 @@ func test_real_service_assigns_distinct_ids_to_slots() -> void:
 		Callable(Story, "validate_progress"), Callable(Story, "save_summary"))
 	var old_save: Dictionary = Story.initial_progress(0, 2)
 	old_save.monsters = [{"species": 2, "level": 5, "nativeArguments": [2, 5, 0, 0, 0]}]
-	var legacy: TransactionPreparation = MarketRuntime.prepare(old_save, "market-create",
-		{"index": 0, "price": 25}, "a".repeat(32), "old_user", "b".repeat(32))
-	assert_eq(legacy.status, TransactionPreparation.Status.PREPARED)
-	assert_eq(store.save(0, legacy.progress), OK)
+	# 首次联网使用未绑定账号的普通存档。待确认的市场交易会阻止注册，另有用例覆盖。
+	assert_eq(store.save(0, old_save), OK)
 	assert_eq(store.save(1, Story.initial_progress(1, 2)), OK)
 	var client: Client = Client.new()
 	add_child_autofree(client)
