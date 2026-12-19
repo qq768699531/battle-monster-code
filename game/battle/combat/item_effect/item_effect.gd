@@ -29,7 +29,7 @@ enum Code {
 	CURE_NONE = 8,     ## 没有可治疗的状态（不扣道具）
 	REVIVED = 9,       ## 复活并回 HP
 	NOT_DOWN = 10,     ## 对象还有 HP，复活道具不适用
-	PASSIVE_UPGRADE_WRONG_KIND = 11, ## 卡属性与怪物 kind 不同（`Ball_stdUse:768`）
+	PASSIVE_UPGRADE_WRONG_KIND = 11, ## 卡与精灵的属性不同（`Ball_stdUse:768`）
 	PASSIVE_UPGRADE_MAX = 12, ## 有被动但都到 9 级（`:841-859`）
 	PASSIVE_UPGRADE_NONE = 13, ## 0–5 槽全空（`:858`）
 	PASSIVE_UPGRADE_DONE = 14, ## 至少一个槽升一级并扣卡（`:780-849`）
@@ -144,12 +144,12 @@ const ITEM_LAST_RANDOM_BOOK := 14
 ## 31–36 号食物各对口一个物种属性（原生把 6 个值拆进 `LevelProgressPartialType` 与相邻栈变量，
 ## 按 `*(&v91 + index − 31)` 取 dword，合起来就是 `[1, 0, 4, 2, 3, 5]`）。
 const FOOD_ATTRIBUTES := [1, 0, 4, 2, 3, 5]
-## 第 1 组 19–24「属性技能上升卡」：索引 → 怪物 kind（0 水、1 火、2 木、3 风、4 光、5 暗）。
-## 原生 `Ball_stdUse:759-768` 把 `v91` 的六个 dword 与 `kind_specific_86_bits` 比较，值即
-## `[1, 0, 2, 5, 4, 3]`；对不上返回 11。
+## 第 1 组 19–24「属性技能上升卡」：索引 → 战斗球 attribute（0 水、1 火、2 木、3 风、4 光、5 暗）。
+## `Ball_stdUse:759-768` 按火、水、木、暗、光、风比较 `Ball_datBasic` 的 kind_specific_86_bits。
+## 这是 item_mon.dat 的 byte_134，即 attribute_group - 1，建球时已存入 attribute，与 kind 无关。
 const ITEM_FIRST_PASSIVE_UPGRADE := 19
 const ITEM_LAST_PASSIVE_UPGRADE := 24
-const PASSIVE_UPGRADE_KINDS := [1, 0, 2, 5, 4, 3]
+const PASSIVE_UPGRADE_ATTRIBUTES := [1, 0, 2, 5, 4, 3]
 ## `Ball_stdPassivePlus` 的上限：`n9_1 <= 9` 才写，否则保留 9。
 const PASSIVE_LEVEL_MAX := 9
 const FOOD_MAX := MonsterState.FOOD_MAX
@@ -466,11 +466,11 @@ static func _mix(subject: Dictionary, passive_id: int, catalog: Variant) -> Dict
 	return {"ok": true, "code": Code.MIX_NO_SLOT, "consumed": false}
 
 
-## 第 1 组 19–24（`Ball_stdUse:759-860`）：先按卡属性核怪物 kind，再把 0–5 号槽里
+## 第 1 组 19–24（`Ball_stdUse:759-860`）：先核对卡与精灵的属性，再把 0–5 号槽里
 ## 等级 1–8 的被动各升一级；全空返回 13，有槽但都已到 9 级返回 12。
 static func _upgrade_passives(subject: Dictionary, index: int) -> Dictionary:
-	var expected_kind: int = PASSIVE_UPGRADE_KINDS[index - ITEM_FIRST_PASSIVE_UPGRADE]
-	if int(subject.get("kind", -1)) != expected_kind:
+	var expected_attribute: int = PASSIVE_UPGRADE_ATTRIBUTES[index - ITEM_FIRST_PASSIVE_UPGRADE]
+	if int(subject.get("attribute", -1)) != expected_attribute:
 		return {"ok": true, "code": Code.PASSIVE_UPGRADE_WRONG_KIND, "consumed": false}
 	var slots: Variant = subject.get("passive_slots")
 	if not slots is Array or slots.size() != PASSIVE_SLOT_COUNT:

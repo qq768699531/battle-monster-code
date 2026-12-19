@@ -547,14 +547,14 @@ func test_skill_book_names_use_rarity_colors() -> void:
 
 func test_passive_upgrade_menu_replay_and_save() -> void:
 	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
-	var card_id: int = 1019 + ItemEffect.PASSIVE_UPGRADE_KINDS.find(catalog.monster(49).kind)
+	var card_id := 1020 # 水属性技能上升卡
 	var progress: Dictionary = Story.initial_progress(0, 2)
 	progress.inventory = {str(card_id): 2}
-	progress.monsters = [{"species": 49, "level": 5,
-		"nativeArguments": [49, 5, 0, -1, 0], "nickname": 0, "hp": 1, "sp": 1,
+	progress.monsters = [{"species": 0, "level": 5,
+		"nativeArguments": [0, 5, 0, -1, 0], "nickname": 0, "hp": 1, "sp": 1,
 		"passiveSlots": [[1, 9], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]},
-		{"species": 49, "level": 5,
-		"nativeArguments": [49, 5, 0, -1, 0], "nickname": 0, "hp": 1, "sp": 1,
+		{"species": 5, "level": 5,
+		"nativeArguments": [5, 5, 0, -1, 0], "nickname": 0, "hp": 1, "sp": 1,
 		"passiveSlots": [[1, 8], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]}]
 	progress.partyOrder = []
 	var before := progress.duplicate(true)
@@ -567,10 +567,10 @@ func test_passive_upgrade_menu_replay_and_save() -> void:
 	menu.open_selected_item_actions()
 	menu.press("Enter")
 	assert_true(menu.item_target_open, "升级卡从道具菜单进入持有精灵选择窗")
-	assert_false(menu.confirm_item_target(), "第一只精灵的技能已到上限")
+	assert_false(menu.confirm_item_target(), "绿海龟的技能已到上限")
 	assert_eq(progress, before, "失败时不能修改活进度")
 	menu._pages.item_target._party.grid.move_step(1)
-	assert_true(menu.confirm_item_target(), "确认后升级已学习的技能")
+	assert_true(menu.confirm_item_target(), "水属性卡可升级河童的技能，即使它与绿海龟的 kind 不同")
 	assert_eq([progress.monsters[1].passiveSlots[0], progress.inventory[str(card_id)]],
 		[[1, 9], 1], "技能升到九级并消耗一张卡")
 	assert_false(menu.confirm_item_target(), "达到上限后不再升级")
@@ -590,9 +590,41 @@ func test_passive_upgrade_menu_replay_and_save() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(directory))
 
 
+func test_passive_upgrade_cards_match_only_their_native_attribute() -> void:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	# 各系首只精灵，按 item_mon.dat 的水、火、木、风、光、暗顺序列出对应卡。
+	var cards := {0: 1020, 22: 1019, 44: 1021, 66: 1024, 88: 1023, 110: 1022}
+	var mismatches: Array[String] = []
+	for species: int in cards:
+		for card_id: int in cards.values():
+			var progress: Dictionary = Story.initial_progress(0, 2)
+			progress.inventory = {str(card_id): 1}
+			progress.monsters = [{"species": species, "level": 5,
+				"nativeArguments": [species, 5, 0, -1, 0], "nickname": 0, "hp": 1, "sp": 1,
+				"passiveSlots": [[1, 1], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]}]
+			var result := Menu.use_item(progress, catalog, card_id, 0)
+			var matches := card_id == int(cards[species])
+			var expected := ItemEffect.Code.PASSIVE_UPGRADE_DONE if matches else ItemEffect.Code.PASSIVE_UPGRADE_WRONG_KIND
+			if result.get("code") != expected or result.get("consumed") != matches:
+				mismatches.append("精灵 %d，卡 %d，结果 %s" % [species, card_id, result])
+	assert_eq(mismatches, [], "仅同属性卡可升级并消耗")
+
+
+func test_fire_card_rejects_water_kappa() -> void:
+	var progress: Dictionary = Story.initial_progress(0, 2)
+	progress.inventory = {"1019": 1}
+	progress.monsters = [{"species": 5, "level": 5,
+		"nativeArguments": [5, 5, 0, -1, 0], "nickname": 0, "hp": 1, "sp": 1,
+		"passiveSlots": [[1, 1], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]}]
+	var before := progress.duplicate(true)
+	var result := Menu.use_item(progress, AssetCatalog.load_gameplay_catalog(), 1019, 0)
+	assert_eq(AssetCatalog.text_message(Msg.SOURCE, result.message_id), "技能卡与精灵属性不匹配")
+	assert_eq(progress, before, "火属性卡不能升级水属性河童，也不扣卡")
+
+
 func test_passive_upgrade_business_rejection_keeps_shared_progress() -> void:
 	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
-	var card_id: int = 1019 + ItemEffect.PASSIVE_UPGRADE_KINDS.find(catalog.monster(49).kind)
+	var card_id := 1021 # 49 号精灵为木属性
 	var progress: Dictionary = Story.initial_progress(0, 2)
 	progress.inventory = {str(card_id): 1}
 	progress.monsters = [{"species": 49, "level": 5,

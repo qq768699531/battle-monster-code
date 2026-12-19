@@ -167,7 +167,7 @@ enum Id {
 	ITEM_REVIVED = 487,       ## 死去的精灵复活了.
 	ITEM_ONLY_DOWN = 488,     ## 只可以复活死去的精灵.
 	## 第 1 组 19–24 属性技能上升卡（返回码 11–14 → 489–492，`Ball_stdUseEx:116-131`）。
-	ITEM_PASSIVE_UPGRADE_WRONG_KIND = 489, ## 属性（卡属性与怪物 kind 不符）
+	ITEM_PASSIVE_UPGRADE_WRONG_KIND = 489, ## 技能卡与精灵属性不匹配
 	ITEM_PASSIVE_UPGRADE_MAX = 490, ## 已经不能升级了.
 	ITEM_PASSIVE_UPGRADE_NONE = 491, ## 没有被动技能.
 	ITEM_PASSIVE_UPGRADE_DONE = 492, ## 被动技能的等级增加了.

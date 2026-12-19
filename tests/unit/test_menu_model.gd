@@ -102,7 +102,7 @@ func _run() -> void:
 		{"id": 7003, "type": 7, "index": 3, "icon": 3},
 		{"id": 7015, "type": 7, "index": 15, "icon": 15},
 		{"id": 1019, "type": 1, "index": 19, "icon": 19},
-		{"id": 1020, "type": 1, "index": 20, "icon": 20},
+		{"id": 1021, "type": 1, "index": 21, "icon": 21},
 		{"id": 7009, "type": 7, "index": 9, "icon": 9},
 		{"id": 7010, "type": 7, "index": 10, "icon": 10},
 		{"id": 7011, "type": 7, "index": 11, "icon": 11},
@@ -328,37 +328,37 @@ func _run() -> void:
 		assert_eq(Menu.mix_item(slots_progress, no_recipe_book, 0, mix_catalog).slot, slot,
 			"awakening opens each of the remaining passive slots")
 
-	# 第 1 组 19–24：属性技能上升卡。原生先按 kind 核卡属性，再把 0–5 槽里 1–8 级的
+	# 第 1 组 19–24：属性技能上升卡。原生先核对精灵与卡的属性，再把 0–5 槽里 1–8 级的
 	# 被动各升一级；全空 13、全部到 9 级 12，这两支不扣卡。
 	var upgrade_progress := {"monsters": [{"nativeArguments": [49, 5, 0, -1, 0], "nickname": 0,
 			"hp": 5, "sp": 5,
 			"passiveSlots": [[1, 8], [2, 9], [0, 0], [0, 0], [0, 0], [0, 0]]}],
-		"partyOrder": [0], "inventory": {"1020": 1}, "parameter": {}}
-	var upgraded := Menu.use_item(upgrade_progress, use_catalog, 1020, 0)
+		"partyOrder": [0], "inventory": {"1021": 1}, "parameter": {}}
+	var upgraded := Menu.use_item(upgrade_progress, use_catalog, 1021, 0)
 	assert_true(upgraded.get("code") == ItemEffect.Code.PASSIVE_UPGRADE_DONE
 		and upgraded.get("message_id") == Msg.Id.ITEM_PASSIVE_UPGRADE_DONE
 		and upgrade_progress.monsters[0]["passiveSlots"] ==
 			[[1, 9], [2, 9], [0, 0], [0, 0], [0, 0], [0, 0]]
-		and not upgrade_progress.inventory.has("1020"),
+		and not upgrade_progress.inventory.has("1021"),
 		"a matching attribute card raises occupied passive levels, caps at 9 and consumes one")
 	var maxed_progress := {"monsters": [{"nativeArguments": [49, 5, 0, -1, 0], "nickname": 0,
 			"hp": 5, "sp": 5,
 			"passiveSlots": [[1, 9], [2, 9], [0, 0], [0, 0], [0, 0], [0, 0]]}],
-		"partyOrder": [0], "inventory": {"1020": 1}, "parameter": {}}
+		"partyOrder": [0], "inventory": {"1021": 1}, "parameter": {}}
 	var maxed_before := maxed_progress.duplicate(true)
-	var maxed := Menu.use_item(maxed_progress, use_catalog, 1020, 0)
+	var maxed := Menu.use_item(maxed_progress, use_catalog, 1021, 0)
 	var empty_progress := {"monsters": [{"nativeArguments": [49, 5, 0, -1, 0], "nickname": 0,
 			"hp": 5, "sp": 5,
 			"passiveSlots": [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]}],
-		"partyOrder": [0], "inventory": {"1020": 1}, "parameter": {}}
+		"partyOrder": [0], "inventory": {"1021": 1}, "parameter": {}}
 	var empty_before := empty_progress.duplicate(true)
-	var empty := Menu.use_item(empty_progress, use_catalog, 1020, 0)
+	var empty := Menu.use_item(empty_progress, use_catalog, 1021, 0)
 	assert_true(maxed.get("code") == ItemEffect.Code.PASSIVE_UPGRADE_MAX
 		and maxed.get("message_id") == Msg.Id.ITEM_PASSIVE_UPGRADE_MAX
 		and empty.get("code") == ItemEffect.Code.PASSIVE_UPGRADE_NONE
 		and empty.get("message_id") == Msg.Id.ITEM_PASSIVE_UPGRADE_NONE
-		and int(maxed_progress.inventory["1020"]) == 1
-		and int(empty_progress.inventory["1020"]) == 1,
+		and int(maxed_progress.inventory["1021"]) == 1
+		and int(empty_progress.inventory["1021"]) == 1,
 		"all-maxed and no-passive cards report 12/13 without consuming")
 	assert_true(maxed_progress == maxed_before and empty_progress == empty_before,
 		"failed upgrades preserve the complete progress snapshot")
@@ -372,17 +372,17 @@ func _run() -> void:
 		and wrong.get("message_id") == Msg.Id.ITEM_PASSIVE_UPGRADE_WRONG_KIND
 		and wrong_progress.monsters[0]["passiveSlots"][0] == [1, 5]
 		and int(wrong_progress.inventory["1019"]) == 1,
-		"a fire card on a water monster reports 11, leaves levels and keeps the card")
+		"a fire card on a wood monster reports 11, leaves levels and keeps the card")
 	assert_eq(wrong_progress, wrong_before, "wrong attributes do not change the progress snapshot")
 	# 旧存档没有 passiveSlots：按 nativeArguments[6]/[7] 落 0 号槽。
 	var legacy_progress := {"monsters": [{"nativeArguments": [49, 5, 0, -1, 0, 0, 1, 8],
 			"nickname": 0, "hp": 5, "sp": 5}],
-		"partyOrder": [0], "inventory": {"1020": 1}, "parameter": {}}
-	var legacy := Menu.use_item(legacy_progress, use_catalog, 1020, 0)
+		"partyOrder": [0], "inventory": {"1021": 1}, "parameter": {}}
+	var legacy := Menu.use_item(legacy_progress, use_catalog, 1021, 0)
 	assert_true(legacy.get("code") == ItemEffect.Code.PASSIVE_UPGRADE_DONE
 		and legacy_progress.monsters[0]["passiveSlots"] ==
 			[[1, 9], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]
-		and not legacy_progress.inventory.has("1020"),
+		and not legacy_progress.inventory.has("1021"),
 		"a legacy save without passiveSlots seeds slot 0 from nativeArguments and persists the upgrade")
 
 
