@@ -76,10 +76,12 @@ func apply_battle_settlement(settlement: RefCounted) -> Dictionary:
 func _check_defeated_monster_quests() -> void:
 	if _story.combat == null:
 		return
-	for index in range(3):
+	for index in Battle.ENEMY_SLOTS:
 		var ball: Dictionary = _story.combat.settlement_enemy(index)
 		if not ball.is_empty():
-			_story._quests._check_monster_quest(int(ball.species))
+			# 击退按物种逐只累加，捕捉任务才按精灵袋持有量清点。
+			_story._quests._advance_quest_goals(QuestTable.GOAL_PROGRESS,
+				int(ball.species) % ItemKind.ID_SCALE, 1)
 
 
 ## 结算掉落的背包入口：与剧情同一条规则；背包满只告警，不把事件推进边界（原生 `Param_ballFULL`）。

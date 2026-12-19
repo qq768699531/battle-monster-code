@@ -1157,6 +1157,30 @@ func test_area_action_trigger() -> void:
 	assert_eq(story.progress["quest"], 9, "动作结束后的下一帧才跑 opcode 21")
 
 
+func test_snowball_defeat_quest_counts_each_matching_enemy_once() -> void:
+	var story := _story(_provider([]))
+	var log := story.quest_log()
+	assert_true(log.accept(AssetCatalog.load_quest_table(), 39))
+	var catalog := AssetCatalog.load_gameplay_catalog()
+	var snowball := Battle.make_ball(catalog, [1, 10, -1, 0, 0, 0, 0, 0, -1, -1], 0)
+	var other := Battle.make_ball(catalog, [49, 10, -1, 0, 0, 0, 0, 0, -1, -1], 0)
+	for expected in [2, 4, 5]:
+		var enemies := [snowball.duplicate(true), other.duplicate(true), snowball.duplicate(true)]
+		var battle := Battle.new(enemies, [other.duplicate(true), {}, {}])
+		for enemy: Dictionary in enemies:
+			enemy.hp = 0
+		battle.select_actor()
+		assert_eq(battle.result, "won")
+		story.combat = battle
+		var settlement := FakeSettlement.new()
+		if expected == 2:
+			story.apply_battle_drops(settlement)
+			assert_eq(log.progress_of(39), 2)
+		story.apply_battle_settlement(settlement)
+		assert_eq(log.progress_of(39), expected)
+	story.dispose()
+
+
 ## 战斗结算 / 任务奖励：经验与金币用组 23／24 伪道具各推一条 fxt415（无图标）。
 func test_settlement_gain_messages() -> void:
 	var story = _story(_provider([]))
