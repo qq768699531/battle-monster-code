@@ -2322,6 +2322,33 @@ func test_island_save_succeeds_for_empty_and_previously_island_slots() -> void:
 	story.dispose()
 
 
+func test_script_battle_with_short_party() -> void:
+	var enemy := [49, 10, 0, 0, 0, 0, 0, 0, -1, -1]
+	for order: Array in [[2], [2, 0]]:
+		var provider := _provider([_record(Story.Op.BATTLE, [9, 0, 0, 0, 0])])
+		provider.events[1].records[0] = _record(Story.Trigger.BATTLE_RETURNED_ALT)
+		provider.gameplay = Fixtures.battle_catalog()
+		provider.gameplay.script_battles.append(Fixtures.script_battle(9,
+			{"constructors": [enemy, enemy, enemy]}))
+		var state := Story.initial_progress(0, 2)
+		for index in 3:
+			state.monsters.append({"species": 49, "level": 10, "nativeArguments": [49, 10, 0, -1, 0],
+				"nickname": 0, "experience": 0, "hp": 1, "sp": 0})
+		state.partyOrder = order
+		var story = _story(provider, state)
+		assert_not_null(story.combat)
+		if story.combat != null:
+			assert_eq(story.combat.balls.size(), 6)
+			for slot in range(3 + order.size(), 6):
+				assert_eq(story.combat.balls[slot], {})
+			story.combat.result = "lost"
+			assert_true(story.complete_battle(story._battle_effect))
+			for index: int in order:
+				assert_gt(int(story.progress.monsters[index].hp), 1)
+			assert_eq(story.progress.monsters[1].hp, 1)
+		story.dispose()
+
+
 ## P0-8：脚本战斗的敌人可以是 `kind = 1` 的物种。原生建球只走 `Ball_stdSet` →
 ## `Item_stdSet` → `Item_datBasic` 的 `物种号 % 1000` 查表，没有物种种类闸门，
 ## 而出货表里 13 场脚本战斗的敌人就是 `kind = 1`（例如 51 的 31、75 的 92）。

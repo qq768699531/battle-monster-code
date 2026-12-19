@@ -134,8 +134,8 @@ static func create_battle(catalog: GameplayData, progress: Dictionary, construct
 			nickname = Battle.roll_nickname(roll)
 		enemies.append(Battle.make_ball(catalog, args, nickname))
 	var order: Array = MenuModel.native_party_order(progress)
-	if order.size() != MONSTERS:
-		return {"ok": false, "error": "公会战需要 %d 名出战队员，当前是 %d 名。" % [MONSTERS, order.size()]}
+	if order.is_empty() or order.size() > MONSTERS:
+		return {"ok": false, "error": "公会战需要 1 至 %d 名出战队员，当前是 %d 名。" % [MONSTERS, order.size()]}
 	var party: Array = []
 	for index: int in order:
 		var details := MenuModel.native_member_details(progress, catalog, index)
@@ -148,6 +148,8 @@ static func create_battle(catalog: GameplayData, progress: Dictionary, construct
 		ball.feel = int(details.member.get("feel", 0))
 		ball.food = int(details.member.get("food", ItemEffect.FOOD_MAX))
 		party.append(ball)
+	while party.size() < MONSTERS:
+		party.append({})
 	var battle: RefCounted = Battle.new(enemies, party, roll)
 	battle.catalog = catalog
 	for slot in order.size():

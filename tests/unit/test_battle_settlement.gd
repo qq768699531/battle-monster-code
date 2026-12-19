@@ -137,6 +137,28 @@ func test_drops_use_content_tables_and_reject_invalid_configuration() -> void:
 	AssetCatalog.battle_drop_tables = original
 
 
+func test_guild_battle_with_short_party() -> void:
+	var enemy := [49, 10, -1, 0, 0, 0, 0, 0, -1, -1]
+	for order: Array in [[2], [2, 0]]:
+		var progress := _progress()
+		progress.partyOrder = order
+		var reserve: Dictionary = progress.monsters[1].duplicate(true)
+		var entry := GuildBattle.create_battle(Fixtures.battle_catalog(), progress,
+			[enemy, enemy, enemy], _quiet)
+		assert_true(entry.ok, str(entry.get("error", "")))
+		if not entry.ok:
+			continue
+		var battle: RefCounted = entry.battle
+		assert_eq(battle.unavailable, "")
+		assert_eq(battle.balls.size(), 6)
+		for slot in order.size():
+			assert_eq(battle.balls[3 + slot].species, progress.monsters[order[slot]].species)
+		for slot in range(3 + order.size(), 6):
+			assert_eq(battle.balls[slot], {})
+		battle.commit_party_vitals(true)
+		assert_eq(progress.monsters[1], reserve, "未出战精灵不参与公会战恢复")
+
+
 func test_guild_battle_does_not_persist_vitals_loss() -> void:
 	var progress := _progress()
 	var constructors: Array = []

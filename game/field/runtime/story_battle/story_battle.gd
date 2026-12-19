@@ -137,8 +137,8 @@ func _start_battle(id: int) -> bool:
 		if _story._has_event(successor) and _story._events._records(successor).is_empty():
 			return false
 	_story._battle_order = SaveData.party_order(_story.progress).duplicate()
-	if _story._battle_order.size() != 3:
-		push_error("原脚本战斗 %d 需要三名出战队员；当前队伍不足" % id)
+	if _story._battle_order.is_empty() or _story._battle_order.size() > 3:
+		push_error("原脚本战斗 %d 需要 1 至 3 名出战队员" % id)
 		return false
 	var args_list: Array = []
 	for row: PackedInt32Array in config.constructors:
@@ -151,7 +151,7 @@ func _start_battle(id: int) -> bool:
 			push_error("原脚本战斗 %d 构造输入损坏" % id)
 			return false
 	var balls: Array = []
-	for index in range(6):
+	for index in args_list.size():
 		# 对手侧没有记录，按 `Ball_stdSet` 掷一个；我方侧照抄记录里的性格，缺记录时同样掷一次。
 		var nickname := MonsterTraits.NICKNAME_UNSPECIFIED
 		if index >= 3:
@@ -177,8 +177,11 @@ func _start_battle(id: int) -> bool:
 				push_error("原脚本战斗 %d 的被动效果 %d 尚未还原" % [id, effect])
 				return false
 		balls.append(ball)
-	for index in range(3):
+	for index in _story._battle_order.size():
 		_story.progress["monsters"][_story._battle_order[index]]["nickname"] = balls[index + 3]["nickname"]
+	# 空位只占战场槽位，不参与性格抽取和存档绑定。
+	while balls.size() < 6:
+		balls.append({})
 	_story.combat = Battle.new(balls.slice(0, 3), balls.slice(3, 6), _story._random)
 	_story.combat.catalog = catalog
 	_story.combat.bind_party(_story.progress, _story._battle_order)
@@ -242,14 +245,11 @@ func complete_battle(id: int, settlement: RefCounted = null) -> bool:
 		grant = BattleSettlementModel.create(_story.combat, _story.progress, _story._gameplay(), _story._random)
 		if grant == null:
 			return false
-	var party: Array[Dictionary] = _story.combat.balls.slice(3, 6)
 	var already_settled: bool = grant is BattleSettlementModel and grant.applied
 	var trigger: int = _post_battle_trigger()
-	if not already_settled and (_story.combat.result == "won" or \
-			(_story.combat.result == "lost" and trigger == Trigger.BATTLE_RETURNED_ALT)):
-		_story.combat.commit_party_vitals()
 	if _story.combat.result == "won":
 		if not already_settled:
+			_story.combat.commit_party_vitals()
 			apply_battle_settlement(grant)
 		# 原生 `Battle_Win_mKeyPressed` 的子状态 2：只有 `EvtData.step_kind ∈ {7, 8}`（战斗之后那个
 		# 事件的触发器是 7／8）才把「已打回来」标志置 1，其余触发器直接
@@ -263,9 +263,7 @@ func complete_battle(id: int, settlement: RefCounted = null) -> bool:
 	if _story.combat.result == "lost" and trigger == Trigger.BATTLE_RETURNED_ALT:
 		# 原生 `Battle_Position_mRun` 末尾：只有 `EvtData.step_kind == 8` 才
 		# `Param_ballFULL(0)` ＋ 置标志，也就是这一场允许打输（队伍回满后剧情继续）。
-		for index: int in range(3):
-			_story.progress["monsters"][_story._battle_order[index]]["hp"] = party[index]["max_hp"]
-			_story.progress["monsters"][_story._battle_order[index]]["sp"] = party[index]["max_sp"]
+		_story.combat.commit_party_vitals(true)
 		_story._party.restore_downed_monsters()
 		_story.trace.append("Battle_Position:全队HP=0→Param_ballFULL(0)→evt trigger8 flag")
 		_story._battle_returned = true
