@@ -611,6 +611,26 @@ func test_invalid_request_emits_one_failure() -> void:
 	client.free()
 
 
+func test_send_only_never_shows_busy_or_delivers_response() -> void:
+	var client := Client.new()
+	client.base_url = "http://127.0.0.1:1"
+	add_child_autofree(client)
+	var activity: Array = []
+	var responses: Array = []
+	client.busy_changed.connect(func(active: bool) -> void: activity.append(active))
+	client.response_received.connect(func(operation: String, _status: int, _payload: Variant) -> void:
+		responses.append(operation))
+	for result: int in [HTTPRequest.RESULT_SUCCESS, HTTPRequest.RESULT_TIMEOUT]:
+		assert_true(client.request_json("island-progress", HTTPClient.METHOD_POST,
+			"/island/progress", {}, "a".repeat(32), "", "b".repeat(32), true))
+		var request: HTTPRequest = client.get_child(-1)
+		request.cancel_request()
+		request.request_completed.emit(result, 200, PackedStringArray(), "invalid".to_utf8_buffer())
+		assert_true(request.is_queued_for_deletion())
+	assert_true(activity.is_empty())
+	assert_true(responses.is_empty())
+
+
 func test_request_activity_stays_busy_across_chained_responses() -> void:
 	var client: Client = Client.new()
 	client.base_url = Client.load_service_config("user://absent-service-config.tres", Entry.DEFAULT_SERVICE_CONFIG_PATH).url

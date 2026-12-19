@@ -4114,10 +4114,6 @@ func island_progress_snapshot(saved: Dictionary) -> Dictionary:
 	return Story.with_saved_location(story.save_snapshot(), saved)
 
 
-func finish_island_progress(points: int) -> void:
-	story.progress["parameter"]["standardProgressPoints"] = points
-
-
 ## 野外输入层开关；经验加成计时仍按原有规则推进。
 func set_focused(value: bool) -> void:
 	focused = value

@@ -316,8 +316,8 @@ that field remain supported.
 `POST /island/progress` takes an island ID and map 97–121, plus
 `Idempotency-Key` and `X-Service-Id`. It records a win for the requesting
 player: 5 points on their own island, 7 on another, capped at 99000. The
-client saves the intent before sending and applies the returned points after
-the matching receipt; reconnecting to the same service replays the same ID.
+client reports each win in the background and ignores the response. The server
+calculates the points.
 Repeated requests never grant twice, and a replay returns the latest server
 points. The service trusts client-reported wins; the original server's other
 possible awards are unknown.

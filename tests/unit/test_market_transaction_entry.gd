@@ -7,7 +7,6 @@ const Transaction = preload("res://game/save/market_transaction/market_transacti
 const MailTransaction = preload("res://game/save/mail_transaction/mail_transaction.gd")
 const BattleTransaction = preload("res://game/save/battle_transaction/battle_transaction.gd")
 const IslandBoxTransaction = preload("res://game/save/island_box_transaction/island_box_transaction.gd")
-const IslandProgressTransaction = preload("res://game/save/island_progress_transaction/island_progress_transaction.gd")
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
 const PrimeViewScene = preload("res://game/prime/startup/prime_view/prime_view.tscn")
@@ -94,7 +93,7 @@ func _receipt(pending: Dictionary, result: Dictionary) -> Dictionary:
 
 func test_network_entry_reports_pending_transactions_without_replay() -> void:
 	for key: String in [Transaction.KEY, MailTransaction.KEY, BattleTransaction.KEY,
-			IslandBoxTransaction.KEY, IslandProgressTransaction.KEY]:
+			IslandBoxTransaction.KEY]:
 		var store: FixtureStore = FixtureStore.new()
 		store.progress = Story.initial_progress(0, 2)
 		store.progress[key] = {"id": "preserve"}

@@ -9,7 +9,6 @@ const IslandRulesConfig = preload(
 	"res://game/field/runtime/story_runtime/island_rules/island_rules.gd")
 const IslandRuntime = preload("res://game/prime/network/island_runtime/island_runtime.gd")
 const IslandId = preload("res://game/prime/network/island_id/island_id.gd")
-const IslandProgress = preload("res://game/save/island_progress_transaction/island_progress_transaction.gd")
 const TargetView = preload("res://game/prime/pages/island_target_view/island_target_view.gd")
 const FavoriteView = preload("res://game/prime/pages/island_favorite_view/island_favorite_view.gd")
 const TouchNumberPad = preload("res://engine/ui/touch_number_pad/touch_number_pad.gd")
@@ -57,16 +56,12 @@ class IslandEntry extends "res://game/prime/entry/entry.gd":
 
 class ProgressField extends Node2D:
 	var frozen := false
-	var points := -1
 
 	func set_island_box_pending(value: bool) -> void:
 		frozen = value
 
 	func island_progress_snapshot(saved: Dictionary) -> Dictionary:
 		return saved.duplicate(true)
-
-	func finish_island_progress(value: int) -> void:
-		points = value
 
 
 class ProgressClient extends Node:
@@ -76,10 +71,10 @@ class ProgressClient extends Node:
 	var base_url := "test"
 
 	func request_json(operation: String, method: int, path: String, body: Dictionary = {},
-			key: String = "", _encoded: String = "", service_id: String = "") -> bool:
+			key: String = "", _encoded: String = "", service_id: String = "", send_only := false) -> bool:
 		last_method = method
 		requests.append({"operation": operation, "path": path, "body": body,
-			"key": key, "service_id": service_id})
+			"key": key, "service_id": service_id, "send_only": send_only})
 		return true
 
 
@@ -97,114 +92,46 @@ func test_island_progress_missing_visit_reports_without_leaving_field() -> void:
 	entry._on_island_progress_requested(109)
 	assert_push_error("缺少未知岛访问身份")
 	assert_false(entry.field_returned)
-	assert_true(field.frozen)
+	assert_false(field.frozen)
+	assert_eq(entry._network_timeout_message, "")
 	assert_true(client.requests.is_empty())
 	assert_eq(entry._runtime.warning_kind, 0)
-	assert_false(store.progress.has(IslandProgress.KEY))
 	entry.free()
 	field.free()
 	client.free()
 
 
-func test_island_progress_journal_survives_lost_reply_and_replays() -> void:
+func test_island_progress_reports_each_win_without_pausing_or_waiting() -> void:
 	var store := IslandStore.new()
 	store.progress["networkId"] = MY_ID
-	store.progress["islandVisit"] = {"island_id": THEIR_ID, "service_id": "a".repeat(32)}
+	var original := store.progress.duplicate(true)
 	var entry := IslandEntry.new()
 	var field := ProgressField.new()
 	var client := ProgressClient.new()
 	entry._save_store = store
-	entry._runtime = Context.new()
 	entry._field = field
 	entry._field_slot = 0
 	entry._service_client = client
-	entry._on_island_progress_requested(109)
-	assert_true(field.frozen)
-	assert_true(store.progress.has(IslandProgress.KEY))
-	var pending: Dictionary = store.progress[IslandProgress.KEY].duplicate(true)
-	assert_eq(client.requests[0].operation, "island-progress-health")
 	entry._service_island_id = MY_ID
-	entry._service_slot = 0
-	entry._authenticated_id = MY_ID
-	entry._authenticated_service = "test"
-	entry._on_service_response("island-progress-health", 200,
-		{"island_progress_transactions": true, "service_id": pending.service_id})
-	assert_eq(client.requests[1].key, pending.id)
-	assert_eq(client.requests[1].body, {"island_id": THEIR_ID, "map": 109})
-	# 回执丢失后进程重启：日志仍在，恢复必须重发原事务号。
-	entry._island_progress_live = false
-	entry._island_progress_recovering = true
-	entry._island_progress_inflight = false
-	entry._send_island_progress()
-	assert_eq(client.requests[2].key, pending.id)
-	var receipt := {"transaction_id": pending.id, "service_id": pending.service_id,
-		"result": {"island_id": THEIR_ID, "map": 109, "award": 7, "standard_points": 8700}}
-	var wrong_receipt := receipt.duplicate(true)
-	wrong_receipt["service_id"] = "b".repeat(32)
-	assert_false(IslandProgress.receipt_matches(pending, 200, wrong_receipt))
-	assert_false(IslandProgress.receipt_matches(pending, 0, receipt))
-	entry._on_service_response("island-progress", 200, receipt)
-	assert_false(store.progress.has(IslandProgress.KEY))
-	assert_eq(store.progress.parameter.standardProgressPoints, 8700)
-	assert_eq(Story.standard_progress(8700).level, 30)
-	entry._field = null
+	entry._current_island_username = MY_ID
+	entry._current_island_id = THEIR_ID
+	entry._current_island_service_id = "a".repeat(32)
+	for map_id: int in [109, 110]:
+		entry._on_island_progress_requested(map_id)
+		assert_false(field.frozen)
+		var sent: Dictionary = client.requests.back()
+		assert_true(sent.send_only)
+		assert_eq(sent.operation, "island-progress")
+		assert_eq(sent.path, "/island/progress")
+		assert_eq(sent.body, {"island_id": THEIR_ID, "map": map_id})
+		assert_eq(sent.service_id, entry._current_island_service_id)
+	assert_eq(client.requests.size(), 2)
+	assert_ne(client.requests[0].key, client.requests[1].key)
+	assert_eq(store.progress, original)
+	assert_true(entry._pending_service_action.is_empty())
 	entry.free()
 	field.free()
 	client.free()
-
-
-func test_island_progress_invalid_receipt_preserves_live_state() -> void:
-	var store: IslandStore = IslandStore.new()
-	store.progress["networkId"] = MY_ID
-	store.progress[IslandProgress.KEY] = {"version": 1, "id": "b".repeat(32),
-		"service_id": "a".repeat(32), "username": MY_ID, "island_id": MY_ID, "map": 97}
-	var entry: IslandEntry = IslandEntry.new()
-	var field: ProgressField = ProgressField.new()
-	var client: ProgressClient = ProgressClient.new()
-	field.frozen = true
-	entry._save_store = store
-	entry._runtime = Context.new()
-	entry._field = field
-	entry._service_client = client
-	entry._island_progress_live = true
-	entry._island_progress_inflight = true
-	entry._pending_service_action = {"action": "island-progress", "slot": 0}
-	entry._on_service_response("island-progress", 0, {"error": "timeout"})
-	assert_push_error("未知岛结算回执无法确认")
-	assert_true(entry._island_progress_inflight and field.frozen)
-	assert_false(entry.field_returned)
-	assert_true(store.progress.has(IslandProgress.KEY))
-	assert_true(client.requests.is_empty())
-	assert_eq(entry._runtime.warning_kind, 0)
-	entry.free()
-	field.free()
-	client.free()
-
-
-func test_island_progress_applies_matching_receipt_to_live_field() -> void:
-	var store := IslandStore.new()
-	store.progress["networkId"] = MY_ID
-	var pending := {"version": 1, "id": "b".repeat(32), "service_id": "a".repeat(32),
-		"username": MY_ID, "island_id": MY_ID, "map": 97}
-	store.progress[IslandProgress.KEY] = pending
-	var entry := IslandEntry.new()
-	var field := ProgressField.new()
-	field.frozen = true
-	entry._save_store = store
-	entry._field = field
-	entry._island_progress_live = true
-	entry._island_progress_inflight = true
-	entry._pending_service_action = {"action": "island-progress", "slot": 0}
-	var receipt := {"transaction_id": pending.id, "service_id": pending.service_id,
-		"result": {"island_id": MY_ID, "map": 97, "award": 5, "standard_points": 20}}
-	entry._on_service_response("island-progress", 200, receipt)
-	assert_false(store.progress.has(IslandProgress.KEY))
-	assert_eq(store.progress.parameter.standardProgressPoints, 20)
-	assert_eq(field.points, 20)
-	assert_false(field.frozen)
-	entry._field = null
-	entry.free()
-	field.free()
 
 
 func test_enter_island_requires_saved_state_and_no_pending_market_transaction() -> void:

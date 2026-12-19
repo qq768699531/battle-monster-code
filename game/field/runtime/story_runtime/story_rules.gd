@@ -157,7 +157,7 @@ static func normalize_integer_types(value: Variant) -> Variant:
 
 ## 多条记录并存时，按入口原有的提示优先级取第一条。挑战进度本身不是未决交易。
 static func pending_transaction_key(progress: Dictionary) -> String:
-	for key: String in [MarketTransaction.KEY, IslandBoxTransaction.KEY, IslandProgressTransaction.KEY,
+	for key: String in [MarketTransaction.KEY, IslandBoxTransaction.KEY,
 			BattleTransaction.KEY, MailTransaction.KEY]:
 		if progress.has(key):
 			return key
@@ -235,13 +235,6 @@ static func validate_progress(value: Variant, slot: int) -> bool:
 		if not visit is Dictionary or not visit.get("island_id") is String or \
 				not IslandId.is_valid(visit.island_id) or \
 				not IslandProgressTransaction._hex(visit.get("service_id")):
-			return false
-	if p.has(IslandProgressTransaction.KEY):
-		var island_progress: Variant = p[IslandProgressTransaction.KEY]
-		if not IslandProgressTransaction.valid(island_progress) or \
-				island_progress.username != p.get("networkId") or \
-				p.has(MailTransaction.KEY) or p.has(MarketTransaction.KEY) or \
-				p.has(IslandBoxTransaction.KEY) or p.has(BattleTransaction.KEY):
 			return false
 	if p.has(MailTransaction.KEY):
 		var mail: Variant = p[MailTransaction.KEY]

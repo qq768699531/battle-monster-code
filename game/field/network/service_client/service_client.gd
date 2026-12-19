@@ -1,14 +1,14 @@
 class_name ServiceClient
 extends Node
 ## 兼容服务客户端，不代表原版在线协议；远程服务使用 HTTPS。
-## busy_changed 覆盖所有在途请求；回包交给宿主后才更新，认证／重试接续请求不会闪收提示框。
+## busy_changed 只跟踪需要回包的请求；回包交给宿主后才更新，认证／重试接续请求不会闪收提示框。
 
 signal response_received(operation: String, status: int, payload: Variant)
 signal busy_changed(active: bool)
 
 const MAX_RESPONSE_BYTES := 1_048_576
 ## Web 导出里 `HTTPRequest.timeout` 不一定生效（浏览器把请求挂住时不会回来），
-## 所以每个请求另起一个 `SceneTreeTimer` 看门狗：到点取消并回一个超时错误，
+## 所以每个请求另起一个 `SceneTreeTimer` 看门狗：到点取消，前台请求还要回一个超时错误，
 ## 否则 `network_request_pending` 永远挂着，网络页整页不再接受输入。
 const REQUEST_TIMEOUT_SECONDS := 8.0
 
@@ -87,7 +87,7 @@ func _exit_tree() -> void:
 
 func request_json(operation: String, method: int, path: String,
 		payload: Dictionary = {}, idempotency_key: String = "",
-		encoded_payload: String = "", service_id: String = "") -> bool:
+		encoded_payload: String = "", service_id: String = "", send_only := false) -> bool:
 	var encoded_valid := true
 	if not encoded_payload.is_empty():
 		var parser := JSON.new()
@@ -101,6 +101,8 @@ func request_json(operation: String, method: int, path: String,
 			(not service_id.is_empty() and (service_id.length() != 32 or \
 			not service_id.is_valid_hex_number(false) or service_id.to_lower() != service_id)):
 		push_error("Invalid service operation or path.")
+		if send_only:
+			return false
 		response_received.emit(operation, 0, {
 			"error": "invalid_request", "message": "服务请求参数无效。",
 		})
@@ -114,11 +116,16 @@ func request_json(operation: String, method: int, path: String,
 	request.max_redirects = 0
 	add_child(request)
 	var instance_id := request.get_instance_id()
-	_requests[instance_id] = operation
-	_sync_busy()
-	request.request_completed.connect(_on_request_completed.bind(request),
-		CONNECT_ONE_SHOT)
-	_watch_timeout(instance_id, request, timeout)
+	if send_only:
+		# 后台上报不进入等待窗口，也不解析响应。Web 上即使没有回调也要释放请求。
+		request.request_completed.connect(request.queue_free.unbind(4), CONNECT_ONE_SHOT)
+		get_tree().create_timer(timeout, true, false, true).timeout.connect(request.queue_free)
+	else:
+		_requests[instance_id] = operation
+		_sync_busy()
+		request.request_completed.connect(_on_request_completed.bind(request),
+			CONNECT_ONE_SHOT)
+		_watch_timeout(instance_id, request, timeout)
 	var headers := PackedStringArray(["Accept: application/json"])
 	if not idempotency_key.is_empty():
 		headers.append("Idempotency-Key: " + idempotency_key)
@@ -137,6 +144,8 @@ func request_json(operation: String, method: int, path: String,
 		_requests.erase(instance_id)
 		request.queue_free()
 		push_error("Could not send service request: %s" % error_string(error))
+		if send_only:
+			return false
 		# 发送失败也要回一次：否则宿主的 `network_request_pending` 永远不落（Web 上尤其致命）。
 		response_received.emit(operation, 0, {
 			"error": "request_failed",
