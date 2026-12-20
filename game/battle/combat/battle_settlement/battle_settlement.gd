@@ -53,6 +53,9 @@ var gain_frames := 0
 var items: Array[Dictionary] = []
 ## 胜利初始化按原版顺序产生的被动事件，允许同名技能重复入栈。
 var passive_notices: Array[Dictionary] = []
+## Battle_Win_mRun 在战后恢复完毕后检查三只存活队员的最低饱食度，低于 20 只提示一次。
+const LOW_FOOD_LIMIT := 20
+var minimum_food := ItemEffect.FOOD_MAX
 var applied := false
 var _restore_party := false
 ## 结果页六格属性经验（原生 `BattleData + 10..15`，一格一个属性，下标见 `MonsterAttribute`）。
@@ -561,6 +564,8 @@ func apply(progress: Dictionary, add_item: Callable = Callable(), emit_gain: Cal
 					int(member.get("hp", details.ball.max_hp)) + int(int(details.ball.max_hp) * heal / 100))
 			if bool(row.get("sp_full", false)):
 				member.sp = int(details.ball.max_sp)
+		if row.survived or (_restore_party and known):
+			minimum_food = mini(minimum_food, int(member.food))
 	for item: Dictionary in items:
 		var item_id: int = int(item.id)
 		var count: int = int(item.count)

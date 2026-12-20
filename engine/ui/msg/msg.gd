@@ -28,6 +28,7 @@ enum Id {
 	GUILD_GRADE_UP_PREFIX = 15, ## 公会等级
 	GUILD_GRADE_UP_SUFFIX = 16, ## 上升了
 	GUILD_RANK_UP = 17,       ## 公会排名上升了
+	LOW_FOOD = 18,            ## 有饥饿度在%d以下的精灵.
 	## 相性伤害增减（`Param_dmg2BASIC` 的 `0x79056`：本次伤害 `v25 > 0`、
 	## 相性有利 `v45 == 1` 推 407、不利 `v44 == 1` 推 408）。
 	DAMAGE_ADVANTAGE = 407,    ## 属性相克导致技能伤害上升

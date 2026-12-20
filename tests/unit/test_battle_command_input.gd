@@ -585,6 +585,42 @@ func test_poison_death_enters_return_before_selecting_next_actor() -> void:
 	assert_true(page._selection_pending)
 
 
+func test_low_food_notice_after_win() -> void:
+	var old_stack: Node = MessageStack.active
+	var notices := NoticeCapture.new()
+	add_child_autofree(notices)
+	MessageStack.active = notices
+	for food in [25, 24, 8, 3]:
+		notices.messages.clear()
+		var model := Battle.new([_ball(0), _ball(13), _ball(49)],
+			[_ball(49), _ball(62), _ball(86)], func(limit: int) -> int: return limit - 1)
+		model.balls[4].hp = 0
+		var page := _target_selection_page(model, ActionsScene.instantiate())
+		page._assets = AssetCatalog
+		page._presentation = Presentation.new(AssetCatalog)
+		var progress := Story.initial_progress(0, 2)
+		progress.monsters.clear()
+		progress.partyOrder = [0, 1, 2]
+		for slot in 3:
+			var species: int = model.balls[slot + 3].species
+			progress.monsters.append({"nativeArguments": [species, 50, 0, -1, 0],
+				"level": 50, "species": species, "nickname": 0, "food": [mini(25, food + 3), 0, food][slot]})
+		page._progress = progress
+		page.settlement_ready.connect(func(result: RefCounted) -> void:
+			result.apply(progress, Callable(), func(_kind: String, _effect: Dictionary) -> void: pass))
+		assert_true(page._prepare_settlement())
+		page.phase = "result"
+		page._result_opened = true
+		page._result_display_finished()
+		page._result_display_finished()
+		var expected: Array = []
+		if food < 25:
+			expected.append(AssetCatalog.text_message(Msg.SOURCE, Msg.Id.LOW_FOOD) % maxi(0, food - 5))
+		assert_eq(notices.messages, expected, "只提示存活队员结算后的最低饱食度")
+		page.queue_free()
+	MessageStack.active = old_stack
+
+
 func test_passive_settlement_notices_remain_in_global_stack() -> void:
 	var old_stack: Node = MessageStack.active
 	var notices := NoticeCapture.new()

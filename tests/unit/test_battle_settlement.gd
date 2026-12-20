@@ -213,12 +213,14 @@ func test_win_modes_respect_survival_food_and_recovery() -> void:
 		battle.balls[3].sp = 0
 		battle.balls[4].hp = 0
 		battle.balls[4].passives[56] = 100
+		progress.monsters[1].food = 7
 		battle.commit_party_vitals()
 		var result := Settlement.create(battle, progress, catalog, _quiet)
 		result.apply(progress)
 		var alive: Dictionary = progress.monsters[0]
 		var down: Dictionary = progress.monsters[1]
-		assert_eq([down.experience, down.food, down.feel], [0, 100, 0])
+		assert_eq([down.experience, down.food, down.feel], [0, 7, 0])
+		assert_eq(result.minimum_food, 95 if kind == Battle.Kind.STANDARD else 7, "回满后再检查饱食度")
 		assert_eq(alive.food, 95 if kind in [Battle.Kind.STANDARD, Battle.Kind.GUILD] else 100)
 		assert_gt(alive.feel, 0)
 		assert_gt(progress.monsters[2].experience, 0, "第二槽倒下不影响第三槽")

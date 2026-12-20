@@ -660,6 +660,8 @@ func _result_display_finished() -> void:
 	for notice: Dictionary in settlement.passive_notices:
 		_say_effect_activated(int(notice.owner), int(notice.effect))
 	settlement_ready.emit(settlement)
+	if settlement.applied and settlement.minimum_food < Settlement.LOW_FOOD_LIMIT:
+		MessageStack.say_record(Msg.Id.LOW_FOOD, [settlement.minimum_food])
 
 
 func _command_buttons() -> void:
