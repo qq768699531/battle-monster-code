@@ -484,6 +484,7 @@ func test_network_battle_builds_isolated_parties_and_rejects_bad_records() -> vo
 	var member := {"species": 49, "level": 5, "nativeArguments": [49, 5, 0, -1, 0],
 		"nickname": 0, "hp": 1, "sp": 1}
 	var progress := {"monsters": [member], "partyOrder": [0], "parameter": {"level": 5}}
+	progress.parameter["development"] = {"growth": [4, 4, 4, 4, 4, 4]}
 	var result := NetworkBattleSetup.create(CATALOG, progress, [member], Battle.Kind.QUICK,
 		func(_limit: int) -> int: return 0)
 	assert_true(result.ok, str(result.get("error", "")))
@@ -493,6 +494,9 @@ func test_network_battle_builds_isolated_parties_and_rejects_bad_records() -> vo
 		assert_eq(member.hp, 1, "准备战斗不修改原存档")
 		assert_true(result.battle.balls[1].is_empty())
 		assert_eq(result.battle.kind, Battle.Kind.QUICK)
+		var expected := Battle.make_ball(CATALOG, [49, 5, 4, 0, 0, 0, 0, 0, -1, -1], 0)
+		assert_eq(result.battle.balls[3].stats, expected.stats)
+		assert_ne(result.battle.balls[0].stats, expected.stats, "对手不套用己方流派")
 	assert_false(NetworkBattleSetup.create(CATALOG, progress, [], Battle.Kind.QUICK, Callable()).ok)
 	var invalid := member.duplicate(true)
 	invalid.passiveSlots = [[9999, 1], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]

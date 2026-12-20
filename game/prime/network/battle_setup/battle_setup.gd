@@ -35,7 +35,7 @@ static func create(catalog: GameplayData, progress: Dictionary, opponent: Varian
 			return {"ok": false, "error": "出战队伍的存档下标无效。"}
 		seen[index] = true
 		party_records.append(members[index])
-	var party := _build_side(catalog, party_records)
+	var party := _build_side(catalog, party_records, parameter)
 	if not party.ok:
 		return party
 	var enemies := _build_side(catalog, opponent)
@@ -50,9 +50,9 @@ static func create(catalog: GameplayData, progress: Dictionary, opponent: Varian
 	return {"ok": true, "battle": model}
 
 
-static func _build_side(catalog: GameplayData, records: Array) -> Dictionary:
+static func _build_side(catalog: GameplayData, records: Array, parameter: Dictionary = {}) -> Dictionary:
 	var balls: Array = []
-	var temporary_progress := {"monsters": records}
+	var temporary_progress := {"monsters": records, "parameter": parameter}
 	for index in records.size():
 		var member: Variant = records[index]
 		if not Story.valid_monster(member) or int(member.level) == 0:

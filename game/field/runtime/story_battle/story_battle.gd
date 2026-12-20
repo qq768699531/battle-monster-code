@@ -21,7 +21,7 @@ func release() -> void:
 
 
 func make_ball(catalog: GameplayData, args: Array, nickname: int, passive_slots: Array = []) -> Dictionary:
-	return Battle.make_ball(catalog, args, nickname, passive_slots)
+	return Battle.make_ball(catalog, args, nickname, passive_slots, _story.progress.get("parameter", {}))
 
 
 ## 结算窗口的 `items` 阶段（`Battle_Win_mRun@0x322F0:173-191` 进入子状态 2）：这时经验与金币
@@ -164,7 +164,8 @@ func _start_battle(id: int) -> bool:
 		if index >= 3:
 			member_slots = Battle.member_passive_slots(
 				_story.progress["monsters"][_story._battle_order[index - 3]])
-		var ball := Battle.make_ball(catalog, args_list[index], nickname, member_slots)
+		var parameter: Dictionary = _story.progress.get("parameter", {}) if index >= 3 else {}
+		var ball := Battle.make_ball(catalog, args_list[index], nickname, member_slots, parameter)
 		if not BattleActionProfile.has(int(ball["species"])) or not \
 				ball["passives"].all(func(_n: Variant) -> bool: return _n is int):
 			push_error("原脚本战斗 %d 的物种 %d 缺少动作分段" % [id, int(ball["species"])])

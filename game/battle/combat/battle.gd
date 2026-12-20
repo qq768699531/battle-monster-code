@@ -247,7 +247,7 @@ static func member_passive_slots(member: Dictionary) -> Array:
 ## 存档成员和各类战斗共用同一组 Ball_stdSet 参数；强化等级独立于普通等级和觉醒档。
 static func member_constructor_arguments(member: Dictionary) -> Array:
 	var args: Array = member["nativeArguments"]
-	return [args[0], args[1], -1, int(member["brainCurrent"]), 0, args[2], 0, 0, args[3], -1]
+	return [args[0], args[1], -1, int(member["brainCurrent"]), int(member.get("feel", 0)), args[2], 0, 0, args[3], -1]
 
 
 static func passive_slot_table(args: Array, slots: Array) -> Array:
@@ -271,7 +271,7 @@ static func passive_slot_table(args: Array, slots: Array) -> Array:
 
 ## `Param_passiveSet`：把 0–5 槽重算成 66 项效果表，只算等级 > 0 的槽，同效果累加。
 static func make_ball(catalog: GameplayData, args: Array, nickname: int,
-		passive_slots: Array = []) -> Dictionary:
+		passive_slots: Array = [], parameter: Dictionary = {}) -> Dictionary:
 	# 原生对 `nickname_code` 是「照存 + 消费方回落」（`Ball_stdNickAbils` 越界取第 0 行、
 	# `Ball_stdNickText` 越界返回空串），所以越界正数照存不报错。负值本该由 `Ball_stdSet`
 	# 换成掷出的 0..6（`nickname_or_roll`），走到这里说明构造方漏了那一步：回落第 0 行并报一次错。
@@ -301,8 +301,16 @@ static func make_ball(catalog: GameplayData, args: Array, nickname: int,
 	if awakening == 3:
 		extra = int(awakening_value / 100)
 	var growth_level := growth
+	# Ball_stdBasic：负数表示沿用对应属性的流派等级。没有主角数据的独立构造使用初始等级。
 	if growth < 0:
+		var levels: Variant = parameter.get("development", {}).get("growth")
+		var attribute := int(species.attribute_group) - 1
 		growth_level = 1
+		if levels is Array and attribute >= 0 and attribute < levels.size() and levels[attribute] is int:
+			growth_level = int(levels[attribute])
+			# 战斗中觉醒重算也要沿用本场的流派等级。
+			args = args.duplicate()
+			args[2] = growth_level
 	var stats: Array[int] = [
 		2 * (int(int(ability[0]) / 2) +
 			2 * (extra + growth_level + int(attributes[0]) +

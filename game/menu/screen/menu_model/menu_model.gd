@@ -512,7 +512,7 @@ static func native_member_details(progress: Dictionary, catalog: GameplayData, i
 			Story.migrate_legacy_monster(projected_member)
 			ball = Battle.make_ball(catalog,
 				Battle.member_constructor_arguments(projected_member), member["nickname"],
-				Battle.member_passive_slots(member))
+				Battle.member_passive_slots(member), progress.get("parameter", {}))
 		else:
 			unavailable = "原属性资源不可用：%s；未生成替代数值。" % resource_error
 	var hp: Variant = member.get("hp")

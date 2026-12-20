@@ -271,10 +271,6 @@ static func battle_entry(story: RefCounted, contacted: Dictionary) -> RefCounted
 		var ball: Dictionary
 		if details.ball != null:
 			ball = details.ball.duplicate(true)
-			if known_mastery:
-				var args: Array = ball.native_arguments.duplicate()
-				args[2] = int(mastery[int(ball.attribute)])
-				ball = Battle.make_ball(catalog, args, int(ball.nickname), ball.passive_slots)
 			if member.get("hp") != null:
 				ball.hp = member.hp
 			else:

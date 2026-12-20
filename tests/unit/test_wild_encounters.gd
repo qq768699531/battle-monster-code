@@ -179,6 +179,7 @@ func test_mixed_passives_survive_wild_rebuild_and_settlement() -> void:
 	if catalog.passive(enemy_skill) == null:
 		catalog.passives.append(Fixtures.passive({"id": enemy_skill, "effect": 1, "base": 10}))
 	story.progress.parameter["moneyBalance"] = 400
+	story.progress.parameter.development.growth = [2, 3, 4, 5, 6, 7]
 	story.progress["inventory"] = {"4180": 1, "4181": 1}
 	story.progress.monsters = [{"species": 49, "nativeArguments": [49, 10, 0, -1, 0],
 		"nickname": 0, "hp": 40, "sp": 1, "experience": 0}]
@@ -194,6 +195,11 @@ func test_mixed_passives_survive_wild_rebuild_and_settlement() -> void:
 	var member: Dictionary = battle.balls[3]
 	assert_eq(member.passive_slots.slice(0, 2), [[180, 1], [181, 1]], "重建后保留合成槽")
 	assert_eq([member.passives[20], member.passives[23]], [50, 25], "战斗效果表保留两个技能")
+	var field: Dictionary = Menu.native_member_details(story.progress, catalog, 0).ball
+	var expected := Battle.make_ball(catalog, [49, 10, 2 + int(member.attribute), 0, 0, 0, 0, 0, -1, -1],
+		0, member.passive_slots)
+	assert_eq(field.stats, expected.stats, "野外面板按对应属性的流派等级计算六项数值")
+	assert_eq([member.stats, member.max_hp, member.max_sp], [field.stats, field.max_hp, field.max_sp])
 	var without := Battle.make_ball(catalog, member.native_arguments, int(member.nickname))
 	assert_true(member.max_hp > without.max_hp, "生命上限被动实际改变战斗数值")
 	var settlement: BattleSettlement = Settlement.create(battle, story.progress, catalog, func(limit: int) -> int: return limit - 1)
