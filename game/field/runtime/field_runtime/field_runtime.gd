@@ -3947,7 +3947,7 @@ func _battle_completed(outcome: Dictionary) -> void:
 			_back_to_title()
 			return
 		if settled == null or not settled.applied:
-			story.combat.commit_party_vitals(guild_battle_kind != 0)
+			story.combat.commit_party_vitals()
 			_apply_settlement(outcome)
 		# 原生 `Battle_Win_mRun` 只对 `kind == 3` 结算名次（`guild_code > 1` 时自减）。
 		if guild_battle_kind != 0:
@@ -4056,7 +4056,7 @@ func _apply_settlement(outcome: Dictionary) -> void:
 func _battle_settlement_ready(settlement: RefCounted) -> void:
 	if settlement == null or settlement.applied or story == null or story.progress.is_empty():
 		return
-	story.combat.commit_party_vitals(guild_battle_kind != 0)
+	story.combat.commit_party_vitals()
 	_apply_settlement({"settlement": settlement})
 
 

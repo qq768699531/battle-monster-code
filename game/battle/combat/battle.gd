@@ -12,8 +12,11 @@ const DropTables = preload("res://game/battle/combat/battle_drop_tables/battle_d
 const CaptureBall = preload("res://game/inventory/capture_ball/capture_ball.gd")
 const MemberState = preload("res://game/monsters/battle_member_state/battle_member_state.gd")
 
-## `Game_Ready_Battle_mRun` 的联网战斗类型；普通战斗不需要指定类型。
-enum Kind { STANDARD = 0, QUICK = 5, RANKED = 6, FRIENDLY = 7, CHALLENGE = 8, REMATCH = 9 }
+## BattleData 的战斗类型，公会与联网战胜利后由 Battle_Win_mRun 回满队伍。
+enum Kind {
+	STANDARD = 0, GUILD = 3, GUILD_EVENT = 4,
+	QUICK = 5, RANKED = 6, FRIENDLY = 7, CHALLENGE = 8, REMATCH = 9,
+}
 
 ## 战斗里真正会被读到的被动效果编号。原生把效果号当 `extended_state + 468 + 编号` 的字节下标
 ## （`Param_passiveSet` 一次写 66 字节），读取点：
@@ -415,7 +418,7 @@ func bind_party(progress: Dictionary, order: Array) -> void:
 		MemberState.bind(balls[slot + ENEMY_SLOTS], progress.monsters[int(order[slot])])
 
 
-## 普通战斗写回当前 HP／SP；公会战胜利恢复至满值，不保留战斗损耗。
+## 胜利时先写回当前 HP／SP，公会与联网战由结算按最终上限回满。允许败北的流程可直接回满。
 func commit_party_vitals(full := false) -> void:
 	for index in range(ENEMY_SLOTS, balls.size()):
 		var ball: Dictionary = balls[index]

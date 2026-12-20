@@ -202,6 +202,34 @@ func test_network_experience_uses_native_mode_divisor() -> void:
 	assert_eq(Settlement.create(battle, _progress(), catalog, _quiet).rows[0].experience_gain, 200)
 
 
+func test_win_modes_respect_survival_food_and_recovery() -> void:
+	var catalog := Fixtures.battle_catalog()
+	for kind in Battle.Kind.values():
+		var battle := _won_battle(catalog)
+		battle.kind = kind
+		var progress := _progress()
+		battle.bind_party(progress, progress.partyOrder)
+		battle.balls[3].hp = 1
+		battle.balls[3].sp = 0
+		battle.balls[4].hp = 0
+		battle.balls[4].passives[56] = 100
+		battle.commit_party_vitals()
+		var result := Settlement.create(battle, progress, catalog, _quiet)
+		result.apply(progress)
+		var alive: Dictionary = progress.monsters[0]
+		var down: Dictionary = progress.monsters[1]
+		assert_eq([down.experience, down.food, down.feel], [0, 100, 0])
+		assert_eq(alive.food, 95 if kind in [Battle.Kind.STANDARD, Battle.Kind.GUILD] else 100)
+		assert_gt(alive.feel, 0)
+		assert_gt(progress.monsters[2].experience, 0, "第二槽倒下不影响第三槽")
+		if kind == Battle.Kind.STANDARD:
+			assert_eq([alive.hp, alive.sp, down.hp], [1, 0, 0])
+		else:
+			for index in [0, 1]:
+				var details := Menu.native_member_details(progress, catalog, index)
+				assert_eq([details.hp, details.sp], [details.ball.max_hp, details.ball.max_sp])
+
+
 func test_passive_rewards_belong_to_party_members() -> void:
 	var catalog := Fixtures.battle_catalog()
 	var battle := _won_battle(catalog)

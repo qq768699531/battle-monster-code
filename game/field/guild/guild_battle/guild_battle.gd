@@ -24,9 +24,9 @@ const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 ## 状态 5 = 挑战页进（`Field_Guild_Challenge_mKeyPressed` 的
 ## `GameCanvas_SetNext(GAME_STATE_GUILD_BATTLE_5, guild_code)`）；只有 `kind == 3` 的胜利会在
 ## `Battle_Win_mRun` 里把公会码 −1（`wiki\field\guild-pages.md` §3.2）。
-const KIND_CHALLENGE := 3
+const KIND_CHALLENGE := Battle.Kind.GUILD
 ## 状态 6 = 事件脚本 opcode 0x21／33 的公会战，不结算名次。
-const KIND_EVENT := 4
+const KIND_EVENT := Battle.Kind.GUILD_EVENT
 ## `Item_datBasic` 的类型号：28 = `item_guild.dat`（`wiki\data-format\dat-item-guild.md`）。
 const GROUP_TYPE := 28
 ## `Item_datBuff` 按零起始下标读组；`item_guild.dat` 共 98 组。
@@ -152,6 +152,7 @@ static func create_battle(catalog: GameplayData, progress: Dictionary, construct
 		party.append({})
 	var battle: RefCounted = Battle.new(enemies, party, roll)
 	battle.catalog = catalog
+	battle.kind = KIND_CHALLENGE
 	for slot in order.size():
 		var member: Dictionary = progress.monsters[int(order[slot])]
 		member.hp = int(party[slot].hp)

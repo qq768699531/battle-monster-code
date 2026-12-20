@@ -54,6 +54,7 @@ var items: Array[Dictionary] = []
 ## 胜利初始化按原版顺序产生的被动事件，允许同名技能重复入栈。
 var passive_notices: Array[Dictionary] = []
 var applied := false
+var _restore_party := false
 ## 结果页六格属性经验（原生 `BattleData + 10..15`，一格一个属性，下标见 `MonsterAttribute`）。
 ## 原生只有任务完成那一路（`Field_Quest_Complete_SetResult`）写值，
 ## `Battle_Win_SetResult` 只把六格清零，所以纯战斗这里全是 0。
@@ -88,6 +89,7 @@ func _init(drop_tables: DropTables, combat: RefCounted, progress: Dictionary, ca
 		_random = func(limit: int) -> int: return randi_range(0, limit - 1)
 	_event_drop = event_drop
 	_money_before = int(progress.get("parameter", {}).get("moneyBalance", 0))
+	_restore_party = combat.kind >= Battle.Kind.GUILD and combat.kind <= Battle.Kind.REMATCH
 	_build_rows(progress)
 	var gain: int = _base_experience(combat, auto_battle, progress.get("parameter", {}))
 	# 原生普通战斗没有任务那条 `BattleData+16`（`Battle_Win_SetResult` 把六格清零），
@@ -103,9 +105,12 @@ func _init(drop_tables: DropTables, combat: RefCounted, progress: Dictionary, ca
 		if row.kind == "member":
 			# 战斗球先敌方三只再我方三只；结果页第 1 行对应我方第 0 只。
 			var ball_index: int = row_index + 2
-			var bonus: int = 0
-			if ball_index >= 0 and ball_index < combat.balls.size():
-				bonus = int(_passive(combat.balls[ball_index], 23))
+			# Battle_Win_SetResult 只为存活成员填入经验，倒下的队员保留原槽位。
+			var ball: Dictionary = combat.balls[ball_index] if ball_index < combat.balls.size() else {}
+			row["survived"] = not ball.is_empty() and int(MemberState.value(ball, "hp")) > 0
+			if not row.survived:
+				amount = 0
+			var bonus := int(_passive(ball, 23)) if row.survived else 0
 			if bonus > 0:
 				# 原生 `(v15 * v20 + 99) / 100 + v15`：队员经验加成被动。
 				amount = (gain * bonus + 99) / 100 + gain
@@ -146,8 +151,7 @@ func _append_reward_notice(combat: RefCounted, slot: int, effect: int) -> void:
 ## `n4 = 敌方平均等级 − 我方存活队员平均等级`；`n4 > 4` → 心情 +1、饱食 −2；
 ## `−3 ≤ n4 ≤ 4` → 心情 +2、饱食 −5（`n4 == 4` 时 −2）；`n4 < −3` → 心情 +3、饱食 −5。
 ## 玩家的流派（`preferredMastery`）与该队员属性一致时心情再多 +1；`feel_state_code == 3`
-## （觉醒）不再加心情。对战类型 ≥ 10 时才跳过饱食度扣减，
-## 本工程没有这些类型，一律按上表扣。
+## （觉醒）不再加心情。原版无符号判断 (kind - 4) > 5 排除类型 4–9 的饱食度扣减。
 func _build_feel_food(combat: RefCounted, progress: Dictionary) -> void:
 	var enemy_total := 0
 	var enemy_count := 0
@@ -180,11 +184,9 @@ func _build_feel_food(combat: RefCounted, progress: Dictionary) -> void:
 	var preferred := preferred_mastery(progress)
 	for slot in rows.size():
 		var row: Dictionary = rows[slot]
-		if row.kind != "member":
+		if row.kind != "member" or not row.survived:
 			continue
 		var ball: Dictionary = combat.balls[slot + 2]
-		if ball.is_empty():
-			continue
 		var gain := feel_gain
 		if preferred >= 0 and preferred == int(ball.attribute):
 			gain += 1
@@ -192,14 +194,14 @@ func _build_feel_food(combat: RefCounted, progress: Dictionary) -> void:
 		if Battle.is_awakened(ball):
 			actual_gain = 0
 		row["feel_gain"] = actual_gain
-		row["food_loss"] = food_loss
+		row["food_loss"] = 0 if combat.kind >= Battle.Kind.GUILD_EVENT and combat.kind <= Battle.Kind.REMATCH else food_loss
 		# `Battle_Win_SetResult` 的同一条循环里还有两支被动：56（`ext + 524`）按值% 回 HP、
 		# 62（`ext + 530`）掷中则 SP 回满，两者都 `Param_atkPASSIVE` 弹「被动发动」。
 		row["hp_heal"] = int(_passive(ball, 56))
 		row["sp_full"] = _roll(100) < int(_passive(ball, 62))
 
 
-## 原生 `Battle_Win_SetResult` 只给主角与在场队员各发一份经验；不在队伍／已阵亡的成员不显示。
+## 行号对应出战槽，战败队员保留行号，奖励按战斗结束时的存活状态计算。
 func _build_rows(progress: Dictionary) -> void:
 	rows.clear()
 	var parameter: Dictionary = progress.get("parameter", {})
@@ -525,6 +527,8 @@ func apply(progress: Dictionary, add_item: Callable = Callable(), emit_gain: Cal
 		if member_index < 0 or member_index >= monsters.size():
 			continue
 		var member: Dictionary = monsters[member_index]
+		if not row.survived and not _restore_party:
+			continue
 		member.level = int(row.level)
 		member.experience = int(row.experience)
 		# `Ball_stdFood`：饱食度夹到 0–100。`Ball_stdFeel`：心情到 999 且尚未觉醒时走觉醒
@@ -532,7 +536,7 @@ func apply(progress: Dictionary, add_item: Callable = Callable(), emit_gain: Cal
 		member.food = clampi(int(member.get("food", ItemEffect.FOOD_MAX)) - int(row.get("food_loss", 0)),
 			0, ItemEffect.FOOD_MAX)
 		var feel: int = int(member.get("feel", 0)) + int(row.get("feel_gain", 0))
-		var evolved: bool = feel >= ItemEffect.FEEL_MAX and not Battle.record_awakened(member)
+		var evolved: bool = row.survived and feel >= ItemEffect.FEEL_MAX and not Battle.record_awakened(member)
 		if evolved:
 			Battle.awaken_record(member)
 			evolution_requested.emit(int(member.nativeArguments[0]), int(member.get("nickname", 0)))
@@ -545,10 +549,9 @@ func apply(progress: Dictionary, add_item: Callable = Callable(), emit_gain: Cal
 		var known: bool = details.get("ok", false) and details.get("ball") != null
 		# 觉醒同 `Ball_stdBasic` 之后的两句 `Ball_stdHP(ball, 0, 100)`／`Ball_stdSP(ball, 0, 100)`：
 		# HP／SP 按新物种的上限回满（`member.get("hp") != null` 才表示记录里存过当前值）。
-		if evolved and known and member.get("hp") != null:
-			member.hp = int(details.ball.max_hp)
-			member.sp = int(details.ball.max_sp)
-		elif int(row.level) != int(row.start_level) and known:
+		# Battle_Win_mRun 在公会与联网战发完经验后调用 Param_ballFULL(0)，包括倒下的队员。
+		if known and (_restore_party or int(row.level) != int(row.start_level) or
+				(evolved and member.get("hp") != null)):
 			member.hp = int(details.ball.max_hp)
 			member.sp = int(details.ball.max_sp)
 		if known:
