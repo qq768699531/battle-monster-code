@@ -25,6 +25,8 @@
 [ext_resource type="PackedScene" uid="uid://c45r13xyn1u7f" path="res://game/prime/pages/market_sell_list/market_sell_list.tscn" id="23"]
 [ext_resource type="PackedScene" uid="uid://b00dq352xv6dl" path="res://game/prime/pages/battle_pages/battle_pages.tscn" id="24"]
 
+[ext_resource type="PackedScene" path="res://game/prime/network/cloud_view/cloud_view.tscn" id="cloud"]
+
 [node name="PrimeView" type="Node2D" unique_id=299865074]
 visibility_layer = 2
 script = ExtResource("1")
@@ -38,6 +40,8 @@ script = ExtResource("1")
 [node name="Dialogs" parent="." unique_id=1926631849 instance=ExtResource("5")]
 
 [node name="TextPage" parent="." unique_id=1916282133 instance=ExtResource("6")]
+
+[node name="CloudSave" parent="." instance=ExtResource("cloud")]
 
 [node name="Notice" parent="." unique_id=1418691752 instance=ExtResource("7")]
 

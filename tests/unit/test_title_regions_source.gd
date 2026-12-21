@@ -60,10 +60,10 @@ func test_open_menu_exposes_item_regions_once_interactive() -> void:
 	title._menu_player.advance(0.05)
 	title.present(paint)
 	assert_eq(title.get_node("Menu").get_children().filter(func(item: Node) -> bool:
-		return item.visible).size(), 5)
+		return item.visible).size(), 6)
 	title._menu_player.advance(0.2)
 	title.present(paint)
-	assert_eq(title.menu_regions(0).size(), 5, "播放器结束后五个菜单项各自命中")
+	assert_eq(title.menu_regions(0).size(), 6, "播放器结束后六个菜单项各自命中")
 
 
 func test_title_presentation_does_not_change_runtime_interactivity() -> void:
@@ -92,9 +92,9 @@ func test_title_menu_entrance_uses_sine_interpolation() -> void:
 	title._menu_player.advance(0.1625)
 	var before: Array = TitleRuntime.title_layout(0, 3, 0).items
 	var after: Array = TitleRuntime.title_layout(0, 4, 0).items
-	var ys := [title.menu_y0, title.menu_y1, title.menu_y2, title.menu_y3, title.menu_y4]
+	var ys := [title.menu_y0, title.menu_y1, title.menu_y2, title.menu_y3, title.menu_y4, title.menu_y5]
 	var eased := (1.0 - cos(PI * 0.25)) / 2.0
-	for index in range(5):
+	for index in range(6):
 		var first: Dictionary = before[index]
 		var second: Dictionary = after[index]
 		assert_almost_eq(float(ys[first.index]), lerpf(float(first.y), float(second.y), eased), 0.001)
@@ -115,7 +115,7 @@ func test_escape_keeps_the_title_menu_open() -> void:
 	context.key_down(PrimeRuntime.keycode_to_native(GameKeys.keycode_of(event)))
 	var paint: Dictionary = context.tick(0.02).paint
 	assert_true(context.menu_open, "ESC 不应将主菜单退回点击进入画面")
-	assert_eq(paint.regions.size(), 5, "主菜单仍保留五个可交互的菜单项")
+	assert_eq(paint.regions.size(), 6, "主菜单仍保留六个可交互的菜单项")
 
 
 func test_menu_input_waits_for_scene_entrance() -> void:
@@ -177,8 +177,9 @@ func test_reopened_or_returned_menu_restarts_the_selected_item_flash() -> void:
 	paint["skip_menu_entrance"] = true
 	title.present(paint)
 	assert_true(title.menu_ready, "返回标题立即恢复菜单输入")
-	assert_eq(title.menu_count, 5, "返回标题显示全部菜单项")
+	assert_eq(title.menu_count, 6, "返回标题显示全部菜单项")
 	assert_eq(title.menu_y0, 52.0, "返回标题使用场景中的最终菜单位置")
+	assert_eq(title.menu_y5, 192.0)
 	assert_eq(title.menu_y4, 164.0, "返回标题使用场景中的最终菜单位置")
 	assert_eq(title.menu_opacity, 1.0, "返回标题使用场景中的最终透明度")
 	selected.get_node("AnimationPlayer").advance(0.001)
@@ -196,7 +197,7 @@ func test_reopened_or_returned_menu_restarts_the_selected_item_flash() -> void:
 func _menu_visual() -> Node:
 	var title = TitleVisual.instantiate()
 	add_child_autofree(title)
-	title._menu_text.assign(["0", "1", "2", "3", "4"])
+	title._menu_text.assign(["0", "1", "2", "3", "4", "在线存档"])
 	title._title_textures.assign([GradientTexture2D.new(), GradientTexture2D.new()])
 	return title
 

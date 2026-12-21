@@ -15,6 +15,8 @@ var slot_progress: Array[Dictionary] = []
 var _portraits_released := true
 ## 上一次画的选中栏位：换栏位时由卡片播放编号共用的弹跳。
 var _last_selected := -1
+## 其它页面复用选槽时只需提供标题，删除按钮仅属于本地存档页。
+var selection_title := ""
 var _catalog: Object
 var _selected := 0
 var last_error := ""
@@ -116,7 +118,7 @@ func present(paint: Dictionary) -> void:
 	var network: bool = paint.scene == C.NETWORK and paint.get("network_slot_page", false) and \
 		not paint.get("network_menu_open", false) and not paint.get("network_detail", false)
 	var saving: bool = paint.scene == C.SAVE_SELECT
-	visible = saving or network
+	visible = saving or network or not selection_title.is_empty()
 	if not visible:
 		_release_portraits()
 		_last_selected = -1
@@ -128,10 +130,10 @@ func present(paint: Dictionary) -> void:
 		int(paint.get("slot_substate", 0)) == 0 and int(paint.get("modal_state", 0)) == 0
 	$Window.visible = state not in [WindowPhase.HIDDEN, WindowPhase.CLOSED]
 	$Window.present_player_phase(state)
-	var title := Msg.Id.TITLE_MENU_START
+	var title: int = Msg.Id.TITLE_MENU_START
 	if network:
 		title = Msg.Id.TITLE_MENU_NETWORK
-	$Window.set_title(_text(title))
+	$Window.set_title(selection_title if not selection_title.is_empty() else _text(title))
 	var details_visible := state not in [WindowPhase.HIDDEN, WindowPhase.CLOSED]
 	for index in _slot_details.size():
 		var details = _slot_details[index]

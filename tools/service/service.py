@@ -20,6 +20,7 @@ from service_common import (
 )
 from service_battle import BattleRoutes
 from service_cash import CashRoutes
+from service_cloud import CloudRoutes
 from service_island import IslandRoutes
 from service_mail import MailRoutes
 from service_market import MarketRoutes
@@ -479,6 +480,8 @@ class ServiceCore:
                     route == "/battles/matches" or route.startswith("/battles/matches/")):
                 raise ServiceError(403, "shared_endpoint_disabled",
                                    "This simulation endpoint is disabled on a shared service.")
+            if method == "POST" and route in ("/cloud/upload", "/cloud/claim", "/cloud/finish"):
+                return self._cloud_save(parts[1], body)
             response = self._request_public(method, route, body, token)
             if response is not None:
                 return response
@@ -495,5 +498,5 @@ class ServiceCore:
                     return response
         raise ServiceError(404, "not_found", "Route not found.")
 
-class Service(MailRoutes, BattleRoutes, MarketRoutes, IslandRoutes, CashRoutes, ServiceCore):
+class Service(MailRoutes, BattleRoutes, MarketRoutes, IslandRoutes, CashRoutes, CloudRoutes, ServiceCore):
     pass

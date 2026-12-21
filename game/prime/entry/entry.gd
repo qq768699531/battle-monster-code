@@ -17,6 +17,7 @@ const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
 const InventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 const PrimeSettingsStore = preload("res://game/prime/settings/prime_settings_store/prime_settings_store.gd")
+const CloudService = preload("res://game/prime/network/cloud_runtime/cloud_service.gd")
 const ServiceClient = preload("res://game/field/network/service_client/service_client.gd")
 ## 发布者配置优先，否则使用游戏默认服务地址。
 const SERVICE_CONFIG_PATH := "res://server-config.tres"
@@ -100,6 +101,7 @@ var _fade_overlay: ColorRect:
 	get: return _title._fade_overlay
 	set(value): _title._fade_overlay = value
 var _save_store: RefCounted
+var _cloud_service := CloudService.new()
 var _service_client: Node
 var _network_busy_task := 0
 var _network_transport_busy := false
@@ -171,6 +173,7 @@ func _ready() -> void:
 		func(opened: bool) -> void: _runtime.market_runtime.finish_price_transition(_runtime, opened))
 	_launch_time_scale = Engine.time_scale
 	_runtime = PrimeTitleRuntime.new()
+	_prime_view.bind_runtime(_runtime)
 	_runtime.market_runtime.detail_key_pressed.connect(_prime_view.handle_market_detail_key)
 	_prime_view.market_detail_closed.connect(
 		func() -> void: _runtime.market_runtime.finish_detail(_runtime))
@@ -199,6 +202,9 @@ func _ready() -> void:
 		_service_client.trusted_ca = service_config.get("trusted_ca")
 	else:
 		_service_configuration_error = str(service_config.error)
+	_runtime.cloud_runtime.bind_service(_cloud_service, _runtime)
+	_cloud_service.bind(_save_store, _service_client, _service_configuration_error,
+		_ensure_save_network_id, _refresh_slots)
 	_service_client.response_received.connect(_on_service_response)
 	_service_client.busy_changed.connect(_on_network_busy_changed)
 	_busy_overlay.confirmation_closed.connect(_on_network_timeout_confirmed)
@@ -350,7 +356,7 @@ func _update_gamepad_hints() -> void:
 			text = "A:继续  B:退出"
 		elif _field._field_touch_style() != 0:
 			text = "方向:移动 START:菜单 A:交互 X:飞艇 Y:图鉴 LB:存档 RB:地图"
-	elif _runtime != null and _runtime.scene == PrimeTitleRuntime.NETWORK:
+	elif _runtime != null and _runtime.scene in [PrimeTitleRuntime.NETWORK, PrimeTitleRuntime.CLOUD_SAVE]:
 		if _runtime.id_input_active():
 			text = "方向:选数字  X:输入  Y:删除  A:完成  B:取消"
 		elif _runtime.id_input_selected():
@@ -434,7 +440,7 @@ func _load_resources() -> void:
 		push_error("Prime monster data is unavailable.")
 		return
 
-	for text_id: int in [383, 384, 385, 386, 387]:
+	for text_id: int in PrimeTitleRuntime.TITLE_TEXT_IDS:
 		_menu_text.append(AssetCatalog.text_message(Msg.SOURCE, text_id))
 
 	# 菜单底条用原版 `ui_title2.fbm` 的两帧（各 80×23）：拼进 title_visual.webp 时右边被裁了 2px，
@@ -521,7 +527,7 @@ func _bind_hit_areas(paint: Dictionary) -> void:
 		_prime_view.bind_regions(_prime_view.regions)
 	if paint.get("modal_state", 0) != 0 or paint.get("warning_kind", 0) != 0 or \
 			paint.scene in [PrimeTitleRuntime.NOT_MEM, PrimeTitleRuntime.NOT_SPACE,
-				PrimeTitleRuntime.NETWORK]:
+				PrimeTitleRuntime.NETWORK, PrimeTitleRuntime.CLOUD_SAVE]:
 		_prime_view.bind_regions(_prime_view.regions)
 
 
@@ -591,6 +597,8 @@ func _apply_effects(effects: Array) -> void:
 				_runtime.complete_slot_delete(error)
 				if error == OK:
 					_refresh_slots()
+			"cloud-open", "cloud-receipt-read", "cloud-transfer":
+				_cloud_service.handle(effect)
 			"local-account":
 				_begin_service_action({"action": "profile", "slot": _runtime.save_slot_selected})
 			"service-request":
@@ -841,20 +849,20 @@ func _begin_service_auth() -> void:
 func _ensure_save_network_id(slot: int) -> Dictionary:
 	var saved: Dictionary = _save_store.load_slot(slot)
 	if saved.get("status") != "ready":
-		return {"ok": false, "error": "无法读取联网存档。"}
+		return {"ok": false, "error": AssetCatalog.text_message(Msg.SOURCE, Msg.Id.SAVE_NETWORK_READ_FAILED)}
 	var progress: Dictionary = saved.progress
 	if progress.has("networkId"):
 		if not progress.networkId is String or not IslandId.is_valid(progress.networkId):
-			return {"ok": false, "error": "存档编号无效，未创建新编号。"}
+			return {"ok": false, "error": AssetCatalog.text_message(Msg.SOURCE, Msg.Id.SAVE_NETWORK_ID_INVALID)}
 		return {"ok": true, "id": progress.networkId}
 	if Story.has_network_records(progress):
-		return {"ok": false, "error": "存档有未完成的联网记录，无法生成新编号。"}
+		return {"ok": false, "error": AssetCatalog.text_message(Msg.SOURCE, Msg.Id.SAVE_NETWORK_ID_PENDING)}
 	if _field != null and _field_slot == slot:
-		return {"ok": false, "error": "存档正在使用，无法生成编号。"}
+		return {"ok": false, "error": AssetCatalog.text_message(Msg.SOURCE, Msg.Id.SAVE_NETWORK_ID_BUSY)}
 	progress["networkId"] = Story.generate_network_id()
 	var error: int = _save_store.save(slot, progress)
 	if error != OK:
-		return {"ok": false, "error": "无法保存存档编号：%s。" % error_string(error)}
+		return {"ok": false, "error": AssetCatalog.text_message(Msg.SOURCE, Msg.Id.SAVE_NETWORK_ID_FAILED) % error_string(error)}
 	if slot >= 0 and slot < _slot_progress.size():
 		_slot_progress[slot] = progress
 	return {"ok": true, "id": progress.networkId}
@@ -995,6 +1003,9 @@ func _register_battle_team(slot: int) -> void:
 
 
 func _on_service_response(operation: String, status: int, payload: Variant) -> void:
+	if operation.begins_with("cloud-"):
+		_cloud_service.receive(operation, status, payload)
+		return
 	if status == 401:
 		push_error("服务操作 %s 认证失败（HTTP 401）。" % operation)
 		return

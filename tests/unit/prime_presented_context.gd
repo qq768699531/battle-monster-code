@@ -29,6 +29,7 @@ func use_view(value: Node2D) -> void:
 
 
 func _use_manual_players() -> void:
+	view.bind_runtime(self)
 	for player: AnimationPlayer in view.find_children("*", "AnimationPlayer", true, false):
 		player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 

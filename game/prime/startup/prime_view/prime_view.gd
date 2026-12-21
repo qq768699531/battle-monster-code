@@ -18,20 +18,21 @@ const UI = preload("res://game/prime/ui/layout/layout.gd")
 
 ## 分发顺序：每个子页自己决定 `visible`。
 @onready var _pages: Array[Node] = [
-	$Title, $Startup, $Settings, $Dialogs, $TextPage, $Info, $Notice, $Request,
+	$Title, $Startup, $Settings, $Dialogs, $TextPage, $Info, $Notice, $CloudSave, $Request,
 	$Slots, $BattleZone, $BattlePages, $Market, $MarketSellItem, $MarketBuyAttr, $MarketBuyKind,
 	$MarketBuyList, $MarketSellList, $Island, $IslandTarget, $IslandFavorite, $IslandLog, $Mail,
 ]
 ## 只有这些页自己产出命中区；对话框／警告由 `_dialogs` 单独覆盖，其余页的命中区由网络页汇总。
 @onready var _region_pages: Array[Node] = [
-	$Startup, $Settings, $TextPage, $Info, $Notice, $Slots,
+	$Startup, $Settings, $TextPage, $Info, $Notice, $CloudSave, $Slots,
 ]
 ## 需要装资源／文案的子页（标题页只有展示，没有可装的东西）。
 @onready var _configure_pages: Array[Node] = [
-	$Startup, $Settings, $Dialogs, $TextPage, $Info, $Notice,
+	$Startup, $Settings, $Dialogs, $TextPage, $Info, $Notice, $CloudSave,
 	$Slots, $BattleZone, $BattlePages, $Market, $MarketSellItem, $MarketBuyAttr, $MarketBuyKind,
 	$MarketBuyList, $MarketSellList, $Island, $IslandTarget, $IslandFavorite, $IslandLog, $Mail,
 ]
+@onready var cloud_view: Node2D = $CloudSave
 @onready var _dialogs: Node = $Dialogs
 @onready var _notice: Node = $Notice
 @onready var _request: Node = $Request
@@ -136,6 +137,10 @@ func _on_help_navigation(key: String) -> void:
 	region_released.emit()
 
 
+func bind_runtime(context: RefCounted) -> void:
+	cloud_view.bind(context, _slots, _dialogs)
+
+
 ## 各页自己装自己的贴图／文案；任何一页失败就把它自己的 `last_error` 交出去。
 func configure(catalog: Object) -> bool:
 	_notice.bind_network_pages(_slots, $BattleZone, $Market, $Island, $Mail, _request)
@@ -155,10 +160,11 @@ func apply_dialog_requests(requests: Dictionary, paint: Dictionary) -> void:
 ## 分发一帧 paint：先各页自绘，再取当前页的命中区，最后决定整层可见性与窗口登记。
 func present(paint: Dictionary) -> void:
 	var pressed_key: int = _region_buttons.pressed_key()
-	if pressed_key >= UI.NUMBER_PAD_DIGIT_0 and pressed_key <= UI.NUMBER_PAD_DIGIT_0 + 9:
-		paint["number_pad_pressed_digit"] = pressed_key - UI.NUMBER_PAD_DIGIT_0
-	else:
-		paint["number_pad_pressed_digit"] = -1
+	var digit := pressed_key - UI.NUMBER_PAD_DIGIT_0
+	if digit < 0 or digit > 9:
+		digit = -1
+	paint["number_pad_pressed_digit"] = digit
+	cloud_view.pressed_digit = digit
 	for page: Node in _pages:
 		page.present(paint)
 	if _dialogs.overlay_active(paint):

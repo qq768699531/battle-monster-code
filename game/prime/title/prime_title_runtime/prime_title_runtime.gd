@@ -10,6 +10,8 @@ extends "res://game/prime/data/runtime_state/runtime_state.gd"
 
 const TouchControls = preload("res://game/field/runtime/touch_controls/touch_controls.gd")
 const UI = preload("res://game/prime/ui/layout/layout.gd")
+var cloud_runtime := preload("res://game/prime/network/cloud_runtime/cloud_runtime.gd").new()
+
 const NumberPad = preload("res://engine/input/virtual_number_pad.gd")
 
 ## 环境设定页底部的形态由原生 `EFC_mainTouchSTYLE` 决定：Prime 画布的 4131 让
@@ -99,10 +101,13 @@ func tick(delta: float) -> Dictionary:
 		changed = startup_runtime.run(self, effects)
 		text_page_runtime.run(self)
 		settings_runtime.run(self)
-		network_runtime.run(self)
+		if scene == CLOUD_SAVE:
+			cloud_runtime.run(self)
+		else:
+			network_runtime.run(self)
 		notice_runtime.run(self)
 		slot_runtime.run(self)
-		if scene in [LOGO, TITLE, SAVE_SELECT, SETTINGS, METHOD, INFO, NETWORK, PRESENT, ZONE]:
+		if scene in [LOGO, TITLE, SAVE_SELECT, SETTINGS, METHOD, INFO, NETWORK, CLOUD_SAVE, PRESENT, ZONE]:
 			run_passes += 1
 
 	# 模态框收框（−4 → 0）必须在各页的 `run()` 之后统一收尾：见 `runtime_state.close_modal_phase`。
@@ -202,7 +207,7 @@ func device_keycode_to_native(keycode: int) -> int:
 
 ## 编号行只在编辑状态启用数字导航；选中状态的 OK 由页面转入编辑。
 func id_input_active() -> bool:
-	return number_pad_active() and (
+	return number_pad_active() and (scene == CLOUD_SAVE or
 		(island_runtime.is_open() and island_runtime.page == island_runtime.Page.FAVORITE and
 			island_runtime.input_editing) or
 		(network_battle_zone and battle_zone_runtime.page == battle_zone_runtime.Page.FRIENDLY and
@@ -210,6 +215,8 @@ func id_input_active() -> bool:
 
 
 func id_input_selected() -> bool:
+	if scene == CLOUD_SAVE:
+		return cloud_runtime.page == cloud_runtime.Page.INPUT
 	return scene == NETWORK and (
 		(island_runtime.is_open() and island_runtime.page == island_runtime.Page.FAVORITE and
 			island_runtime.input_open) or
@@ -218,6 +225,9 @@ func id_input_selected() -> bool:
 
 
 func number_pad_active() -> bool:
+	if scene == CLOUD_SAVE:
+		return cloud_runtime.editing and not cloud_runtime.pending and window_state == UI.WINDOW_PHASE.STABLE \
+			and warning_state == 0 and modal_state == 0
 	if scene == NETWORK and window_state == UI.WINDOW_PHASE.STABLE and warning_state == 0 and modal_state == 0 \
 			and not network_detail and not network_runtime.network_request_pending:
 		var island_pad: bool = island_runtime.is_open() and \
@@ -242,7 +252,9 @@ func select_number_pad_digit(digit: int) -> void:
 	var index := NumberPad.DIGITS.find(digit)
 	if index < 0:
 		return
-	if island_runtime.is_open() and island_runtime.page == island_runtime.Page.FAVORITE and \
+	if scene == CLOUD_SAVE:
+		cloud_runtime.editor.cursor = index
+	elif island_runtime.is_open() and island_runtime.page == island_runtime.Page.FAVORITE and \
 			island_runtime.input_editing:
 		island_runtime.input_cursor = index
 	elif network_battle_zone and battle_zone_runtime.page == battle_zone_runtime.Page.FRIENDLY and \
@@ -292,6 +304,9 @@ func _dispatch_key(raw_key: int) -> void:
 	if scene in [PRESENT, ZONE]:
 		notice_runtime._dispatch_notice_key(self, normalize_key(raw_key))
 		return
+	if scene == CLOUD_SAVE:
+		cloud_runtime.dispatch(self, normalize_key(raw_key))
+		return
 	if scene == NETWORK:
 		network_runtime._dispatch_network_key(self, normalize_key(raw_key))
 		return
@@ -337,7 +352,7 @@ func set_warning(kind: int, text: String = "") -> void:
 func _return_to_title(selection: int) -> void:
 	var previous := scene
 	scene = TITLE
-	selected = mini(selection, 4)
+	selected = mini(selection, TITLE_TARGETS.size() - 1)
 	menu_open = true
 	title_runtime.skip_menu_entrance()
 	window_state = UI.WINDOW_PHASE.HIDDEN
@@ -382,7 +397,7 @@ func _paint(delta: float) -> Dictionary:
 		notice_runtime.paint_page(self, paint)
 	if scene == NETWORK:
 		network_runtime.paint_page(self, paint)
-	if scene == SAVE_SELECT:
+	if scene in [SAVE_SELECT, CLOUD_SAVE]:
 		slot_runtime.paint_page(self, paint)
 	return paint
 

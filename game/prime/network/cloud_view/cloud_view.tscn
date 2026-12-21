@@ -1,0 +1,49 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/prime/network/cloud_view/cloud_view.gd" id="1"]
+[ext_resource type="PackedScene" path="res://engine/ui/window_transition/window_transition.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://engine/ui/list_row/list_row.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://game/prime/pages/id_input/id_input.tscn" id="4"]
+
+[node name="CloudSave" type="Node2D"]
+visible = false
+script = ExtResource("1")
+
+[node name="Frame" parent="." instance=ExtResource("2")]
+offset_left = 86.0
+offset_top = 16.0
+offset_right = 314.0
+offset_bottom = 224.0
+window_size = Vector2i(228, 208)
+
+[node name="Body" type="Control" parent="."]
+offset_left = 86.0
+offset_top = 16.0
+offset_right = 314.0
+offset_bottom = 224.0
+mouse_filter = 2
+
+[node name="Upload" parent="Body" instance=ExtResource("3")]
+offset_left = 55.0
+offset_top = 79.0
+offset_right = 173.0
+offset_bottom = 99.0
+mouse_filter = 2
+idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
+
+[node name="Download" parent="Body" instance=ExtResource("3")]
+offset_left = 55.0
+offset_top = 113.0
+offset_right = 173.0
+offset_bottom = 133.0
+mouse_filter = 2
+idle_border_color = Color(0.0980392, 0.392157, 0.521569, 1)
+
+[node name="InputRow" type="Control" parent="Body"]
+offset_top = -79.0
+offset_right = 228.0
+offset_bottom = 129.0
+mouse_filter = 2
+
+[node name="IdInput" parent="." instance=ExtResource("4")]
+visible = false

@@ -2,9 +2,17 @@ extends Node2D
 ## Prime 对话框页面。
 
 const UI = preload("res://game/prime/ui/layout/layout.gd")
+## 页面提供自定义正文和按钮类型；窗口仍统一处理布局、动画与点击。
+var message_override := ""
+var single_button := false
 var _catalog: Object
 @onready var modal: Node2D = $Modal
 @onready var warning: Node2D = $Warning
+
+
+func set_message_override(text: String, single: bool) -> void:
+	message_override = text
+	single_button = single
 
 
 func presentation_state() -> Dictionary:
@@ -32,6 +40,8 @@ func _text(id: int) -> String:
 
 
 func _modal_text(paint: Dictionary) -> String:
+	if not message_override.is_empty():
+		return message_override
 	if int(paint.get("mail_modal_action", 0)) != 0:
 		return str(paint.get("mail_modal_text", ""))
 	var battle_modal: int = int(paint.get("network_battle_modal", 0))
@@ -65,12 +75,18 @@ func modal_layout(paint: Dictionary) -> Dictionary:
 	return $Modal.measure(UI.wrap_text(_modal_text(paint), $Modal.text_width(width), UI.UI_FONT), width)
 
 
+func _single_button(paint: Dictionary) -> bool:
+	if not message_override.is_empty():
+		return single_button
+	return paint.scene == 11 and int(paint.get("slot_substate", 0)) == 2
+
+
 func _modal_regions(paint: Dictionary) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	if paint.modal_state != 4:
 		return result
 	var layout := modal_layout(paint)
-	var single: bool = paint.scene == 11 and int(paint.get("slot_substate", 0)) == 2
+	var single: bool = _single_button(paint)
 	var rects: Array[Rect2i] = $Modal.button_rects(layout, single)
 	for index in range(rects.size()):
 		var key: int = TouchCode.Pad.RIGHT
@@ -100,7 +116,7 @@ func warning_layout(paint: Dictionary) -> Dictionary:
 func apply_requests(requests: Dictionary, paint: Dictionary) -> void:
 	if requests.has("modal"):
 		if requests.modal > 0:
-			var single: bool = paint.scene == 11 and int(paint.get("slot_substate", 0)) == 2
+			var single: bool = _single_button(paint)
 			modal.open_message(modal_layout(paint), requests.modal, single, paint.modal_selection)
 		else:
 			modal.finish_message(requests.modal)

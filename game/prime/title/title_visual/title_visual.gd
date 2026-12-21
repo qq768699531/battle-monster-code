@@ -42,6 +42,7 @@ var menu_y1 := 109.0
 var menu_y2 := 109.0
 var menu_y3 := 109.0
 var menu_y4 := 109.0
+var menu_y5 := 109.0
 var _menu_open := false
 var _playing := ""
 ## 菜单打开过的压黑一旦触发就不再取消（标题页回退/重进仍保持 50% 半透明）。
@@ -192,7 +193,7 @@ func _freeze_title_capture(viewport: SubViewport) -> void:
 func _render_menu(items: Array) -> void:
 	if not _menu_open:
 		return
-	var positions := [menu_y0, menu_y1, menu_y2, menu_y3, menu_y4]
+	var positions := [menu_y0, menu_y1, menu_y2, menu_y3, menu_y4, menu_y5]
 	for item_value: Variant in items:
 		if not item_value is Dictionary:
 			continue

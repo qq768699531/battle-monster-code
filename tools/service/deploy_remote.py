@@ -28,6 +28,7 @@ SOURCE_FILES = (
     "service_battle.py",
     "service_island.py",
     "service_cash.py",
+    "service_cloud.py",
     "service.py",
     "server.py",
 )

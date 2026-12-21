@@ -39,7 +39,7 @@ static func title_layout(selection: int, opening: int, highlight: int) -> Dictio
 		4: spread = 120
 		5: spread = 90
 		6: spread = 110
-	var first_index := 4
+	var first_index := C.TITLE_TARGETS.size() - 1
 	if opening == 2:
 		first_index = 0
 	for index in range(first_index, -1, -1):
@@ -108,7 +108,15 @@ func dispatch(context: RefCounted, key: int) -> void:
 	elif not menu_interactive:
 		return
 	elif key == TouchCode.Key.OK:
-		if selected == 1:
+		var destination: int
+		if selected >= 0 and selected < C.TITLE_TARGETS.size():
+			destination = C.TITLE_TARGETS[selected]
+		elif selected in [6, 7]:
+			# 保留原生的隐藏提示页入口。
+			destination = C.PRESENT if selected == 6 else C.ZONE
+		else:
+			return
+		if destination == C.SETTINGS:
 			context._reset_page_state()
 			context.scene = C.SETTINGS
 			context._pending_effects.append({"kind": "audio-stop-all", "release": true})
@@ -117,7 +125,7 @@ func dispatch(context: RefCounted, key: int) -> void:
 			context.modal_state = 0
 			context._clear_input()
 			context._pending_effects.append({"kind": "scene-change", "from": C.TITLE, "to": C.SETTINGS})
-		elif selected == 0:
+		elif destination == C.SAVE_SELECT:
 			context._reset_page_state()
 			context.scene = C.SAVE_SELECT
 			context.save_slot_selected = _default_save_slot(context)
@@ -126,13 +134,12 @@ func dispatch(context: RefCounted, key: int) -> void:
 			context.modal_state = 0
 			context._clear_input()
 			context._pending_effects.append({"kind": "scene-change", "from": C.TITLE, "to": C.SAVE_SELECT})
-		elif selected in [2, 3]:
-			var target: int = C.TITLE_TARGETS[selected]
-			if not context._pages.has(target):
-				push_error("Prime page resource is unavailable for scene %d." % target)
+		elif destination in [C.METHOD, C.INFO]:
+			if not context._pages.has(destination):
+				push_error("Prime page resource is unavailable for scene %d." % destination)
 				return
 			context._reset_page_state()
-			context.scene = target
+			context.scene = destination
 			context._pending_effects.append({"kind": "audio-stop-all", "release": true})
 			context.page_index = 0
 			context.page_scroll = 0
@@ -140,12 +147,10 @@ func dispatch(context: RefCounted, key: int) -> void:
 			context.modal_state = 0
 			context._clear_input()
 			context._pending_effects.append({"kind": "scene-change", "from": C.TITLE, "to": context.scene})
-		elif selected in [4, 6, 7]:
-			var target: int = C.ZONE
-			if selected == 4:
-				target = C.NETWORK
-			elif selected == 6:
-				target = C.PRESENT
+		elif destination == C.CLOUD_SAVE:
+			context.cloud_runtime.open(context, _default_save_slot(context))
+		elif destination in [C.NETWORK, C.PRESENT, C.ZONE]:
+			var target := destination
 			if not context._notices.has(target):
 				push_error("Prime notice resource is unavailable for scene %d." % target)
 				return
@@ -180,7 +185,7 @@ func dispatch(context: RefCounted, key: int) -> void:
 	elif key == TouchCode.Pad.UP or key == TouchCode.Pad.DOWN:
 		var step := 1
 		if key == TouchCode.Pad.UP:
-			step = 4
+			step = -1
 		selected = posmod(selected + step, C.TITLE_TARGETS.size())
 
 
