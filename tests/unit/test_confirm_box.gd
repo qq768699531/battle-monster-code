@@ -259,6 +259,20 @@ func test_hidden_dialog_cancels_pending_replacement() -> void:
 	assert_eq(_box.body_text(), "第三条")
 
 
+## 单行选择窗与纯消息窗高度都是奇数，条形仍按 240 像素画面独立居中。
+func test_confirmation_opening_bar_stays_on_whole_pixels() -> void:
+	_box.present_select("要逃跑吗?")
+	_box.open_window()
+	_assert_opening_bar(_box.window)
+
+
+func _assert_opening_bar(window: Control) -> void:
+	var bar := Rect2(120, 112, 160, 16)
+	assert_eq(window.window_rect(), bar)
+	window.advance_transition(0.025)
+	assert_eq(window.window_rect(), bar, "首相位中途保持同一条形")
+
+
 func test_message_prompt_closes_before_showing_next_message() -> void:
 	var prompt: Control = PromptScene.instantiate()
 	add_child_autofree(prompt)
@@ -266,6 +280,7 @@ func test_message_prompt_closes_before_showing_next_message() -> void:
 	prompt.transition_finished.connect(func(opened: bool) -> void: transitions.append(opened))
 	prompt.present("正在保存", Prompt.Form.MESSAGE)
 	prompt.open_window()
+	_assert_opening_bar(prompt._window)
 	prompt._window.advance_transition(1.0)
 	prompt.present("保存完成", Prompt.Form.OK)
 	assert_eq(prompt.body_text(), "正在保存")

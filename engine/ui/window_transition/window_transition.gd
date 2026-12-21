@@ -2,7 +2,7 @@
 extends "res://engine/ui/window_manager/window_layer.gd"
 ## 窗口开合动画的播放与状态恢复。
 ##
-## 根控件保持稳态窗框尺寸；场景轨道只驱动 `Bounds`，正文裁切与页脚随其边界移动。
+## 根控件保持稳态窗框尺寸；Box4 轨道驱动 Bounds 边界，Box2 轨道在原生相位矩形间插值。
 ## `Content` 按内框下沿裁切，`Layout` 保持稳态尺寸，避免正文随动画重新排版。
 ## `Outline` 在页脚之后绘制，避免浮点高度取整时页脚覆盖内框底边。
 ## 条形高度 Box4 为 22、Box2 为 16，展开到稳态前各向外过冲 6 像素。
@@ -118,6 +118,27 @@ var transition_alpha := 1.0:
 			set_chrome_alpha(chrome_alpha)
 			if _alpha_owner != null:
 				_alpha_owner.modulate.a = alpha
+
+## 奇数窗高的局部中心偏离屏幕中心半像素。条形按屏幕居中，开合共用一条连续相位轨道，
+## 上下边缘分别对齐像素，避免半像素附近的插值误差使描边与裁剪区错开。
+var box2_geometry_phase := float(BoxPhase.STABLE):
+	set(value):
+		box2_geometry_phase = value
+		if not is_node_ready():
+			return
+		var body := WindowGeometry.box2_window_rect(_normal_rect, BoxPhase.BODY)
+		var start := WindowGeometry.box2_window_rect(_normal_rect, BoxPhase.BAR)
+		var target := body
+		var weight := value - BoxPhase.BAR
+		if value > BoxPhase.BODY:
+			start = body
+			target = _normal_rect
+			weight = value - BoxPhase.BODY
+		$Bounds.anchor_top = 0.0
+		$Bounds.anchor_bottom = 0.0
+		$Bounds.offset_top = roundi(lerpf(start.position.y, target.position.y, weight)) - _normal_rect.position.y
+		$Bounds.offset_bottom = roundi(lerpf(start.end.y, target.end.y, weight)) - _normal_rect.position.y
+
 
 var _player_request := BoxPhase.HIDDEN
 var _player_apply_alpha := true
