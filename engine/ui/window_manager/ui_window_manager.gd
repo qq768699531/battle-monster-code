@@ -87,9 +87,9 @@ func request_open(layer: CanvasItem) -> bool:
 	if old == layer or not old.has_method("close_window") or \
 			not old.has_method("is_transitioning") or not old.has_signal("transition_finished"):
 		return true
-	var sequence := {"owner": weakref(old), "waiting": [], "entry": _entries[index]}
-	_sequences[key] = sequence
-	_queue_window(layer, sequence)
+	var new_sequence := {"owner": weakref(old), "waiting": [], "entry": _entries[index]}
+	_sequences[key] = new_sequence
+	_queue_window(layer, new_sequence)
 	_watch_window(key, old)
 	return false
 

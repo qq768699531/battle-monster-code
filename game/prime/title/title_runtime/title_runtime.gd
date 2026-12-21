@@ -39,13 +39,16 @@ static func title_layout(selection: int, opening: int, highlight: int) -> Dictio
 		4: spread = 120
 		5: spread = 90
 		6: spread = 110
-	var first_index := C.TITLE_TARGETS.size() - 1
+	# 菜单按 28 像素等距，从画面中线向两端展开；与 MenuEntrance 和 MenuSettled 对齐。
+	var last_index := C.TITLE_TARGETS.size() - 1
+	var first_index := last_index
 	if opening == 2:
 		first_index = 0
 	for index in range(first_index, -1, -1):
-		var center_y := 120
+		var center_y := C.LOGICAL_SIZE.y / 2
 		if opening != 2:
-			center_y += int(float(spread * (63 + 28 * index - 120)) / 100.0)
+			var offset_y := 28 * index - 14 * last_index
+			center_y += int(float(spread * offset_y) / 100.0)
 		var active := interactive and selection == index
 		# 源码 `*p_n2` 每帧加一；`Prime_Title_DrawItem` 只处理 n2=0..3，之后不画。
 		var flash := -1

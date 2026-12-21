@@ -293,13 +293,13 @@ func _integer_footprint_clear(point: Vector2i) -> bool:
 func _target_has_clear_step() -> bool:
 	var center: Vector2i = Vector2i(position)
 	var remaining: Vector2 = _motion_destination - position
-	var horizontal: int = signi(_manual_velocity.x)
-	var vertical: int = signi(_manual_velocity.y)
-	if horizontal * remaining.x > 0.0 and \
-			_integer_footprint_clear(center + Vector2i(horizontal, 0)):
+	# 整数步进沿用原有取整顺序，速度分量不足 1 时不在该轴试步。
+	var step := Vector2i(_manual_velocity).sign()
+	if step.x * remaining.x > 0.0 and \
+			_integer_footprint_clear(center + Vector2i(step.x, 0)):
 		return true
-	if vertical * remaining.y > 0.0 and \
-			_integer_footprint_clear(center + Vector2i(0, vertical)):
+	if step.y * remaining.y > 0.0 and \
+			_integer_footprint_clear(center + Vector2i(0, step.y)):
 		return true
 	return false
 
@@ -326,7 +326,7 @@ func _manual_side_step(forward: Vector2i) -> Vector2i:
 		sides = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
 	var center: Vector2i = Vector2i(position)
 	var reachable: Array[Vector2i] = sides.duplicate()
-	var current: Vector2i = Vector2i(signi(_motion_velocity.x), signi(_motion_velocity.y))
+	var current: Vector2i = Vector2i(_motion_velocity).sign()
 	var best: Vector2i = Vector2i.ZERO
 	var opposite: Vector2i = Vector2i.ZERO
 	for distance: int in range(1, MANUAL_SIDE_SCAN):
@@ -362,7 +362,7 @@ func _advance_integer_motion() -> void:
 	var old_velocity := _motion_velocity
 	var was_detouring: bool = _manual_detouring
 	var detour_direction: Vector2i = Vector2i.ZERO
-	var forward: Vector2i = Vector2i(signi(_manual_velocity.x), signi(_manual_velocity.y))
+	var forward: Vector2i = Vector2i(_manual_velocity).sign()
 	var travel_direction: Vector2 = _manual_velocity.normalized()
 	if not _motion_targeted:
 		var center := Vector2i(position)

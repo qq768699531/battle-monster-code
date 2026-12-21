@@ -34,9 +34,9 @@ static func scene_path(identity: String) -> String:
 				_scene_paths[identity] = packed.resource_path
 				return _scene_paths[identity]
 			if monster is MonsterDefinition:
-				var path := "res://content/monsters/" + identity + "/" + name + ".tscn"
-				_scene_paths[identity] = path
-				return path
+				var monster_path := "res://content/monsters/" + identity + "/" + name + ".tscn"
+				_scene_paths[identity] = monster_path
+				return monster_path
 		return ""
 	var dir := ""
 	match scope:

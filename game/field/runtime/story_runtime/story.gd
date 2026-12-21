@@ -372,14 +372,13 @@ func _after_move(destination_map: Dictionary, position: Dictionary, through_warp
 			return false
 	if mark_warp_passed:
 		progress["warpPassed"][str(destination_map["id"])] = true
+	var hero: Dictionary = _actor_pool._actor(0)
 	if settle_hero:
-		var hero: Dictionary = _actor_pool._actor(0)
 		hero["action"] = FieldActorState.Action.IDLE
 		hero.erase("animationEndMode")
 	map = destination_map
 	progress["mapId"] = map["id"]
 	progress["player"] = position.duplicate()
-	var hero: Dictionary = _actor_pool._actor(0)
 	if not hero.is_empty() and (sync_hero or changed):
 		hero["x"] = position["x"]
 		hero["y"] = position["y"]

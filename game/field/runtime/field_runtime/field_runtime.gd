@@ -210,7 +210,7 @@ var _assets: Node
 var _map_view: Node2D
 var _actors: Node2D
 @onready var _story_performance_host: StoryPerformanceHost = \
-	$WorldViewport/World/StoryPerformanceHost as StoryPerformanceHost
+	$WorldViewport/World/StoryPerformanceHost
 @onready var _world_viewport: SubViewport = $WorldViewport
 @onready var _story_camera: Camera2D = $StoryCameraViewport/StoryCamera
 @onready var _camera_pan_actor: FieldActor = $StoryCameraViewport/PanMotion
@@ -796,7 +796,7 @@ func _encounter_captured(image: Image) -> void:
 			return
 		_wild_respawns[int(actor.wild.spawn_index)] = Wild.RESPAWN_SECONDS
 		story.progress.actors = story.progress.actors.filter(
-			func(actor: Dictionary) -> bool: return int(actor.id) != int(_encounter.actor))
+			func(candidate: Dictionary) -> bool: return int(candidate.id) != int(_encounter.actor))
 		_sync_actors()
 	_encounter.stage = "transition"
 
@@ -3087,9 +3087,9 @@ func _npc_dialogue_source(npc_id: int) -> String:
 		if not declared.is_empty():
 			return declared
 		if _assets != null and _assets.has_method("npc_declared_dialogue_source"):
-			var source: Variant = _assets.npc_declared_dialogue_source(npc_id)
-			if source is String:
-				return source
+			var declared_source: Variant = _assets.npc_declared_dialogue_source(npc_id)
+			if declared_source is String:
+				return declared_source
 		return ""
 	if _assets == null or not _assets.has_method("npc_declared_dialogue_source"):
 		push_error("NPC 默认对白来源未配置")
@@ -3900,7 +3900,7 @@ func _create_battle_view(id: int) -> void:
 	battle_view.audio_stop_requested.connect(audio_stop_requested.emit)
 	battle_view.battle_music_requested.connect(_resume_battle_music)
 	# 只接当前战斗子树的共享组件，避免把野外组件重复连接。
-	var battle_indicator: BagFullIndicator
+	var battle_indicator: BagFullIndicator = null
 	for node: Node in get_tree().get_nodes_in_group(BagFullIndicator.GROUP):
 		if not battle_view.is_ancestor_of(node):
 			continue

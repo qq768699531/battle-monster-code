@@ -86,6 +86,21 @@ func test_title_presentation_does_not_change_runtime_interactivity() -> void:
 	assert_signal_emit_count(title, "menu_ready_changed", 1, "渲染不能改变流程状态")
 
 
+func test_six_menu_rows_expand_symmetrically_about_screen_center() -> void:
+	var title = _menu_visual()
+	title.present(_menu_paint())
+	title._menu_player.advance(0.1)
+	for phase in range(3, 8):
+		title._menu_player.advance(0.05)
+		var rows := [title.menu_y0, title.menu_y1, title.menu_y2, title.menu_y3, title.menu_y4, title.menu_y5]
+		for index in 3:
+			assert_almost_eq(float(rows[index] + rows[5 - index]) / 2.0 + 11.0, 120.0, 0.001)
+	title.present(_menu_paint())
+	var hits: Array = title.menu_regions(0)
+	for index in range(1, 6):
+		assert_eq(int(hits[5 - index].y), 39 + index * 28 - 3)
+
+
 func test_title_menu_entrance_uses_sine_interpolation() -> void:
 	var title = _menu_visual()
 	title.present(_menu_paint())
@@ -178,9 +193,9 @@ func test_reopened_or_returned_menu_restarts_the_selected_item_flash() -> void:
 	title.present(paint)
 	assert_true(title.menu_ready, "返回标题立即恢复菜单输入")
 	assert_eq(title.menu_count, 6, "返回标题显示全部菜单项")
-	assert_eq(title.menu_y0, 52.0, "返回标题使用场景中的最终菜单位置")
-	assert_eq(title.menu_y5, 192.0)
-	assert_eq(title.menu_y4, 164.0, "返回标题使用场景中的最终菜单位置")
+	assert_eq(title.menu_y0, 39.0, "返回标题使用场景中的最终菜单位置")
+	assert_eq(title.menu_y5, 179.0)
+	assert_eq(title.menu_y4, 151.0, "返回标题使用场景中的最终菜单位置")
 	assert_eq(title.menu_opacity, 1.0, "返回标题使用场景中的最终透明度")
 	selected.get_node("AnimationPlayer").advance(0.001)
 	assert_eq(selected.flash_phase, 0, "从子页回标题重走闪光")
