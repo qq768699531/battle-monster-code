@@ -68,7 +68,6 @@ script = ExtResource("1")
 visible = false
 offset_left = 200.0
 offset_top = 218.0
-text = "V1.0.0"
 anchor = 1
 outlined = true
 

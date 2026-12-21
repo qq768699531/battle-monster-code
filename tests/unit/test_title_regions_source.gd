@@ -16,6 +16,19 @@ func _context() -> RefCounted:
 	return context
 
 
+func test_title_version_uses_project_setting() -> void:
+	var key := "application/config/version"
+	var original: String = ProjectSettings.get_setting(key)
+	assert_false(original.is_empty())
+	ProjectSettings.set_setting(key, "2.3.4")
+	var overlay := TitleOverlay.instantiate()
+	add_child_autofree(overlay)
+	ProjectSettings.set_setting(key, original)
+	overlay.present({"scene": 10, "menu_open": true})
+	assert_eq(overlay.version.text, "V2.3.4")
+	assert_true(overlay.version.visible)
+
+
 func test_closed_menu_is_one_full_screen_region() -> void:
 	var context := _context()
 	var title: RefCounted = TitleRuntime.new()

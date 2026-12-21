@@ -160,6 +160,10 @@ func take_pending_effects() -> Array[Dictionary]:
 	return effects
 
 
+static func version_text() -> String:
+	return "V%s" % ProjectSettings.get_setting("application/config/version")
+
+
 static func normalize_key(key: int) -> int:
 	match key:
 		50: return -1

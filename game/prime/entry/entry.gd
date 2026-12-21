@@ -479,7 +479,7 @@ func _load_prime_pages() -> void:
 				push_error("Prime page text is unavailable: %s:%d" % [path, index + 1])
 				return
 			if target == PrimeTitleRuntime.INFO and index == 0:
-				body += "\n[color=#F0F0F0]V1.0.0[/color]"
+				body += "\n[color=#F0F0F0]%s[/color]" % PrimeTitleRuntime.version_text()
 			var page: Dictionary = TextPageRuntime.layout_page(target, index, records[index].text, body)
 			if page.is_empty():
 				return
