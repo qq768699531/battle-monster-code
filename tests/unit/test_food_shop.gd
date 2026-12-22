@@ -1,7 +1,7 @@
 extends "res://tests/unit/gut_case.gd"
 
 ## 原生 `Field_Item_Food_*`：选食谱 → 扣三种材料 + 100 钱 → 产品 +1。
-## 覆盖 `Field_Item_Food_Proc` 的成功/缺钱/缺材料三条路径，以及 12 条 `item_food.dat` 食谱。
+## 合成食谱覆盖制作、余额、材料、空格和两行网格的输入。
 
 const FoodShopScene = preload("res://game/field/shops/food_shop/food_shop.tscn")
 const Msg = preload("res://engine/ui/msg/msg.gd")
@@ -24,10 +24,32 @@ class FakeStory extends RefCounted:
 		return true
 
 
-func _page(money: int, inventory: Dictionary) -> Control:
+class FoodAssets extends Node:
+	const Fixtures = preload("res://tests/unit/gameplay_fixtures.gd")
+	var food_recipes := FoodRecipes.new()
+
+	func _init() -> void:
+		food_recipes.entries.append({"product_id": 1025, "product_count": 1, "materials": [
+			{"id": 3024, "count": 3}, {"id": 3012, "count": 4}, {"id": 3018, "count": 2}]})
+		food_recipes.entries.append({"product_id": 1026, "product_count": 1,
+			"materials": [{"id": 3024, "count": 2}, {"id": 3025, "count": 3}]})
+
+	func load_gameplay_catalog() -> GameplayData:
+		return Fixtures.data({"items": [{"id": 1025, "type": 1, "index": 25},
+			{"id": 1026, "type": 1, "index": 26}]})
+
+	func text_message(_source: String, _id: int) -> String:
+		return "A"
+
+	func text_messages(_source: String) -> Dictionary:
+		return {}
+
+
+func _page(money: int, inventory: Dictionary, assets := FoodAssets.new()) -> Control:
 	var page: Control = FoodShopScene.instantiate()
-	get_tree().root.add_child(page)
-	page.call("present", FakeStory.new(money, inventory), get_node("/root/AssetCatalog"))
+	page.add_child(assets)
+	add_child_autofree(page)
+	page.present(FakeStory.new(money, inventory), assets)
 	return page
 
 
@@ -41,11 +63,8 @@ func test_food_page_does_not_rely_on_the_window_stack() -> void:
 
 func test_recipes_and_craft() -> void:
 	var page := _page(1000, {"3024": 10, "3012": 10, "3018": 10})
-	assert_eq(page.call("entry_count"), 12, "item_food.dat 有 12 条可制作食谱")
+	assert_eq(page.call("entry_count"), 2)
 	assert_eq(page.call("selected_id"), 1025, "列表首项是产品 1025")
-	var materials: Array = page._entries[0].materials
-	assert_eq(materials, [{"id": 3024, "count": 3}, {"id": 3012, "count": 4},
-		{"id": 3018, "count": 2}], "首条食谱的三种材料与 DAT 一致")
 	assert_eq(page.call("craft"), -1, "材料/金钱足够时制作成功")
 	assert_eq(page.notice_id, -1, "成功不弹失败提示")
 	var story: FakeStory = page._story
@@ -57,24 +76,20 @@ func test_recipes_and_craft() -> void:
 
 
 func test_food_page_uses_catalog_recipe_configuration() -> void:
-	var original: Resource = AssetCatalog.food_recipes
-	var custom := FoodRecipes.new()
-	custom.entries.assign([(original as FoodRecipes).entries[1].duplicate(true)])
-	AssetCatalog.food_recipes = custom
-	var page := _page(1000, {})
+	var assets := FoodAssets.new()
+	assets.food_recipes.entries.pop_front()
+	var page := _page(1000, {}, assets)
 	assert_eq(page.entry_count(), 1)
-	assert_eq(page.selected_id(), int(custom.entries[0].product_id))
-	AssetCatalog.food_recipes = original
+	assert_eq(page.selected_id(), 1026)
 
 
 func test_missing_catalog_recipe_is_reported() -> void:
-	var original: Resource = AssetCatalog.food_recipes
-	AssetCatalog.food_recipes = null
-	var page := _page(1000, {})
+	var assets := FoodAssets.new()
+	assets.food_recipes = null
+	var page := _page(1000, {}, assets)
 	assert_push_error("食物制作：资源目录未提供有效食谱。")
 	assert_eq(page.entry_count(), 0)
 	assert_ne(page.load_error, "")
-	AssetCatalog.food_recipes = original
 
 
 func test_missing_money() -> void:
@@ -108,15 +123,40 @@ func test_world_food_money_and_material_checks() -> void:
 		assert_eq(page._story.progress.inventory, inventory)
 		assert_eq(page._story.progress.parameter.moneyBalance, 100)
 		page.free()
-	var original: Resource = AssetCatalog.food_recipes
-	var custom := FoodRecipes.new()
-	var recipe: Dictionary = (original as FoodRecipes).entries[0].duplicate(true)
-	recipe.materials = [{"id": 3024, "count": 2}, {"id": 3025, "count": 3}]
-	custom.entries.append(recipe)
-	AssetCatalog.food_recipes = custom
-	var ready_page := _page(100, {"3024": 2, "3025": 3})
-	AssetCatalog.food_recipes = original
+	var assets := FoodAssets.new()
+	assets.food_recipes.entries.pop_front()
+	var ready_page := _page(100, {"3024": 2, "3025": 3}, assets)
 	assert_eq(ready_page.call("craft"), -1)
 	assert_eq(ready_page._story.progress.parameter.moneyBalance, 0)
-	assert_eq(ready_page._story.progress.inventory, {"3024": 0, "3025": 0, "1025": 1})
-	ready_page.free()
+	assert_eq(ready_page._story.progress.inventory, {"3024": 0, "3025": 0, "1026": 1})
+
+
+func test_food_grid_selection_and_crafting() -> void:
+	var page := _page(100, {"3024": 2, "3025": 3})
+	page.body.cell(1).pressed.emit()
+	assert_eq(page.cursor, 0, "开窗期间不接受选格")
+	page.window.advance_transition(1.0)
+	var panel: Control = page.get_node("%Panel")
+	assert_eq(panel.get_parent(), page.body)
+	assert_eq(panel.get_rect(), page.body.detail.get_rect())
+	assert_false(page.body.detail.visible)
+	assert_eq(page.body.grid.rows, 2)
+	assert_eq(page.body.grid.columns, 6)
+	page.handle_key("ArrowUp")
+	assert_eq(page.cursor, 6)
+	assert_eq(page.selected_id(), -1)
+	page.body.cell(11).pressed.emit()
+	assert_eq(page.cursor, 11)
+	page.handle_key("Enter")
+	assert_eq(page.money(), 100)
+	page.handle_key("ArrowRight")
+	assert_eq(page.cursor, 0)
+	page.body.cell(1).pressed.emit()
+	assert_eq(page.selected_id(), 1026)
+	assert_eq(page.money(), 100)
+	page.body.cell(1).pressed.emit()
+	assert_eq(page.money(), 0)
+	assert_eq(page._story.progress.inventory["1026"], 1)
+	page.handle_key("Escape")
+	page.body.cell(0).pressed.emit()
+	assert_eq(page.cursor, 1, "关窗期间不接受选格")

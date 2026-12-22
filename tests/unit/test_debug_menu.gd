@@ -135,13 +135,13 @@ func test_debug_pages_and_pointer_selection() -> void:
 		if InventoryRules.bag_of(item.type, item.index) in [0, 4]:
 			assert_true(page._items._records.has(item), "普通物品和捕获球应在目录中")
 	page._items._grid.select_category(1)
-	assert_eq(_rendered_count(page._items._list_frame), "%d/%d" % [
+	assert_eq(_rendered_count(page._items._body.get_node("ListFrame")), "%d/%d" % [
 		page._items._records.size(), maxi(18, page._items._records.size())])
 	for item: ItemDefinition in page._catalog.items:
 		if InventoryRules.bag_of(item.type, item.index) == 1:
 			assert_true(page._items._records.has(item), "装备应在目录中")
 	page._items._grid.select_category(2)
-	assert_eq(_rendered_count(page._items._list_frame), "%d/%d" % [
+	assert_eq(_rendered_count(page._items._body.get_node("ListFrame")), "%d/%d" % [
 		page._items._records.size(), maxi(18, page._items._records.size())])
 	for item: ItemDefinition in page._catalog.items:
 		if InventoryRules.bag_of(item.type, item.index) == 2:

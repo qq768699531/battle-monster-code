@@ -3,21 +3,9 @@ extends "res://game/field/runtime/field_window/field_window.gd"
 ## `Field_Item_DrawList` 那一族道具格的共用部分：食物制作（`Field_Item_Food`，状态 15）、
 ## 购买／出售（`Field_Item_Buy`／`Field_Item_Sell`，状态 13／14）。
 ##
-## 三页的格子区都是 6 列 × 2 行、30×30 的 `Menu_winDrawIcon16` 格（空位照画格底，`a6` 是
-## 「在条目范围内」），底部 11 px 条画选中名与持有金钱；失败与异常提示走 `Game_infoInit`
-## （`notice_id` + 提示栈），关页到相位 −4 时清掉。格子内容与详情面板各页自己的。
+## item_grid_page.tscn 统一提供格阵与底栏。这里仅处理商店库存、余额和失败提示。
 
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
-const SlotFrame = preload("res://game/menu/party/slot_frame/slot_frame.gd")
-
-## `Field_Item_DrawList` 的 6 列 × 2 行（`32 × 6 + 20` 宽、`32 × 行数 + 15` 高）。
-## 食物制作页固定 2 行；买卖页的列数与行数由货架场景定义。
-const COLUMNS := 6
-const VISIBLE_ROWS := 2
-const CELLS := COLUMNS * VISIBLE_ROWS
-
-## 格子背景（`Menu_winDrawIcon16` 的 30×30 四帧，与其它页面共用 `assets/ui/slot/`，顺序见 `SlotFrame.Frame`）。
-@export var cell_frames: Array[Texture2D] = []
 
 ## 原生 `Game_infoInit(fxt …)` 的记录号；−1 表示当前没有提示。
 var notice_id := -1
@@ -41,10 +29,6 @@ func money() -> int:
 	if parameter is Dictionary:
 		return int(parameter.get("moneyBalance", 0))
 	return 0
-
-
-func _cell(slot: int) -> ItemCell:
-	return body.get_node("Cell%d" % slot) as ItemCell
 
 
 func _text(message_id: int) -> String:

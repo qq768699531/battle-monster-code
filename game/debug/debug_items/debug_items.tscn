@@ -1,80 +1,11 @@
 [gd_scene format=3 uid="uid://cn7wjt8hvott1"]
 
-[ext_resource type="PackedScene" uid="uid://dy4p8erfubjgf" path="res://game/menu/item/item_cell/item_cell.tscn" id="cell"]
-[ext_resource type="PackedScene" uid="uid://duj68vtat0g7k" path="res://game/menu/item/item_description/item_description.tscn" id="detail"]
-[ext_resource type="Texture2D" uid="uid://fvofgfe7h1ow" path="res://engine/ui/window_frame/slot_empty.tres" id="empty"]
-[ext_resource type="Texture2D" uid="uid://e2cfh7e1rucg" path="res://engine/ui/window_frame/slot_empty_focused.tres" id="empty_focused"]
-[ext_resource type="Texture2D" uid="uid://dop1islcbarld" path="res://engine/ui/window_frame/slot_filled.tres" id="filled"]
-[ext_resource type="Texture2D" uid="uid://ci5ogv0n8ljsm" path="res://engine/ui/window_frame/slot_filled_focused.tres" id="filled_focused"]
-[ext_resource type="PackedScene" uid="uid://dj6std60252r6" path="res://engine/ui/typed_item_grid/typed_item_grid.tscn" id="grid"]
-[ext_resource type="PackedScene" path="res://game/field/runtime/item_grid_window/item_grid_frame.tscn" id="list_frame"]
+[ext_resource type="PackedScene" path="res://game/field/runtime/item_grid_window/item_grid_page.tscn" id="page"]
 [ext_resource type="Script" uid="uid://b3gauyj6jut8f" path="res://game/debug/debug_items/debug_items.gd" id="script"]
-[ext_resource type="PackedScene" uid="uid://bxe1w40u0lf4s" path="res://game/menu/item/item_category/item_category.tscn" id="tab"]
-[ext_resource type="PackedScene" uid="uid://c7f2aowxfsohv" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 
-[node name="DebugItems" type="Control" unique_id=1906423014]
+[node name="DebugItems" unique_id=1906423014 instance=ExtResource("page")]
 visible = false
 layout_mode = 3
 anchors_preset = 0
 mouse_filter = 2
 script = ExtResource("script")
-
-[node name="Window" parent="." unique_id=1424742470 instance=ExtResource("window")]
-layout_mode = 0
-window_size = Vector2i(228, 240)
-content_follows_window = true
-
-[node name="Body" type="Control" parent="." unique_id=1269628850]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-
-[node name="ListFrame" parent="Body" unique_id=1224650870 instance=ExtResource("list_frame")]
-layout_mode = 0
-offset_left = 8.0
-offset_top = 51.0
-offset_right = 220.0
-offset_bottom = 162.0
-show_right_content = false
-
-[node name="Tab0" parent="Body" unique_id=1128828517 instance=ExtResource("tab")]
-layout_mode = 0
-offset_left = 8.0
-offset_top = 20.0
-offset_right = 41.0
-offset_bottom = 50.0
-
-[node name="Tab1" parent="Body" unique_id=829173377 instance=ExtResource("tab")]
-layout_mode = 0
-offset_left = 43.0
-offset_top = 20.0
-offset_right = 76.0
-offset_bottom = 50.0
-
-[node name="Tab2" parent="Body" unique_id=940896761 instance=ExtResource("tab")]
-layout_mode = 0
-offset_left = 78.0
-offset_top = 20.0
-offset_right = 111.0
-offset_bottom = 50.0
-
-[node name="Grid" parent="Body" unique_id=165361625 instance=ExtResource("grid")]
-layout_mode = 0
-offset_left = 12.0
-offset_top = 54.0
-offset_right = 217.0
-offset_bottom = 148.0
-rows = 3
-cell_scene = ExtResource("cell")
-cell_frames = Array[Texture2D]([ExtResource("filled"), ExtResource("filled_focused"), ExtResource("empty"), ExtResource("empty_focused")])
-
-[node name="Detail" parent="Body" unique_id=892322547 instance=ExtResource("detail")]
-layout_mode = 0
-offset_left = 8.0
-offset_top = 163.0
-offset_right = 220.0
-offset_bottom = 222.0

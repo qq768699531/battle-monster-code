@@ -130,7 +130,6 @@ class ReturnSelectionView:
 
 ## 战斗窗框的整屏布局载体（窗口内容区里铺满 400×240 的那个 Body）。
 const CARRIERS := {
-	"res://game/menu/party/party_equipment/equipment_body.tscn": "Body",
 	"res://game/menu/party/party_detail/party_detail.tscn": "Body",
 	"res://game/battle/presentation/result/result.tscn": "Body",
 	"res://game/battle/presentation/sys_menu/sys_menu.tscn": "Body",
@@ -153,7 +152,7 @@ func test_target_banner_fade_finishes_without_field_refresh() -> void:
 
 
 func test_window_carriers_do_not_eat_panel_taps() -> void:
-	# 只看场景文本里的属性，不例化：这四扇窗框加起来加载要几百毫秒，超出单项预算。
+	# 只看场景文本里的属性，不例化，避免加载全部窗口。
 	for path: String in CARRIERS:
 		var text := FileAccess.get_file_as_string(path)
 		var at := text.find("[node name=\"Body\" type=\"Control\"")
@@ -170,7 +169,9 @@ func test_battle_item_and_capture_windows_clip_body_on_open_and_close() -> void:
 	var window: Control = items.get_node("Window")
 	var player: AnimationPlayer = window.get_node("AnimationPlayer")
 	var clip: Control = window.get_node("Bounds/Content")
-	var body: Control = clip.get_node("Layout/Body")
+	var body: Control = items._body
+	assert_true(window.content_follows_window)
+	assert_eq(body.mouse_filter, Control.MOUSE_FILTER_IGNORE)
 	var original_size := body.size
 	assert_true(clip.is_ancestor_of(items._body.cell(0)))
 	assert_true(clip.clip_contents)
@@ -187,6 +188,44 @@ func test_battle_item_and_capture_windows_clip_body_on_open_and_close() -> void:
 				window.window_rect().end.y + window.get_node("Bounds/Body").offset_bottom, 0.01)
 			assert_eq(body.size, original_size, "正文尺寸在关窗时保持不变")
 			player.advance(0.05)
+
+
+func test_item_window_wraps_by_visible_grid_rows() -> void:
+	var items: Control = ItemsScene.instantiate()
+	items.get_node("Body").rows = 2
+	add_child_autofree(items)
+	items.open_items("item", {"inventory": {}}, Presentation.new(AssetCatalog))
+	items.get_node("Window").advance_transition(0.5)
+	assert_eq(items.slot_count(), 12)
+	items.handle_key("ArrowUp")
+	assert_eq(items.selected, 6)
+	items.handle_key("ArrowDown")
+	assert_eq(items.selected, 0)
+
+
+func test_item_grid_first_press_selects_second_press_confirms_once() -> void:
+	var items: Control = ItemsScene.instantiate()
+	add_child_autofree(items)
+	var window: Control = items.get_node("Window")
+	var progress := {"inventory": {"1001": 1, "7020": 2, "7006": 1, "7007": 1},
+		"parameter": {"moneyBalance": 10}}
+	var choices := []
+	items.chosen.connect(func(item: Dictionary): choices.append(item.id))
+	for kind in ["item", "capture"]:
+		items.open_items(kind, progress, Presentation.new(AssetCatalog))
+		window.advance_transition(0.5)
+		var before := choices.size()
+		await get_tree().process_frame
+		var point: Vector2 = items._body.cell(1).get_global_rect().get_center()
+		await _tap_mouse(point)
+		assert_eq(items.selected, 1)
+		assert_false(window.is_transitioning())
+		assert_eq(choices.size(), before)
+		await _tap_mouse(point)
+		items._body.cell(0).pressed.emit()
+		window.advance_transition(0.5)
+		assert_eq(choices.size(), before + 1)
+		assert_eq(choices.back(), 7020 if kind == "item" else 7007)
 
 
 func test_item_window_restores_cursor_and_cancels_without_consuming() -> void:

@@ -30,9 +30,9 @@ func test_item_grid_windows_align_to_the_same_body() -> void:
 	for layout in [
 		["res://game/debug/debug_items/debug_items.tscn", "Tab0", "ListFrame", "Detail"],
 		[PAGES[3], "Tab0", "ListFrame", "Detail"],
-		[PAGES[4], "Tab", "ListFrame", "Panel"],
-		["res://game/menu/party/party_equipment/party_equipment.tscn", "Category", "GridFrame", "DetailFrame"],
-		["res://game/battle/combat/items/items.tscn", "Category", "GridFrame", "DetailFrame"],
+		[PAGES[4], "Category", "ListFrame", "Panel"],
+		["res://game/menu/party/party_equipment/party_equipment.tscn", "Category", "ListFrame", "Detail"],
+		["res://game/battle/combat/items/items.tscn", "Category", "ListFrame", "Detail"],
 	]:
 		var page: Control = load(layout[0]).instantiate()
 		host.add_child(page)
@@ -40,6 +40,7 @@ func test_item_grid_windows_align_to_the_same_body() -> void:
 		window.open_window()
 		window.advance_transition(1.0)
 		var body := window.get_node("Bounds/Content/Layout/Body")
+		assert_eq(body.scene_file_path, "res://game/field/runtime/item_grid_window/item_grid_body.tscn", layout[0])
 		var tab: Rect2 = body.get_node(layout[1]).get_global_rect()
 		var grid: Rect2 = body.get_node(layout[2]).get_global_rect()
 		var detail: Rect2 = body.get_node(layout[3]).get_global_rect()
@@ -51,6 +52,25 @@ func test_item_grid_windows_align_to_the_same_body() -> void:
 		assert_eq(detail.position.y, grid.end.y + 1, layout[0])
 		assert_eq(detail.end.y, inner.end.y - 3, layout[0])
 		page.hide()
+
+
+func test_shared_item_body_preserves_price_alignment_when_reused() -> void:
+	var page: Control = load(PAGES[3]).instantiate()
+	add_child_autofree(page)
+	page.present(ShopStory.new(97), AssetCatalog, page.BUY, 1)
+	page.window.advance_transition(1.0)
+	var body: Control = page.body
+	var price: Control = body.get_node("Price")
+	var balance: Control = body.get_node("ListFrame/Money")
+	var bottom: float = body.detail.get_global_rect().end.y
+	for wide in [true, false, true]:
+		for rows in [2, 3]:
+			body.rows = rows
+			body.show_price(100, wide)
+			assert_eq(price.size.x, 60.0 if wide else 48.0)
+			assert_eq(price.get_global_rect().end.x, balance.get_global_rect().end.x)
+			assert_eq(body.detail.get_global_rect().end.y, bottom)
+			assert_true(body.detail.get_global_rect().encloses(price.get_global_rect()))
 
 
 func test_shop_switches_only_after_the_previous_window_closes() -> void:
@@ -172,7 +192,9 @@ func test_guild_pages_clip_body_without_clipping_footer() -> void:
 
 func test_quest_detail_clips_body_and_keeps_footer_attached() -> void:
 	var page: Control = load("res://game/field/quests/quest_detail/quest_detail.tscn").instantiate()
-	add_child_autofree(page)
+	var host := Control.new()
+	add_child_autofree(host)
+	host.add_child(page)
 	page.show()
 	await get_tree().process_frame
 	var window: Control = page.window
@@ -214,3 +236,4 @@ func test_monster_work_pages_clip_body_without_clipping_footer() -> void:
 		assert_almost_eq(clip.get_global_rect().end.y,
 			window.window_rect().end.y + window.get_node("Bounds/Body").offset_bottom, 0.01)
 		page.queue_free()
+		await get_tree().process_frame

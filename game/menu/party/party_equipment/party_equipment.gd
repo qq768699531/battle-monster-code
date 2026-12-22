@@ -2,28 +2,31 @@ extends Control
 ## 装备页持有光标和可见区；确认时按当前背包解析道具 ID，交给菜单提交。
 
 const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
+const TypedGrid = preload("res://engine/ui/typed_item_grid/typed_item_grid.gd")
+
+@export var category: Texture2D
 
 ## 宿主页要开合这个框时，走这个成员（页面根不代为转发窗口信号）。
 @onready var window: Control = $Window
+@onready var _body: Control = $Body
+@onready var _grid: TypedGrid = _body.grid
 
 var host: Control
-var _grid: GridContainer
 var _selected := 0
 var _first_index := 0
 
 
 func _ready() -> void:
-	var body: Control = $Body
-	$Window.set_content(body)
-	$Window.set_body_content(body)
+	window.set_content(_body)
+	window.set_body_content(_body)
+	_body.show_category(category)
 	host = get_parent()
 	$Window.transition_finished.connect(func(opened: bool):
 		if not opened:
 			host.party_equip_open = false
 			host._render_content())
-	_grid = $Window/Bounds/Content/Layout/Body/Grid
-	for slot in range(_grid.get_child_count()):
-		var button: Button = _grid.get_child(slot)
+	for slot in range(_grid.columns * _grid.rows):
+		var button: ItemCell = _body.cell(slot)
 		button.pressed.connect(func():
 			_select(_first_index + slot))
 
@@ -39,7 +42,7 @@ func _equipment_rows() -> Array[Dictionary]:
 
 
 func _slot_count(count: int) -> int:
-	return maxi(_grid.get_child_count(), ceili(float(count) / _grid.columns) * _grid.columns)
+	return maxi(_grid.rows, ceili(float(count) / _grid.columns)) * _grid.columns
 
 
 func _select(index: int, wrap := false) -> void:
@@ -77,7 +80,7 @@ func _render_party_equipment() -> void:
 	var capacity := _slot_count(rows.size())
 	_selected = clampi(_selected, 0, capacity - 1)
 	var selected_row := _selected / _grid.columns
-	var visible_rows := _grid.get_child_count() / _grid.columns
+	var visible_rows := _grid.rows
 	var total_rows := capacity / _grid.columns
 	var first_row := clampi(_first_index / _grid.columns, 0, total_rows - visible_rows)
 	if selected_row < first_row:
@@ -86,12 +89,12 @@ func _render_party_equipment() -> void:
 		first_row = selected_row - visible_rows + 1
 	_first_index = first_row * _grid.columns
 	window.set_title(host._menu_text(76))
-	$Window/Bounds/Content/Layout/Body/Count.present("%d/%d" % [rows.size(), capacity])
+	_body.present_count(rows.size(), capacity)
 	var balance: Variant = host._presentation_progress().get("parameter", {}).get("moneyBalance")
-	($Window/Bounds/Content/Layout/Body/Money as CurrencyAmount).present_balance(balance)
-	for slot in range(_grid.get_child_count()):
+	_body.present_balance(balance)
+	for slot in range(_grid.columns * visible_rows):
 		var index := _first_index + slot
-		var cell := _grid.get_child(slot) as ItemCell
+		var cell: ItemCell = _body.cell(slot)
 		var is_selected := index == _selected
 		var frame_index := 0
 		if is_selected:
@@ -113,6 +116,6 @@ func _render_party_equipment() -> void:
 	var selected: Dictionary = {}
 	if _selected < rows.size():
 		selected = rows[_selected]
-	$Window/Bounds/Content/Layout/Body/DetailFrame.present_id(int(selected.get("id", -1)),
+	_body.detail.present_id(int(selected.get("id", -1)),
 		maxi(1, int(selected.get("quantity", 1))), 1)
-	$Window/Bounds/Content/Layout/Body/Scrollbar.set_page(selected_row, total_rows)
+	_body.set_page(selected_row, total_rows)

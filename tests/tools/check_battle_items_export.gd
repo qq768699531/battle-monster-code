@@ -65,7 +65,7 @@ func _check() -> void:
 		if first.frame_view.texture != items.frames[1]:
 			push_error("%s 选中框未绑定" % kind)
 			failures += 1
-		var frame: Rect2 = body.get_node("GridFrame").get_global_rect()
+		var frame: Rect2 = body.get_node("ListFrame").get_global_rect()
 		if frame.get_center().x != window.window_rect().get_center().x or \
 				cell_rect.position != frame.position + Vector2(4, 3):
 			push_error("%s 网格位置错误：%s" % [kind, first.get_global_rect()])
@@ -80,7 +80,7 @@ func _check() -> void:
 	if items.rows.size() != 1 or int(items.rows[0].id) != 7006:
 		push_error("捕获球未显示在列表中")
 		failures += 1
-	items.select(0, true)
+	items._body.cell(0).pressed.emit()
 	if not await _wait_transition(window):
 		failures += 1
 	if choices.size() != 1 or int(choices[0].id) != 7006:

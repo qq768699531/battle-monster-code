@@ -19,7 +19,7 @@ extends "res://game/field/runtime/item_grid_window/item_grid_window.gd"
 ## 窗口 `Menu_win_Box4_DrawWindow(228, 240, …, side 1, header 16)` 即 (86, 0)；标题 `msg 78`；
 ## 单档位的类别格 33×30 在 `(窗x + 8, 窗y + 20)`（`Menu_winDrawIcon14` 对 n5 > 5 取 `common/ui_window`
 ## 第 14 帧的 (0, 30) 格）；格子区 `(窗x + 8, 窗y + 51)`、6 列 × 32 步距、格子 30×30；
-## 列表底部 11 px 条画选中名 + 持有金钱；食谱面料板 `(窗x + 8, 窗y + 131, 212, 91)`
+## 列表底部 11 px 条画食谱数量与持有金钱；食谱面料板 `(窗x + 8, 窗y + 131, 212, 91)`
 ## （`Menu_Item_DrawInfoFood`）；价格牌 48×9 在 `(窗x + 169, 窗y + 209)`，
 ## `Field_Item_Food_DrawPrice` 对可造项恒画 100。
 
@@ -27,6 +27,7 @@ signal completed   ## 制作成功过一次（宿主可刷新 HUD 金钱）
 
 ## 原生列表最短 12 格（`Field_Item_Food_init` 的 `n12 = 12`）。
 const MINIMUM_SLOTS := 12
+const SlotFrame = preload("res://game/menu/party/slot_frame/slot_frame.gd")
 const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
 ## `Field_Item_Food_Proc` 的 `Param_moneySET(-100)`：固定 100，与 `item_food.dat` 无关。
 const MONEY_COST := 100
@@ -34,6 +35,7 @@ const MONEY_COST := 100
 const MINIMUM_MONEY := MONEY_COST - 1
 ## `Field_Item_Food_Proc` 的 `LOWORD(v9) = 1`：产品写回 basic 第 1 组，索引不变。
 const PRODUCT_KIND := 1
+@export var category_texture: Texture2D
 ## 食谱资源缺失／空表时的原因；非空串时显示在详情面板的提示行。
 var load_error := ""
 var cursor: int = 0
@@ -41,15 +43,16 @@ var cursor: int = 0
 var _recipes: FoodRecipes
 var _entries: Array[Dictionary] = []
 var _slot_count := MINIMUM_SLOTS
-@onready var _material_rows: Array[Control] = [$Body/Panel/Row0, $Body/Panel/Row1, $Body/Panel/Row2]
+@onready var _material_rows: Array[Control] = [$Panel/Row0, $Panel/Row1, $Panel/Row2]
 
 
 func _ready() -> void:
-	# `Body` 的挂载由 `field_window._ready` 统一做；子页别再提前 `set_content($Body)`，
-	# 否则 `$Body` 已被搬进窗口内容区，`super()` 里取到 null 会在 `get_parent()` 上崩。
 	super()
-	for slot in range(CELLS):
-		_cell(slot).pressed.connect(_select_slot.bind(slot))
+	body.rows = 2
+	body.set_custom_detail($Panel)
+	body.show_category(category_texture)
+	for slot in range(body.visible_slots):
+		body.cell(slot).pressed.connect(_select_slot.bind(slot))
 
 
 ## 原生该页由列表页 `FieldCanvas_SetNext(15)` 直接进入，没有参数。
@@ -78,9 +81,9 @@ func handle_key(key: String) -> bool:
 		"ArrowRight":
 			_move(1)
 		"ArrowUp":
-			_move(-COLUMNS)
+			_move(-body.grid.columns)
 		"ArrowDown":
-			_move(COLUMNS)
+			_move(body.grid.columns)
 		"Enter", "Space":
 			craft()
 		"Escape", "Backspace":
@@ -151,16 +154,16 @@ func _build_entries() -> void:
 		_entries.append({"product_id": product_id, "product": product,
 			"product_count": int(recipe.product_count), "materials": recipe.materials})
 	_slot_count = _padded_count(_entries.size())
-	if _entries.size() > CELLS:
-		push_error("食物制作：%d 条食谱超过单页 %d 格，本页没有滚动。" % [_entries.size(), CELLS])
-		_entries = _entries.slice(0, CELLS)
+	if _entries.size() > body.visible_slots:
+		push_error("食物制作：%d 条食谱超过单页 %d 格，本页没有滚动。" % [_entries.size(), body.visible_slots])
+		_entries = _entries.slice(0, body.visible_slots)
 
 
 ## 原生 `n12 = 12; if (n11 > 11) n12 = 6 * ((n11 + 5) / 6)`。
 func _padded_count(count: int) -> int:
 	if count < MINIMUM_SLOTS:
 		return MINIMUM_SLOTS
-	return COLUMNS * int((count + COLUMNS - 1) / COLUMNS)
+	return body.grid.columns * int((count + body.grid.columns - 1) / body.grid.columns)
 
 
 func _entry() -> Dictionary:
@@ -180,17 +183,18 @@ func _has_materials(entry: Dictionary) -> bool:
 func _refresh() -> void:
 	_owned = _inventory_counts()
 	_refresh_cells()
-	_refresh_strip()
+	body.present_count(_entries.size(), _entries.size())
+	body.present_balance(money())
 	_refresh_materials()
 	_refresh_scrollbar()
-	%Price.present(MONEY_COST)
+	body.show_price(MONEY_COST)
 
 
 func _refresh_cells() -> void:
-	for slot in range(CELLS):
-		var cell := _cell(slot)
+	for slot in range(body.visible_slots):
+		var cell: ItemCell = body.cell(slot)
 		var chosen := slot == cursor
-		var frame := SlotFrame.frame_of(cell_frames, true, chosen)
+		var frame := SlotFrame.frame_of(body.grid.cell_frames, true, chosen)
 		if slot >= _entries.size():
 			cell.present_cell(null, frame, chosen, null, 0)
 			continue
@@ -199,15 +203,6 @@ func _refresh_cells() -> void:
 		if record.icon >= 0:
 			texture = _assets.item_icon(record.icon)
 		cell.present_cell(texture, frame, chosen, SlotGrade.of(record.grade_index, false), 0)
-
-
-## `Menu_Item_DrawListInfo`：选中名在条左侧、持有金钱在右侧。
-func _refresh_strip() -> void:
-	# 原生 `Menu_Item_DrawListInfo` 在 n6=5 时 p_item_kind 为 null，底部条画的是
-	# 本页可制作的显示项数量与总条目数（“可选/上限”），不是物品描述或名字。
-	%Name.call("configure", _assets)
-	%Name.call("present", "%d/%d" % [_entries.size(), _entries.size()], 0)
-	%Money.present(money())
 
 
 ## `Menu_Item_DrawInfoFood`：标题是 `[ 产品名 X 件数 ]`（原生前面还带
@@ -270,5 +265,5 @@ func _move(step: int) -> void:
 
 
 func _refresh_scrollbar() -> void:
-	var pages := maxi(1, ceili(float(_entries.size()) / COLUMNS))
-	%Scrollbar.call("set_page", cursor / COLUMNS, pages)
+	var pages := maxi(1, ceili(float(_entries.size()) / body.grid.columns))
+	body.set_page(cursor / body.grid.columns, pages)

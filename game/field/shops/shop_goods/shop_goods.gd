@@ -55,9 +55,6 @@ const ItemSelect = preload("res://game/menu/item/item_select/item_select.gd")
 ## 原版页签图标：`Menu_winDrawIcon14` 从 `MenuRes.window_ui_resource` 第 14 帧裁 33×30，
 ## `(33 * 页签号, 30 * (选中 0 / 未选 1))`。页签号就是组号（道具 0、装备 1、书 3）。
 const TAB_SHEET := "common/ui_window/frame-014"
-## 原版详情面板（`Menu_Item_DrawInfoEtc`／`Equip`）：`item_description.tscn` 就是这份实现
-## （标题 `[ 名 X 数量 ]`／品级色、说明箭头、4 行属性、换行说明），菜单道具页与商店共用。
-const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const SaveData = preload("res://game/save/save_data/save_data.gd")
 const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 
@@ -67,7 +64,7 @@ var shop_mode_code := 0
 ## 的组表下标一一对应；左右键按 `(游标 + 1) % 组数` 循环。
 ## 页签与格子的键路由（页签号、方向键、焦点/激活转发）统一交给通用组件，
 ## 本页只管「换档后重取哪一组货架」与页签的贴图。
-@onready var _typed_grid: Control = %Grid
+@onready var _typed_grid: TypedItemGrid = $Body.grid
 var quantity := 1
 ## 当前页的「物品栏上限」：卖页取角色 `progress.itemCapacity[袋号]`（原生 `Item_bagList` 的
 ## `slot_capacity`），买页仍是列表格数。计数与滚动条都按这个上限画，不再写死 18。
@@ -78,9 +75,6 @@ var capacity: int:
 var _records: Array[ItemDefinition] = []
 var _shops: ShopTable
 var _groups: Array[int] = []
-@onready var _list_frame: Control = $Body/ListFrame
-@onready var _detail: Control = $Body/Detail
-@onready var _tabs: Array[Button] = [$Body/Tab0, $Body/Tab1, $Body/Tab2]
 
 
 func _ready() -> void:
@@ -88,7 +82,7 @@ func _ready() -> void:
 	# 否则 `$Body` 已被搬进窗口内容区，`super()` 里取到 null 会在 `get_parent()` 上崩。
 	super()
 	# 信号在构造时接一次：`present()` 每次打开都会调用，把 connect 放那里就会重复连接。
-	_typed_grid.slot_grid.input_blocked = _input_blocked
+	body.bind_categories(_input_blocked)
 	_typed_grid.focused.connect(_on_grid_changed.unbind(1))
 	_typed_grid.activated.connect(_open_select.unbind(1))
 	_typed_grid.changed.connect(_on_grid_changed)
@@ -96,10 +90,6 @@ func _ready() -> void:
 	_typed_grid.submitted.connect(_open_select)
 	_typed_grid.exit_requested.connect(close)
 	_typed_grid.fallback = _on_grid_fallback
-	# 页面只摆页签控件：选中/呼吸/点击换档都由组件按同一套焦点状态驱动。
-	_typed_grid.bind_tabs(_tabs)
-	for index in range(_tabs.size()):
-		_tabs[index].pressed.connect(_select_tab.bind(index))
 	$Select.decided.connect(_decided)
 	$Select.cancelled.connect(_cancelled)
 
@@ -130,12 +120,8 @@ func present(story: Object, assets: Node, next_mode: int = BUY, next_shop_mode: 
 	for source: String in ["common/item_basic.dat", "common/item_skill.dat"]:
 		_names.merge(assets.text_messages(source))
 	window.set_title(_text(_title_id()))
-	# 买／卖价格牌的两套原生几何都写在场景：买 60×9 @ (157,209)、卖 48×9 @ (169,209)，
-	# 只切可见性，不在代码里改 position／size。
-	%BuyPrice.visible = mode == BUY
-	%SellPrice.visible = mode != BUY
+	body.present_categories(_assets.load_sprite(TAB_SHEET), _groups)
 	_rebuild()
-	_refresh_tabs()
 	show()
 	window.open_window()
 
@@ -250,12 +236,12 @@ func _rebuild() -> void:
 	_owned = _inventory_counts()
 	quantity = 1
 	_records.clear()
-	_layout_group()
+	body.rows = 2 if group_code() == 3 else 3
 	var map_id := _map_id()
 	var limit: int
 	if mode == BUY:
 		_load_shelf(map_id)
-		limit = _typed_grid.columns * _typed_grid.rows
+		limit = body.visible_slots
 	else:
 		_load_bag()
 		limit = _bag_capacity(group_code())
@@ -265,19 +251,6 @@ func _rebuild() -> void:
 	if _typed_grid.cursor() >= _records.size():
 		_typed_grid.set_cursor(maxi(0, _records.size() - 1))
 	_refresh()
-
-
-## Field_Item_DrawList:274–290、312–335。技能书让出一排给说明，价格和详情底边不动。
-func _layout_group() -> void:
-	var rows := 2 if group_code() == 3 else 3
-	if _typed_grid.rows == rows:
-		return
-	_typed_grid.set_rows(rows)
-	var delta_y: float = _typed_grid.slot_grid.size.y - _typed_grid.size.y
-	_typed_grid.size.y += delta_y
-	_list_frame.size.y += delta_y
-	_detail.position.y += delta_y
-	_detail.content_height -= delta_y
 
 
 ## 原生 `Field_Item_Buy_init` 一开始就 `SetList(0)`，即第一个档位；左右切档同
@@ -359,11 +332,11 @@ func _refresh() -> void:
 	# 与菜单物品栏一致：焦点在类型选择上时格子不画选中框、也不呼吸。
 	_typed_grid.focus_enabled = _typed_grid.navigation and _typed_grid.zone == 1
 	_typed_grid.present_entries(_records, _describe_record)
-	_list_frame.present_money(money())
-	_list_frame.present_count(mini(_records.size(), capacity), capacity)
+	body.present_balance(money())
+	body.present_count(mini(_records.size(), capacity), capacity)
 	var record := _record()
 	if record == null:
-		_detail.present_id(-1)
+		body.detail.present_id(-1)
 	else:
 		var quantity := 1
 		if mode == SELL:
@@ -371,13 +344,8 @@ func _refresh() -> void:
 		var category := 0
 		if record.type == ItemKind.Kind.EQUIPMENT:
 			category = 1
-		_detail.present_id(record.id, quantity, category)
-	var price: CurrencyAmount
-	if mode == BUY:
-		price = %BuyPrice as CurrencyAmount
-	else:
-		price = %SellPrice as CurrencyAmount
-	price.present(_unit_price(record) * maxi(1, quantity))
+		body.detail.present_id(record.id, quantity, category)
+	body.show_price(_unit_price(record) * maxi(1, quantity), mode == BUY)
 
 
 ## 栏位属性只给数据：稀有度，卖页数量；白框由 `slot_grid` 兜底。
@@ -420,39 +388,6 @@ func _switch_group() -> void:
 	quantity = 1
 	notice_id = -1
 	_rebuild()
-	_refresh_tabs()
-
-
-## 点页签：与菜单物品栏一致——换到该档并把焦点放回页签行（组件 `press_tab`）。
-func _select_tab(index: int) -> void:
-	if _input_blocked():
-		return
-	_typed_grid.press_tab(index)
-
-
-## 页签行与菜单物品栏同一套：图集列 = 组号、行 = 选中态；贴图交给组件，
-## 选中且焦点在页签行时由组件打开呼吸（`Field_Item_DrawList` 自己只换行不提亮，
-## 这里按菜单道具页类别行的规则统一）。
-func _refresh_tabs() -> void:
-	var sheet: Variant = null
-	if _assets != null:
-		sheet = _assets.load_sprite(TAB_SHEET)
-	var frames: Array = []
-	for index in range(_tabs.size()):
-		if index < _groups.size() and sheet is AtlasTexture:
-			frames.append([_tab_frame(sheet, _groups[index], 0), _tab_frame(sheet, _groups[index], 1)])
-		else:
-			frames.append([])
-	if _typed_grid != null:
-		_typed_grid.present_tabs(frames)
-
-
-## 图集 `common/ui_window/frame-014` 的 `(33 × 组号, 30 × 行)` 切 33×30。
-func _tab_frame(sheet: AtlasTexture, code: int, row: int) -> AtlasTexture:
-	var frame := AtlasTexture.new()
-	frame.atlas = sheet.atlas
-	frame.region = Rect2(33 * code, 30 * row, 33, 30)
-	return frame
 
 
 func _open_select() -> void:

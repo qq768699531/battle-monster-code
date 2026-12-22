@@ -242,8 +242,12 @@ func _render() -> void:
 				grade, info.get("quantity", 0), info.get("marked", false),
 				info.get("equipped", false), info.get("marker_texture"))
 	var scroll_steps := maxi(1, count_rows - rows + 1)
+	present_scrollbar(_first_row, scroll_steps)
+
+
+func present_scrollbar(row: int, pages: int) -> void:
 	$_Scrollbar.show()
-	$_Scrollbar.call("set_page", _first_row, scroll_steps)
+	$_Scrollbar.set_page(row, pages)
 
 
 func _frame_for(in_range: bool, focused: bool) -> Texture2D:

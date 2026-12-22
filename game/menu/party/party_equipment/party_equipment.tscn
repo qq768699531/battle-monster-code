@@ -1,10 +1,14 @@
 [gd_scene format=3 uid="uid://dqukcfssc5oy3"]
 
-[ext_resource type="PackedScene" uid="uid://1bgjjfctknq8" path="res://game/menu/party/party_equipment/equipment_body.tscn" id="body"]
+[ext_resource type="PackedScene" path="res://game/field/runtime/item_grid_window/item_grid_page.tscn" id="page"]
+[ext_resource type="Texture2D" uid="uid://dv1fi1maa73se" path="res://engine/ui/tab_cell/tab_cell.webp" id="part_tab_cell"]
 [ext_resource type="Script" uid="uid://clswd7m2ud0ro" path="res://game/menu/party/party_equipment/party_equipment.gd" id="script"]
-[ext_resource type="PackedScene" uid="uid://c7f2aowxfsohv" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 
-[node name="party_equipment" type="Control" unique_id=1682331970]
+[sub_resource type="AtlasTexture" id="EquipmentCategory"]
+atlas = ExtResource("part_tab_cell")
+region = Rect2(33, 0, 33, 30)
+
+[node name="party_equipment" unique_id=1682331970 instance=ExtResource("page")]
 visible = false
 layout_mode = 3
 anchors_preset = 0
@@ -12,9 +16,4 @@ offset_right = 400.0
 offset_bottom = 240.0
 mouse_filter = 2
 script = ExtResource("script")
-
-[node name="Window" parent="." unique_id=1763003286 instance=ExtResource("window")]
-layout_mode = 0
-
-[node name="Body" parent="." unique_id=371037588 instance=ExtResource("body")]
-layout_mode = 1
+category = SubResource("EquipmentCategory")

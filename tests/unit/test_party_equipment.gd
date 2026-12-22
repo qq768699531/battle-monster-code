@@ -1,7 +1,6 @@
 extends "res://tests/unit/gut_case.gd"
 
-## 部件装备页的节点查找不依赖 scene-unique 名字：导出包里 `%Grid` 这类写法会解析不到，
-## 页面统一走 `$Window/Bounds/Content/...` 显式路径。
+## 装备页使用公共物品网格，点击只切换选择，确认由菜单提交。
 
 const PageScene = preload("res://game/menu/party/party_equipment/party_equipment.tscn")
 const MenuScene = preload("res://game/menu/screen/menu/menu.tscn")
@@ -30,6 +29,13 @@ func test_equipment_cancel_reopen_and_confirm() -> void:
 	var window := UiWindows.top(UiWindows.Kind.WINDOW)
 	window.advance_transition(0.5)
 	watch_signals(menu)
+	var page: Control = menu._pages.party_equipment
+	page._body.cell(2).pressed.emit()
+	assert_eq(page._selected, 2)
+	page._body.cell(2).pressed.emit()
+	assert_true(menu.party_equip_open)
+	assert_eq(progress.inventory, expected)
+	page._body.cell(0).pressed.emit()
 	menu.press("ArrowLeft")
 	menu.press("Enter")
 	assert_true(menu.party_equip_open, "末行空格不能提交")
@@ -49,11 +55,11 @@ func test_equipment_cancel_reopen_and_confirm() -> void:
 	assert_signal_emit_count(menu, "progress_changed", 1)
 
 
-func test_nodes_resolve_by_explicit_path() -> void:
+func test_equipment_grid_provides_three_rows() -> void:
 	var host := Control.new()
 	add_child_autofree(host)
 	var page: Control = PageScene.instantiate() as Control
 	host.add_child(page)
-	for node_name: String in ["Grid", "Count", "Money", "Scrollbar", "DetailFrame"]:
-		assert_not_null(page.get_node("Window/Bounds/Content/Layout/Body/" + node_name), node_name)
-	assert_eq(page.get_node("Window/Bounds/Content/Layout/Body/Grid").get_child_count(), 18, "18 个装备格")
+	assert_true(page.window.content_follows_window)
+	assert_eq([page._body.grid.columns, page._body.grid.rows], [6, 3])
+	assert_true(page.window.is_ancestor_of(page._body.cell(17)))

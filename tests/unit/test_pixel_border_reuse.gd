@@ -77,14 +77,15 @@ func test_menu_content_frame_uses_square_pixel_border() -> void:
 
 
 func test_grid_backgrounds_draw_before_their_shared_border() -> void:
+	var list := preload("res://game/field/runtime/item_grid_window/item_grid_frame.tscn").instantiate()
+	assert_lt(list.get_node("InfoStrip").get_index(), list.get_node("InsetPixelBorder").get_index())
+	list.free()
 	for test_case: Array in [
 		["res://game/menu/network/network.tscn", "InfoBackground", "GridFrame"],
 		["res://game/menu/item/items/items.tscn", "GridMaskOne", "GridFrameOne"],
 		["res://game/menu/item/items/items.tscn", "GridMaskTwo", "GridFrameTwo"],
-		["res://game/menu/party/party_equipment/equipment_body.tscn", "GridMask", "GridFrame"],
 		["res://game/field/monsters/monster_enchant/monster_enchant.tscn", "Body/ListStrip", "Body/ListFrame"],
 		["res://game/field/monsters/monster_mix/monster_mix.tscn", "Body/ListStrip", "Body/ListFrame"],
-		["res://game/field/shops/food_shop/food_shop.tscn", "Body/InfoStrip", "Body/ListFrame"],
 		["res://game/field/guild/guild_challenge/guild_challenge.tscn", "Body/Fill", "Body/Panel"],
 	]:
 		var page := (load(test_case[0]) as PackedScene).instantiate()

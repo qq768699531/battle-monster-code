@@ -1,11 +1,10 @@
 [gd_scene format=3 uid="uid://c2a8cj0iwv3tp"]
 
-[ext_resource type="PackedScene" path="res://game/menu/party/party_equipment/equipment_body.tscn" id="layout"]
+[ext_resource type="PackedScene" path="res://game/field/runtime/item_grid_window/item_grid_page.tscn" id="page"]
 [ext_resource type="Texture2D" uid="uid://dop1islcbarld" path="res://engine/ui/window_frame/slot_filled.tres" id="normal_frame"]
 [ext_resource type="Texture2D" uid="uid://dv1fi1maa73se" path="res://engine/ui/tab_cell/tab_cell.webp" id="part_tab_cell"]
 [ext_resource type="Script" uid="uid://cn53206vu4ox3" path="res://game/battle/combat/items/items.gd" id="script"]
 [ext_resource type="Texture2D" uid="uid://ci5ogv0n8ljsm" path="res://engine/ui/window_frame/slot_filled_focused.tres" id="selected_frame"]
-[ext_resource type="PackedScene" uid="uid://c7f2aowxfsohv" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 
 [sub_resource type="AtlasTexture" id="ItemCategory"]
 atlas = ExtResource("part_tab_cell")
@@ -15,7 +14,7 @@ region = Rect2(0, 0, 33, 30)
 atlas = ExtResource("part_tab_cell")
 region = Rect2(132, 0, 33, 30)
 
-[node name="Items" type="Control" unique_id=1099196941]
+[node name="Items" unique_id=1099196941 instance=ExtResource("page")]
 visible = false
 layout_mode = 3
 anchors_preset = 0
@@ -25,9 +24,3 @@ mouse_filter = 2
 script = ExtResource("script")
 categories = Array[Texture2D]([SubResource("ItemCategory"), SubResource("CaptureCategory")])
 frames = Array[Texture2D]([ExtResource("normal_frame"), ExtResource("selected_frame")])
-
-[node name="Window" parent="." unique_id=1784240407 instance=ExtResource("window")]
-layout_mode = 0
-
-[node name="Body" parent="." unique_id=1878147344 instance=ExtResource("layout")]
-layout_mode = 1

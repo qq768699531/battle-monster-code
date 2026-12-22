@@ -105,7 +105,7 @@ func test_shop_grid_owns_selection_through_refresh_and_cancel() -> void:
 
 func test_shop_frame_keeps_count_and_money() -> void:
 	var page: Control = await _opened()
-	var frame: Control = page._list_frame
+	var frame: Control = page.body.get_node("ListFrame")
 	assert_true(frame._count.visible)
 	assert_true(frame._right_content.visible)
 	var count: Node = frame._count.get_child(0)
@@ -218,4 +218,17 @@ func test_clicking_a_tab_returns_to_the_type_row() -> void:
 	tab.pressed.emit()
 	assert_eq(int(grid.zone), 0, "点页签把焦点放回类型选择")
 	assert_eq(int(grid.category), 1, "并换到该档")
+	page.free()
+
+
+func test_shop_page_opens_quantity_dialog_for_selected_item() -> void:
+	var page := await _opened()
+	page._story.progress.parameter.moneyBalance = 999999
+	page.handle_key("ArrowDown")
+	page.handle_key("ArrowRight")
+	page.handle_key("Enter")
+	var dialog := page.get_node("Select")
+	assert_true(dialog.visible)
+	assert_eq(page.selected_id(), 2002)
+	assert_eq(dialog.maximum, mini(99, page.max_quantity()))
 	page.free()

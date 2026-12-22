@@ -11,10 +11,7 @@ const TAB_SHEET := "common/ui_window/frame-014"
 
 @onready var window: Control = $Window
 @onready var _body: Control = $Body
-@onready var _list_frame: Control = $Body/ListFrame
-@onready var _grid: Control = $Body/Grid
-@onready var _detail: Control = $Body/Detail
-@onready var _tabs: Array[Button] = [$Body/Tab0, $Body/Tab1, $Body/Tab2]
+@onready var _grid: Control = _body.grid
 
 var _assets: Node
 var _catalog: GameplayData
@@ -25,7 +22,8 @@ var _cursor := 0
 func _ready() -> void:
 	window.set_content(_body)
 	window.set_body_content(_body)
-	_grid.bind_tabs(_tabs)
+	_body.show_balance = false
+	_body.bind_categories()
 	_grid.focused.connect(_focused)
 	_grid.activated.connect(_activated)
 	_grid.submitted.connect(_select)
@@ -33,8 +31,6 @@ func _ready() -> void:
 	_grid.category_changed.connect(_category_changed)
 	_grid.exit_requested.connect(back_requested.emit)
 	_grid.fallback = _fallback
-	for index in _tabs.size():
-		_tabs[index].pressed.connect(_grid.press_tab.bind(index))
 
 
 func present(assets: Node, catalog: GameplayData) -> void:
@@ -50,16 +46,7 @@ func present(assets: Node, catalog: GameplayData) -> void:
 	if sheet == null:
 		push_error("物品目录缺少页签贴图")
 		return
-	var frames: Array = []
-	for bag in BAGS:
-		var pair: Array = []
-		for row in 2:
-			var frame := AtlasTexture.new()
-			frame.atlas = sheet.atlas
-			frame.region = Rect2(33 * bag, 30 * row, 33, 30)
-			pair.append(frame)
-		frames.append(pair)
-	_grid.present_tabs(frames)
+	_body.present_categories(sheet, BAGS)
 	_rebuild()
 	show()
 	window.open_window()
@@ -96,20 +83,20 @@ func _rebuild() -> void:
 
 func _render() -> void:
 	_grid.focus_enabled = _grid.navigation and _grid.zone == 1
-	var capacity := maxi(18, _records.size())
+	var capacity := maxi(_body.visible_slots, _records.size())
 	_grid.bind(_records, capacity, _describe)
 	_grid.set_cursor(_cursor)
-	_list_frame.present_count(_records.size(), capacity)
+	_body.present_count(_records.size(), capacity)
 	var item: ItemDefinition = null
 	if _cursor >= 0 and _cursor < _records.size():
 		item = _records[_cursor]
 	if item == null:
-		_detail.present_id(-1)
+		_body.detail.present_id(-1)
 	else:
 		var equipment := 0
 		if item.type == ItemKind.Kind.EQUIPMENT:
 			equipment = 1
-		_detail.present_id(item.id, 1, equipment)
+		_body.detail.present_id(item.id, 1, equipment)
 
 
 func _describe(item: ItemDefinition, _index: int) -> Dictionary:

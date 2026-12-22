@@ -1,0 +1,17 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" uid="uid://c7f2aowxfsohv" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
+[ext_resource type="PackedScene" path="res://game/field/runtime/item_grid_window/item_grid_body.tscn" id="body"]
+
+[node name="ItemGridPage" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
+
+[node name="Window" parent="." instance=ExtResource("window")]
+layout_mode = 0
+window_size = Vector2i(228, 240)
+content_follows_window = true
+
+[node name="Body" parent="." instance=ExtResource("body")]
+layout_mode = 1

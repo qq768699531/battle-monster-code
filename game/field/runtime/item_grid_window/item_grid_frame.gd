@@ -20,5 +20,5 @@ func present_count(current: int, maximum: int) -> void:
 	_count.present("%d/%d" % [current, maximum])
 
 
-func present_money(value: int) -> void:
-	_right_content.present(value)
+func present_balance(value: Variant) -> void:
+	_right_content.present_balance(value)

@@ -158,10 +158,3 @@ func test_item_quantity_is_limited_per_transaction() -> void:
 	page.present_entity(AssetCatalog, catalog, ItemSelect.Content.ITEM, 1003,
 		"获得物品", "是", "否", 3)
 	assert_eq(page.maximum, 3, "较小的持有或可购买数量仍然生效")
-
-
-func test_shop_page_hands_real_frames_to_the_dialog() -> void:
-	var page: Control = load("res://game/field/shops/shop_goods/shop_goods.tscn").instantiate()
-	var frames: Array = page.get("cell_frames")
-	assert_eq(frames.size(), 4, "买/卖页把四帧格底交给数量框（否则格底缺失）")
-	page.free()
