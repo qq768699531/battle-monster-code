@@ -12,8 +12,8 @@ config_version=5
 
 config/name="Battle Monster"
 config/description="Resource-managed Godot reconstruction of Battle Monster."
-run/main_scene="res://game/prime/startup/launch/launch.tscn"
 config/version="1.0.0"
+run/main_scene="res://game/prime/startup/launch/launch.tscn"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="BattleMonster"
 config/features=PackedStringArray("4.8", "GL Compatibility")
