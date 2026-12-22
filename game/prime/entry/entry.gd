@@ -14,8 +14,6 @@ const NumberPad = preload("res://engine/input/virtual_number_pad.gd")
 const PrimeTitleRuntime = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
 const BusyOverlayView = preload("res://engine/ui/busy_overlay/busy_overlay.gd")
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
-const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
-const InventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 const PrimeSettingsStore = preload("res://game/prime/settings/prime_settings_store/prime_settings_store.gd")
 const CloudService = preload("res://game/prime/network/cloud_runtime/cloud_service.gd")
 const ServiceClient = preload("res://game/field/network/service_client/service_client.gd")
@@ -35,6 +33,7 @@ const BattleTransaction = preload("res://game/save/battle_transaction/battle_tra
 const BattleExchange = preload("res://game/prime/network/battle_transaction_runtime/battle_exchange.gd")
 const BattleSession = preload("res://game/prime/network/battle_session/battle_session.gd")
 const BattleTransition = preload("res://game/battle/presentation/battle_transition/encounter_transition.tscn")
+const ChallengeReward = preload("res://game/prime/network/battle_transaction_runtime/challenge_reward.gd")
 const BattleChallenge = preload("res://game/save/battle_challenge/battle_challenge.gd")
 const IslandBoxSession = preload("res://game/prime/network/island_box_transaction_runtime/island_box_session.gd")
 const MarketTransactionRuntime = preload("res://game/prime/network/market_transaction_runtime/market_transaction_runtime.gd")
@@ -47,7 +46,6 @@ const PENDING_TRANSACTION_LABELS: Dictionary[String, String] = {
 	BattleTransaction.KEY: "联网对局",
 	MailTransaction.KEY: "邮箱交易",
 }
-const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
 const IslandId = preload("res://game/prime/network/island_id/island_id.gd")
 const WorldResources = preload("res://game/field/world_resources/world_resources.gd")
 const EventScripts = preload("res://engine/data/event_scripts/event_scripts.gd")
@@ -788,9 +786,7 @@ func _finish_service_error(code: String, message: String) -> void:
 func _handle_existing_challenge(action: Dictionary, progress: Dictionary) -> bool:
 	var challenge: Variant = progress[BattleChallenge.KEY]
 	var now := int(Time.get_unix_time_from_system()) + _runtime.network_server_time_delta_seconds
-	if BattleChallenge.valid(challenge) and challenge.has("reward") and \
-			(not challenge.reward.claimed or \
-				Story.island_day(challenge.completed_at) == Story.island_day(now)):
+	if ChallengeReward.should_show(challenge, now):
 		_pending_service_action.clear()
 		_runtime.network_request_pending = false
 		_finish_challenge_reward(int(action.slot), true)
@@ -1129,71 +1125,9 @@ func _configure_challenge_after_records(response_slot: int) -> void:
 func _finish_challenge_reward(slot: int, force_notice := false) -> void:
 	if not force_notice and _runtime.warning_kind != 0:
 		return
-	var saved: Dictionary = _save_store.load_slot(slot)
-	var progress: Variant = saved.get("progress")
-	if saved.get("status") != "ready" or not progress is Dictionary:
-		push_error("无法读取挑战赛奖励存档。")
-		return
-	var challenge: Variant = progress.get(BattleChallenge.KEY)
-	if not BattleChallenge.reward_notice_pending(challenge) and not force_notice:
-		return
-	if not BattleChallenge.valid(challenge) or not challenge.has("reward"):
-		push_error("挑战赛奖励数据无效。")
-		return
-	if progress.has(BattleTransaction.KEY):
-		_runtime.set_warning(1, "挑战赛战果尚未确认。")
-		return
-	var reward: Dictionary = challenge.reward
-	var label: String
-	if ItemKind.kind_of(reward.item) == InventoryRules.Pseudo.MONEY:
-		label = AssetCatalog.text_message(Msg.SOURCE, Msg.Id.MONEY_LABEL)
-	else:
-		var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
-		var record: ItemDefinition = null
-		if catalog != null:
-			record = catalog.item(reward.item)
-		if record == null:
-			push_error("无法读取挑战赛奖励道具 %d。" % reward.item)
-			return
-		label = ""
-		if not record.name_record.is_empty():
-			var source := "common/item_basic.dat"
-			if record.name_record.begins_with("item_skill."):
-				source = "common/item_skill.dat"
-			label = str(AssetCatalog.text_message(source, record.name_record))
-	if label.is_empty():
-		push_error("挑战赛奖励缺少名称。")
-		return
-	if not reward.claimed:
-		if ItemKind.kind_of(reward.item) == InventoryRules.Pseudo.MONEY and \
-				Story.money_of(progress) > RewardGrant.MONEY_MAX - reward.count:
-			_runtime.set_warning(1, "金币将超过上限；挑战赛奖励已保留，请消费金币后再领取。")
-			return
-		var resources := WorldResources.new()
-		if not resources.initialize(AssetCatalog, event_scripts):
-			return
-		var story := Story.new(resources, progress, StoryBattle)
-		var item_status: int = story._add_inventory_item_status(reward.item, reward.count)
-		if item_status != RewardGrant.ItemStatus.SUCCESS:
-			story.dispose()
-			if item_status == RewardGrant.ItemStatus.FULL:
-				_runtime.set_warning(1, "挑战赛奖励%s：%d。\n未能入包，已保留；整理背包后再领取。" %
-					[label, reward.count])
-			return
-		progress = story.progress.duplicate(true)
-		story.dispose()
-	progress[BattleChallenge.KEY].reward.claimed = true
-	progress[BattleChallenge.KEY].reward.announced = true
-	if not Story.validate_progress(progress, slot):
-		push_error("挑战赛奖励领取后的存档无效，奖励未发放。")
-		return
-	var error: int = _save_store.save(slot, progress)
-	if error != OK:
-		push_error("挑战赛奖励保存失败：%s；奖励已保留。" % error_string(error))
-		return
-	if slot >= 0 and slot < _slot_progress.size():
-		_slot_progress[slot] = progress
-	_runtime.set_warning(1, "挑战赛十连胜完成！\n获得%s：%d。" % [label, reward.count])
+	var notice := ChallengeReward.claim(_transaction_slot(slot), event_scripts, force_notice)
+	if not notice.is_empty():
+		_runtime.set_warning(1, notice)
 
 
 func _refresh_slots() -> void:

@@ -536,7 +536,11 @@ func test_each_challenge_reward_can_be_granted() -> void:
 		assert_true(store.progress[Challenge.KEY].reward.claimed and \
 			entry._runtime.warning_text.contains(str(result.reward[1])), "奖励名称与数量有确认提示")
 		var saved := store.progress.duplicate(true)
+		var writes := store.save_calls
+		entry._runtime._advance_warning_queue()
+		entry._configure_challenge_after_records(0)
 		entry._finish_challenge_reward(0, true)
+		assert_eq(store.save_calls, writes, "战绩刷新和重复查看已确认奖项都不再写盘")
 		assert_eq(store.progress, saved, "重复查看奖励不重复发放")
 		entry.free()
 
@@ -590,14 +594,14 @@ func test_challenge_money_reward_waits_for_balance_capacity() -> void:
 	entry._save_store = store
 	entry._runtime = Prime.new()
 	entry._runtime.scene = Prime.NETWORK
-	store.progress.parameter.moneyBalance = Entry.RewardGrant.MONEY_MAX - 1
+	store.progress.parameter.moneyBalance = Story.RewardGrant.MONEY_MAX - 1
 	entry._finish_challenge_reward(0)
 	assert_true(not store.progress[Challenge.KEY].reward.claimed and \
-		Story.money_of(store.progress) == Entry.RewardGrant.MONEY_MAX - 1, "不能只发一部分金币就标记领取")
-	store.progress.parameter.moneyBalance = Entry.RewardGrant.MONEY_MAX - 20000
+		Story.money_of(store.progress) == Story.RewardGrant.MONEY_MAX - 1, "不能只发一部分金币就标记领取")
+	store.progress.parameter.moneyBalance = Story.RewardGrant.MONEY_MAX - 20000
 	entry._finish_challenge_reward(0, true)
 	assert_eq([Story.money_of(store.progress), store.progress[Challenge.KEY].reward.claimed],
-		[Entry.RewardGrant.MONEY_MAX, true], "余额恰好容纳完整奖励时才能领取")
+		[Story.RewardGrant.MONEY_MAX, true], "余额恰好容纳完整奖励时才能领取")
 	entry.free()
 
 
