@@ -291,6 +291,19 @@ func test_super_enhancer_description_fits_item_picker() -> void:
 			"两行说明不能重叠")
 
 
+func test_confirmation_button_borders_follow_choice() -> void:
+	var view := _view()
+	view._press_enchant()
+	for button: Button in [view.item_button, view.run_button]:
+		assert_eq(button.size, Vector2(112, 18))
+		assert_eq([button.idle_border_width, button.selected_border_width], [1, 1])
+		assert_eq([button.idle_border_color, button.selected_border_color],
+			[Color("#186385"), Color("#74D2FB")])
+	assert_eq([view.item_button.selected, view.run_button.selected], [true, false])
+	view.handle_key("ArrowDown")
+	assert_eq([view.item_button.selected, view.run_button.selected], [false, true])
+
+
 func test_confirmation_labels_and_amounts_match_native_layout() -> void:
 	var view := _view()
 	view._press_enchant()

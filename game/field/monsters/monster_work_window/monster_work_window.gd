@@ -79,6 +79,8 @@ var _monsters: Array = []
 ## 子状态 2 的道具表（强化剂或合成石），袋内顺序即道具号升序（原生 `Item_bagList`）。
 var _items: Array[int] = []
 
+@onready var item_button: Button = $Body/Confirm/Option0
+@onready var run_button: Button = $Body/Confirm/Option1
 @onready var result_footer: Control = $Body/ResultFooter
 @onready var result_accept_button: Button = $Body/ResultFooter/AcceptHit
 @onready var result_back_button: Button = $Body/ResultFooter/BackHit
@@ -86,6 +88,14 @@ var _items: Array[int] = []
 
 func _ready() -> void:
 	super()
+	# Game_Monster_Mix_Draw 和 Game_Monster_Enchant_Draw 均只画一圈圆角线，底色透出窗口。
+	for button: Button in [item_button, run_button]:
+		button.idle_border_width = 1
+		button.selected_border_width = 1
+		button.idle_border_color = Color("#186385")
+		button.selected_border_color = Color("#74D2FB")
+		button.background_color = Color.TRANSPARENT
+		button.selected_background = Color.TRANSPARENT
 	window.set_body_children(body, _footer_controls())
 	%MonsterGrid.focused.connect(_on_monster_focused)
 	%MonsterGrid.activated.connect(_on_monster_activated)

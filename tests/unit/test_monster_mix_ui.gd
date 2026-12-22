@@ -289,6 +289,21 @@ func test_process_effect_changes_and_result_info_is_visible() -> void:
 	assert_false(view.get_node("Window/Bounds/Content/Layout/Portraits/Effect").visible, "爆点动画结束后隐藏")
 
 
+func test_confirmation_button_borders_follow_choice() -> void:
+	var view := _view()
+	view._select_monster(0)
+	view._select_monster(1)
+	view._press_mix()
+	for button: Button in [view.item_button, view.run_button]:
+		assert_eq(button.size, Vector2(112, 18))
+		assert_eq([button.idle_border_width, button.selected_border_width], [1, 1])
+		assert_eq([button.idle_border_color, button.selected_border_color],
+			[Color("#186385"), Color("#74D2FB")])
+	assert_eq([view.item_button.selected, view.run_button.selected], [true, false])
+	view.handle_key("ArrowDown")
+	assert_eq([view.item_button.selected, view.run_button.selected], [false, true])
+
+
 func test_selection_toggles_and_mix_button_needs_two() -> void:
 	var view := _view()
 	view._select_monster(0)

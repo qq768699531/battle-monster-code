@@ -88,8 +88,8 @@ func _ready() -> void:
 	hide()
 	%Portraits/Effect.animation_finished.connect(_on_effect_finished)
 	$RunPlayer.animation_finished.connect(_run_finished)
-	%Confirm/Option0.pressed.connect(_choose.bind(Choice.STONE))
-	%Confirm/Option1.pressed.connect(_choose.bind(Choice.RUN))
+	item_button.pressed.connect(_choose.bind(Choice.STONE))
+	run_button.pressed.connect(_choose.bind(Choice.RUN))
 	%MixButton.pressed.connect(_press_mix)
 	%Items/Grid.focused.connect(_on_item_focused)
 	%Items/Grid.activated.connect(_select_stone)
@@ -488,8 +488,8 @@ func _refresh() -> void:
 	%Info.visible = list_page or sub_state == Phase.FAILED or sub_state == Phase.SUCCEEDED
 	%Confirm.visible = sub_state == Phase.CONFIRM
 	%Items.visible = sub_state == Phase.STONE
-	%Confirm/Option0.present(_text(Msg.Id.MONSTER_MIX_ITEM), choice == Choice.STONE)
-	%Confirm/Option1.present(_text(Msg.Id.MONSTER_MIX_RUN), choice == Choice.RUN)
+	item_button.present(_text(Msg.Id.MONSTER_MIX_ITEM), choice == Choice.STONE)
+	run_button.present(_text(Msg.Id.MONSTER_MIX_RUN), choice == Choice.RUN)
 	%Confirm/Percent.present("%d%%" % _percent())
 	%Confirm/Fee.present(MonsterMix.FEE)
 	%ListMoney.present(_money())

@@ -9,7 +9,7 @@
 [ext_resource type="PackedScene" uid="uid://col7ti7t23yb6" path="res://game/menu/status/status_metric/status_metric.tscn" id="metric"]
 [ext_resource type="PackedScene" uid="uid://nsvy70a6kagi" path="res://engine/ui/currency_amount/currency_amount.tscn" id="money"]
 [ext_resource type="PackedScene" uid="uid://cxub8ik57qttf" path="res://engine/ui/number/number_top.tscn" id="num_top"]
-[ext_resource type="PackedScene" path="res://game/menu/options/option_card/option_card.tscn" id="option"]
+[ext_resource type="PackedScene" path="res://engine/ui/list_row/list_row.tscn" id="option"]
 [ext_resource type="PackedScene" uid="uid://bwhcyydhcmqdn" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
 [ext_resource type="Script" uid="uid://ckrbtn6nws6wu" path="res://game/field/monsters/monster_enchant/monster_enchant.gd" id="script"]
 [ext_resource type="Texture2D" uid="uid://bc2lgfc87nfad" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
@@ -251,18 +251,24 @@ bg_color = Color(0.054902, 0.105882, 0.184314, 1)
 border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 
 [node name="Option0" parent="Body/Confirm" unique_id=1893545931 instance=ExtResource("option")]
+custom_minimum_size = Vector2(112, 18)
 layout_mode = 0
 offset_left = 144.0
 offset_top = 33.0
 offset_right = 256.0
 offset_bottom = 51.0
+row_width = 112
+row_height = 18
 
 [node name="Option1" parent="Body/Confirm" unique_id=424419331 instance=ExtResource("option")]
+custom_minimum_size = Vector2(112, 18)
 layout_mode = 0
 offset_left = 144.0
 offset_top = 66.0
 offset_right = 256.0
 offset_bottom = 84.0
+row_width = 112
+row_height = 18
 
 [node name="Separator" type="ColorRect" parent="Body/Confirm" unique_id=190095260]
 layout_mode = 0

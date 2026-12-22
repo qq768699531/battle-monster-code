@@ -90,8 +90,8 @@ func _footer_controls() -> Array[Node]:
 func _ready() -> void:
 	super()
 	$RunPlayer.animation_finished.connect(_run_finished)
-	%Confirm/Option0.pressed.connect(_choose.bind(Choice.ITEM))
-	%Confirm/Option1.pressed.connect(_choose.bind(Choice.RUN))
+	item_button.pressed.connect(_choose.bind(Choice.ITEM))
+	run_button.pressed.connect(_choose.bind(Choice.RUN))
 	%Items/Grid.focused.connect(_on_item_focused)
 	%Items/Grid.activated.connect(_select_item)
 	%EnchantButton.pressed.connect(_press_enchant)
@@ -110,8 +110,6 @@ func present(story: Object, assets: Node) -> void:
 	_closing = false
 	set_title(_text(Msg.Id.MONSTER_ENCHANT_TITLE))
 	%Subtitle.text = _text(Msg.Id.MONSTER_ENCHANT_SUBTITLE)
-	%Confirm/Option0/Label.text = _text(Msg.Id.MONSTER_ENCHANT_ITEM)
-	%Confirm/Option1/Label.text = _text(Msg.Id.MONSTER_ENCHANT_RUN)
 	%Confirm/PercentLabel.text = _text(Msg.Id.MONSTER_ENCHANT_PERCENT)
 	%Confirm/FeeLabel.text = _text(Msg.Id.MONSTER_ENCHANT_FEE)
 	%Confirm/Percent.configure(assets)
@@ -398,16 +396,8 @@ func _refresh() -> void:
 	%Info.visible = sub_state != Phase.CONFIRM and sub_state != Phase.ITEM
 	%Confirm.visible = sub_state == Phase.CONFIRM
 	%Items.visible = sub_state == Phase.ITEM
-	if choice == Choice.ITEM:
-		%Confirm/Option0/Inner.modulate = Color.WHITE
-	else:
-		%Confirm/Option0/Inner.modulate = Color("#186385")
-	%Confirm/Option0/Outer.modulate = %Confirm/Option0/Inner.modulate
-	if choice == Choice.RUN:
-		%Confirm/Option1/Inner.modulate = Color.WHITE
-	else:
-		%Confirm/Option1/Inner.modulate = Color("#186385")
-	%Confirm/Option1/Outer.modulate = %Confirm/Option1/Inner.modulate
+	item_button.present(_text(Msg.Id.MONSTER_ENCHANT_ITEM), choice == Choice.ITEM)
+	run_button.present(_text(Msg.Id.MONSTER_ENCHANT_RUN), choice == Choice.RUN)
 	%Confirm/Percent.present("%d%%" % MonsterGrowth.percent(_brain_current(), maxi(orb_index, -1)))
 	%Confirm/Fee.present(MonsterGrowth.FEE)
 	%ListMoney.present(_money())
