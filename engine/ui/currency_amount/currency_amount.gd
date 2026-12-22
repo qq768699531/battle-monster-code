@@ -1,5 +1,5 @@
 class_name CurrencyAmount
-extends Panel
+extends Control
 ## 金币数量通用控件：蓝色底板 + 左侧金币图标 + 右侧数字。
 ##
 ## 页面只声明 `length`／`height` 和位置，不再自己算图标/数字的 offset；图标固定左对齐、

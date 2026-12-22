@@ -7,13 +7,7 @@
 [ext_resource type="Script" uid="uid://c8ypcfrbjg3jt" path="res://engine/ui/currency_amount/currency_amount.gd" id="script"]
 [ext_resource type="Texture2D" uid="uid://bc2lgfc87nfad" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
 
-[sub_resource type="StyleBoxFlat" id="Background"]
-bg_color = Color(0.00784314, 0.270588, 0.384314, 1)
-corner_radius_top_left = 2
-corner_radius_top_right = 2
-corner_radius_bottom_right = 2
-corner_radius_bottom_left = 2
-anti_aliasing = false
+[ext_resource type="PackedScene" uid="uid://bwhcyydhcmqdn" path="res://engine/ui/pixel_border/pixel_border.tscn" id="border"]
 
 [sub_resource type="AtlasTexture" id="GoldIcon"]
 atlas = ExtResource("part_gold_icon")
@@ -30,12 +24,16 @@ region = Rect2(87, 0, 51, 10)
 atlas = ExtResource("Sheet_common_ui_number")
 region = Rect2(0, 0, 87, 28)
 
-[node name="CurrencyAmount" type="Panel" unique_id=1748647235]
+[node name="CurrencyAmount" type="Control" unique_id=1748647235]
 offset_right = 92.0
 offset_bottom = 7.0
 mouse_filter = 2
-theme_override_styles/panel = SubResource("Background")
 script = ExtResource("script")
+
+[node name="PixelBorder" parent="." instance=ExtResource("border")]
+layout_mode = 1
+bg_color = Color(0.00784314, 0.270588, 0.384314, 1)
+border_width = 0
 
 [node name="Icon" type="TextureRect" parent="." unique_id=532460610]
 texture_filter = 1
