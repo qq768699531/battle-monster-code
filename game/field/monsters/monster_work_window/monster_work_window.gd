@@ -16,7 +16,6 @@ const SaveData = preload("res://game/save/save_data/save_data.gd")
 const ItemKind = preload("res://engine/data/item_kind/item_kind.gd")
 const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
-const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
 
 ## `Game_Monster_DrawList` 的 6 列 × 1 行；子状态 2 的换页也是这个宽度
 ## （`_mKeyPressed` 的 `% v7`、`v7 = 6 * ((数量 + 5) / 6)`）。
@@ -81,9 +80,6 @@ var _items: Array[int] = []
 
 @onready var item_button: Button = $Body/Confirm/Option0
 @onready var run_button: Button = $Body/Confirm/Option1
-@onready var result_footer: Control = $Body/ResultFooter
-@onready var result_accept_button: Button = $Body/ResultFooter/AcceptHit
-@onready var result_back_button: Button = $Body/ResultFooter/BackHit
 
 
 func _ready() -> void:
@@ -96,13 +92,9 @@ func _ready() -> void:
 		button.selected_border_color = Color("#74D2FB")
 		button.background_color = Color.TRANSPARENT
 		button.selected_background = Color.TRANSPARENT
-	window.set_body_children(body, _footer_controls())
+	window.set_body_children(body)
 	%MonsterGrid.focused.connect(_on_monster_focused)
 	%MonsterGrid.activated.connect(_on_monster_activated)
-
-
-func _footer_controls() -> Array[Node]:
-	return [result_footer]
 
 
 ## 精灵表点击/方向键只走这一套；子页只实现“焦点刷新什么”和“确认做什么”。
@@ -294,20 +286,15 @@ func _refresh() -> void:
 
 
 ## EFC_mainTouchSTYLE:214–236、332–333。确认页 4131 与结果页 4130 都有 OK／BACK。
-## 点击由页面场景转发为现有确认／返回键。
-func _configure_result_footer(catalog: Object, glyph: Footer.Glyph) -> bool:
-	if not window.configure_footer(catalog, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) or \
-			not window.configure_footer(catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK) or \
-			not window.configure_footer(catalog, WindowTransition.FooterSlot.MIDDLE, glyph):
+## 选择精灵时只显示可用的中键，由窗口把触点转为原生 48（“0”）。
+func _present_work_footer(glyph: Footer.Glyph, show_action: bool, show_result: bool) -> void:
+	var options: Array[Footer.Glyph] = []
+	if show_result:
+		options = [Footer.Glyph.OK, Footer.Glyph.BACK]
+	elif show_action:
+		options = [glyph]
+	if not window.set_footer_options(options):
 		push_error("Monster work window footer sprites are unavailable.")
-		return false
-	return true
-
-
-func _set_result_footer_visible(value: bool) -> void:
-	result_footer.visible = value
-	window.set_footer_visible(WindowTransition.FooterSlot.LEFT, value)
-	window.set_footer_visible(WindowTransition.FooterSlot.RIGHT, value)
 
 
 func _play_result_effect(effect: Node2D, success: bool) -> void:

@@ -20,12 +20,10 @@ func _ready() -> void:
 
 func configure(catalog: Object) -> bool:
 	_catalog = catalog
-	if not _navigation.configure(catalog) or not $Frame.configure_footer(
-			catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK):
+	if not _navigation.configure(catalog) or not $Frame.configure_footer_options(catalog, [Footer.Glyph.BACK]):
 		last_error = "Prime information navigation sprites are unavailable."
 		push_error(last_error)
 		return false
-	$Frame.set_footer_visible(WindowTransition.FooterSlot.RIGHT, true)
 	return true
 
 

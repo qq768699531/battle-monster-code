@@ -51,8 +51,7 @@ func _text(id: int) -> String:
 
 func configure(catalog: Object) -> bool:
 	_catalog = catalog
-	if not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) or \
-			not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK):
+	if not $Frame.configure_footer_options(catalog, [Footer.Glyph.OK, Footer.Glyph.BACK]):
 		last_error = "Market kind footer sprites are unavailable."
 		push_error(last_error)
 		return false
@@ -133,8 +132,6 @@ func present(paint: Dictionary) -> void:
 		row.position = Vector2(0, ROW_STEP * index)
 		var entry: Dictionary = rows[scroll + index]
 		row.present(entry, index == selected, int(_grades.get(int(entry.get("species", -1)), -1)))
-	$Frame.set_footer_visible(WindowTransition.FooterSlot.LEFT, true)
-	$Frame.set_footer_visible(WindowTransition.FooterSlot.RIGHT, true)
 
 
 func _ensure_rows(count: int) -> void:

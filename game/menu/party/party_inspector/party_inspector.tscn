@@ -4,8 +4,6 @@
 [ext_resource type="Script" uid="uid://db4lxf5j14cld" path="res://game/menu/party/party_inspector/party_inspector.gd" id="script"]
 [ext_resource type="PackedScene" uid="uid://ciwrhqf0u4snb" path="res://game/field/runtime/touch_controls/touch_controls.tscn" id="touch_keys"]
 
-[sub_resource type="StyleBoxEmpty" id="Empty"]
-
 [node name="PartyInspector" type="Control" unique_id=1811876434]
 visible = false
 layout_mode = 3
@@ -23,23 +21,9 @@ anchor_bottom = 0.0
 grow_horizontal = 1
 grow_vertical = 1
 
-[node name="BackHit" type="Button" parent="." unique_id=941330455]
-visible = false
-layout_mode = 0
-offset_left = 268.0
-offset_top = 204.0
-offset_right = 310.0
-offset_bottom = 216.0
-focus_mode = 0
-theme_override_styles/normal = SubResource("Empty")
-theme_override_styles/pressed = SubResource("Empty")
-theme_override_styles/hover = SubResource("Empty")
-theme_override_styles/focus = SubResource("Empty")
-
 [node name="TouchKeys" parent="." instance=ExtResource("touch_keys")]
 visible = false
 
 [connection signal="key_pressed" from="TouchKeys" to="." method="handle_key"]
 [connection signal="closed" from="Detail" to="." method="_on_closed"]
 [connection signal="phase_changed" from="Detail" to="." method="_on_phase_changed"]
-[connection signal="pressed" from="BackHit" to="." method="_request_close"]

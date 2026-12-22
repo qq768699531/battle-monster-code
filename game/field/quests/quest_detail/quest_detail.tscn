@@ -17,8 +17,6 @@ region = Rect2(68, 0, 74, 6)
 atlas = ExtResource("quest_types")
 region = Rect2(142, 0, 60, 6)
 
-[sub_resource type="StyleBoxEmpty" id="Empty"]
-
 [node name="QuestDetail" type="Control" unique_id=352723601]
 visible = false
 layout_mode = 3
@@ -235,36 +233,6 @@ offset_top = 169.0
 offset_right = 216.0
 offset_bottom = 191.0
 caption = "接受"
-
-[node name="BackHit" type="Button" parent="Body" unique_id=990356984]
-unique_name_in_owner = true
-layout_mode = 0
-anchor_top = 1.0
-anchor_bottom = 1.0
-offset_left = 182.0
-offset_top = -15.0
-offset_right = 224.0
-offset_bottom = -3.0
-focus_mode = 0
-theme_override_styles/normal = SubResource("Empty")
-theme_override_styles/pressed = SubResource("Empty")
-theme_override_styles/hover = SubResource("Empty")
-theme_override_styles/focus = SubResource("Empty")
-
-[node name="AcceptHit" type="Button" parent="Body" unique_id=1520616938]
-unique_name_in_owner = true
-layout_mode = 0
-anchor_top = 1.0
-anchor_bottom = 1.0
-offset_left = 4.0
-offset_top = -15.0
-offset_right = 46.0
-offset_bottom = -3.0
-focus_mode = 0
-theme_override_styles/normal = SubResource("Empty")
-theme_override_styles/pressed = SubResource("Empty")
-theme_override_styles/hover = SubResource("Empty")
-theme_override_styles/focus = SubResource("Empty")
 
 [node name="Confirm" parent="." unique_id=49837554 instance=ExtResource("confirm_box")]
 visible = false

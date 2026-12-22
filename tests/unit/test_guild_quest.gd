@@ -191,7 +191,7 @@ func test_quest_icons_only_query_present_actors() -> void:
 	field.free()
 
 
-func test_quest_confirmation_blocks_underlying_back_button() -> void:
+func test_quest_footer_back_cancels_only_the_confirmation() -> void:
 	var viewport := SubViewport.new()
 	viewport.size = Vector2i(400, 240)
 	add_child_autofree(viewport)
@@ -208,19 +208,10 @@ func test_quest_confirmation_blocks_underlying_back_button() -> void:
 	detail._on_page_pressed(detail.PAGE_ACTION)
 	await get_tree().create_timer(0.3).timeout
 	assert_eq(detail._layer, detail.LAYER_CONFIRM, "任务确认框已打开")
-	var point: Vector2 = detail.get_node("%BackHit").get_global_rect().get_center()
-	var motion := InputEventMouseMotion.new()
-	motion.position = point
-	viewport.push_input(motion, true)
-	for down in [true, false]:
-		var event := InputEventMouseButton.new()
-		event.button_index = MOUSE_BUTTON_LEFT
-		event.position = point
-		event.pressed = down
-		viewport.push_input(event, true)
+	_tap_footer(detail.window, detail.window.FooterSlot.RIGHT)
 	assert_false(detail._closing, "确认框期间，点击框外不能关闭任务详情")
-	detail.handle_key("Escape")
 	await get_tree().create_timer(0.3).timeout
+	assert_eq(detail._layer, detail.LAYER_DETAIL)
 	detail.handle_key("Escape")
 	assert_true(detail._closing, "取消确认后仍可返回")
 	field._free_guild_pages()

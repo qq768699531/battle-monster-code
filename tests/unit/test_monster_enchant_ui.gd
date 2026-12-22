@@ -159,49 +159,52 @@ func test_result_sound_resources_are_available() -> void:
 
 func test_confirmation_footer_routes_accept_and_back() -> void:
 	var view := _view()
-	var tap := func(slot: int) -> void:
-		var point := Vector2(view.window.footer_rect(slot).get_center())
-		for pressed in [true, false]:
-			var event := InputEventMouseButton.new()
-			event.button_index = MOUSE_BUTTON_LEFT
-			event.pressed = pressed
-			event.position = point
-			event.global_position = point
-			get_tree().root.push_input(event, true)
-	view.handle_key("Enter")
+	watch_signals(view.window)
+	var middle: int = view.window.FooterSlot.MIDDLE
+	assert_true(view.window.footer_available(middle))
+	_tap_footer(view.window, middle, true)
+	assert_signal_emit_count(view.window, "footer_pressed", 1)
 	assert_eq(view.sub_state, view.Phase.CONFIRM)
-	for slot in [view.WindowTransition.FooterSlot.LEFT, view.WindowTransition.FooterSlot.RIGHT]:
+	assert_false(view.window.footer_available(middle))
+	for slot in [view.window.FooterSlot.LEFT, view.window.FooterSlot.RIGHT]:
 		assert_true(view.window.footer_available(slot))
-	assert_true(view.result_accept_button.is_visible_in_tree())
-	tap.call(view.WindowTransition.FooterSlot.LEFT)
+	_tap_footer(view.window, view.window.FooterSlot.LEFT)
 	assert_eq(view.sub_state, view.Phase.ITEM)
-	assert_false(view.result_footer.is_visible_in_tree())
+	assert_false(view.window.footer_available(middle))
+	assert_false(view.window.footer_available(view.window.FooterSlot.LEFT))
+	assert_false(view.window.footer_available(view.window.FooterSlot.RIGHT))
 	view.handle_key("Escape")
 	assert_eq(view.sub_state, view.Phase.CONFIRM)
-	assert_true(view.result_back_button.is_visible_in_tree())
-	tap.call(view.WindowTransition.FooterSlot.RIGHT)
+	assert_true(view.window.footer_available(view.window.FooterSlot.RIGHT))
+	_tap_footer(view.window, view.window.FooterSlot.RIGHT, true)
 	assert_eq(view.sub_state, view.Phase.MONSTER)
-	assert_false(view.result_footer.is_visible_in_tree())
+	assert_true(view.window.footer_available(middle))
+	assert_false(view.window.footer_available(view.window.FooterSlot.LEFT))
+	assert_false(view.window.footer_available(view.window.FooterSlot.RIGHT))
 	view.handle_key("Enter")
 	view.handle_key("ArrowDown")
-	tap.call(view.WindowTransition.FooterSlot.LEFT)
+	_tap_footer(view.window, view.window.FooterSlot.LEFT)
 	assert_eq(view.sub_state, view.Phase.RUNNING)
-	assert_false(view.result_footer.is_visible_in_tree())
+	assert_false(view.window.footer_available(view.window.FooterSlot.LEFT))
+	assert_false(view.window.footer_available(view.window.FooterSlot.RIGHT))
 
 
 func test_result_footer_buttons_return_to_monster_selection() -> void:
 	var view := _view()
-	assert_false(view.result_footer.visible, "选择精灵时不显示结果页脚")
+	var left: int = view.window.FooterSlot.LEFT
+	var right: int = view.window.FooterSlot.RIGHT
+	assert_false(view.window.footer_available(left))
+	assert_false(view.window.footer_available(right))
 	for phase in [view.Phase.FAILED, view.Phase.SUCCEEDED]:
-		for button: Button in [view.result_accept_button, view.result_back_button]:
+		for slot: int in [left, right]:
 			view.sub_state = phase
 			view._refresh()
-			assert_true(view.window.get_node("Bounds/FooterLeft").is_visible_in_tree() and \
-				view.window.get_node("Bounds/FooterRight").is_visible_in_tree(),
-				"成功和失败都显示 OK／BACK")
-			button.pressed.emit()
+			assert_true(view.window.footer_available(left))
+			assert_true(view.window.footer_available(right))
+			_tap_footer(view.window, slot, slot == right)
 			assert_eq(view.sub_state, view.Phase.MONSTER, "结果页两按钮均回精灵选择")
-			assert_false(view.result_footer.visible)
+			assert_false(view.window.footer_available(left))
+			assert_false(view.window.footer_available(right))
 
 
 func test_repeated_screen_shake_returns_to_original_position() -> void:

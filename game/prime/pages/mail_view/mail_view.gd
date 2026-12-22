@@ -104,11 +104,8 @@ func configure(catalog: Object) -> bool:
 		push_error(last_error)
 		return false
 	_ball_details.configure(catalog, _names)
-	if not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) or \
-			not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK) or \
-			not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.MIDDLE, Footer.Glyph.DELETE) or \
-			not $FormFrame.configure_footer(catalog, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) or \
-			not $FormFrame.configure_footer(catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK):
+	if not $Frame.configure_footer_options(catalog, [Footer.Glyph.BACK]) or \
+			not $FormFrame.configure_footer_options(catalog, []):
 		last_error = "Mail footer sprites are unavailable."
 		push_error(last_error)
 		return false
@@ -331,8 +328,10 @@ func present(paint: Dictionary) -> void:
 	for node: Control in [_mail_gift_backdrop, _mail_gift_recipient_box,
 			_mail_gift_item_box, _gift_details, _mail_gift_send_button]:
 		node.visible = form
-	$FormFrame.set_footer_visible(WindowTransition.FooterSlot.LEFT, not number_focus)
-	$FormFrame.set_footer_visible(WindowTransition.FooterSlot.RIGHT, not number_focus)
+	if number_focus:
+		$FormFrame.set_footer_options([])
+	else:
+		$FormFrame.set_footer_options([Footer.Glyph.OK, Footer.Glyph.BACK])
 	var inbox_body := inbox
 	var inbox_entries: Array = paint.get("mail_entries", [])
 	_mail_inbox_backdrop.visible = inbox_body
@@ -419,11 +418,14 @@ func present(paint: Dictionary) -> void:
 		if paint.get("mail_number_editing", false):
 			_mail_home_input_text.color = Color("#ff9200")
 	var left_footer_visible: bool = not form and (not input_open or not paint.get("mail_number_editing", false))
-	$Frame.set_footer_visible(WindowTransition.FooterSlot.LEFT, left_footer_visible)
+	var options: Array[Footer.Glyph] = [Footer.Glyph.BACK]
+	if left_footer_visible:
+		options.append(Footer.Glyph.OK)
+	if inbox and not inbox_entries.is_empty():
+		options.append(Footer.Glyph.DELETE)
+	$Frame.set_footer_options(options)
 	$Frame.set_footer_selected(WindowTransition.FooterSlot.LEFT,
 		input_open and bool(paint.get("mail_number_submit_selected", false)))
-	$Frame.set_footer_visible(WindowTransition.FooterSlot.RIGHT, true)
-	$Frame.set_footer_visible(WindowTransition.FooterSlot.MIDDLE, inbox and not inbox_entries.is_empty())
 
 
 func _recipient_text(paint: Dictionary) -> String:

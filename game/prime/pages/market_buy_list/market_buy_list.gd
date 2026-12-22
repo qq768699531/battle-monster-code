@@ -59,9 +59,7 @@ func _text(id: int) -> String:
 
 func configure(catalog: Object) -> bool:
 	_catalog = catalog
-	if not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) or \
-			not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK) or \
-			not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.MIDDLE, Footer.Glyph.DETAIL) or \
+	if not $Frame.configure_footer_options(catalog, [Footer.Glyph.OK, Footer.Glyph.BACK]) or \
 			not inspector.configure(catalog) or not list_footer.configure(catalog):
 		last_error = "Market buy footer sprites are unavailable."
 		push_error(last_error)
@@ -169,9 +167,10 @@ func present(paint: Dictionary) -> void:
 		_sort_level.bg_color = Color("#024F85")
 	else:
 		_sort_level.bg_color = Color("#0E1B2F")
-	$Frame.set_footer_visible(WindowTransition.FooterSlot.LEFT, true)
-	$Frame.set_footer_visible(WindowTransition.FooterSlot.RIGHT, true)
-	$Frame.set_footer_visible(WindowTransition.FooterSlot.MIDDLE, not rows.is_empty())
+	var options: Array[Footer.Glyph] = [Footer.Glyph.OK, Footer.Glyph.BACK]
+	if not rows.is_empty():
+		options.append(Footer.Glyph.DETAIL)
+	$Frame.set_footer_options(options)
 
 
 func handle_detail_key(key: int) -> void:

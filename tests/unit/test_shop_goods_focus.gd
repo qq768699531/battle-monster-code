@@ -221,6 +221,37 @@ func test_clicking_a_tab_returns_to_the_type_row() -> void:
 	page.free()
 
 
+func test_trade_confirmation_separates_parent_footer_from_box2_actions() -> void:
+	var page := await _opened()
+	var window: Control = page.window
+	var dialog: Control = page.get_node("Select")
+	var frame: Control = dialog.get_node("Window").window
+	var slots := [window.FooterSlot.LEFT, window.FooterSlot.RIGHT]
+	for slot in slots:
+		assert_false(window.footer_available(slot))
+	page._story.progress.parameter.moneyBalance = 999999
+	page.handle_key("ArrowDown")
+	page.handle_key("Enter")
+	frame.advance_transition(1.0)
+	await get_tree().process_frame
+	assert_true(dialog.visible)
+	for slot in slots:
+		assert_true(window.footer_available(slot), "双键画在底层商品页")
+		assert_false(frame.footer_available(slot), "数量框没有页脚")
+	_tap_footer(window, window.FooterSlot.LEFT)
+	assert_eq(dialog.step, 1)
+	_tap_footer(window, window.FooterSlot.RIGHT, true)
+	assert_eq(dialog.step, 0)
+	_tap_footer(window, window.FooterSlot.RIGHT)
+	assert_false(window.is_transitioning())
+	frame.advance_transition(1.0)
+	await get_tree().process_frame
+	assert_false(dialog.visible)
+	for slot in slots:
+		assert_false(window.footer_available(slot))
+	page.free()
+
+
 func test_shop_page_opens_quantity_dialog_for_selected_item() -> void:
 	var page := await _opened()
 	page._story.progress.parameter.moneyBalance = 999999

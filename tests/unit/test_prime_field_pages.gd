@@ -405,6 +405,10 @@ func _failed_navigation_entry(operation: String, status: int = 500,
 	context.network_request_pending = true
 	entry._pending_service_action = {"action": operation, "slot": 0}
 	entry._on_network_busy_changed(true)
+	if operation == "island-entry" and status == 200:
+		# 让回执先通过身份校验，才能测到缺少积分时页面是否误弹结果窗。
+		entry._service_island_id = "01123456789"
+		payload = {"id": entry._service_island_id}
 	entry._on_service_response(operation, status, payload)
 	return entry
 

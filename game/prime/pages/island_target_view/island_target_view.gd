@@ -58,9 +58,7 @@ func _text(id: int) -> String:
 func configure(catalog: Object) -> bool:
 	_catalog = catalog
 	var icons: Texture2D = catalog.load_window_frame(7)
-	if icons == null or not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) or \
-			not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.MIDDLE, Footer.Glyph.FAVOURITE) or \
-			not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK):
+	if icons == null or not $Frame.configure_footer_options(catalog, [Footer.Glyph.OK, Footer.Glyph.BACK]):
 		last_error = "Unknown-island target sprites are unavailable."
 		push_error(last_error)
 		return false
@@ -121,9 +119,10 @@ func present(paint: Dictionary) -> void:
 	var origin := _origin(paint)
 	$Frame.set_title(_text(TITLE_IDS[origin]))
 	_information.visible = true
-	$Frame.set_footer_visible(WindowTransition.FooterSlot.LEFT, true)
-	$Frame.set_footer_visible(WindowTransition.FooterSlot.MIDDLE, origin == Origin.RANDOM)
-	$Frame.set_footer_visible(WindowTransition.FooterSlot.RIGHT, true)
+	var options: Array[Footer.Glyph] = [Footer.Glyph.OK, Footer.Glyph.BACK]
+	if origin == Origin.RANDOM:
+		options.append(Footer.Glyph.FAVOURITE)
+	$Frame.set_footer_options(options)
 	var target: Dictionary = paint.get("network_island_target", {})
 	# 本人的编号要完整读得出来（好告诉别人）；别人的照原生 `Online_phnCONVERT2` 掩码。
 	if origin == Origin.SELF:

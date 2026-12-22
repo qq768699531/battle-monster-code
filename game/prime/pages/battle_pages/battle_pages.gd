@@ -19,7 +19,6 @@ const PANEL_ORIGIN := Vector2i(86, 14)
 
 var last_error := ""
 var _catalog: Object
-var _extra_glyph := Footer.Glyph.FRIEND
 var _showing_target := false
 static var _geometry: Dictionary = {}
 @onready var ranked_list: Control = $Bounds/BodyClip/Body/RankedList
@@ -61,9 +60,7 @@ func configure(catalog: Object) -> bool:
 	heading.region = Rect2(0, 0, 48, 5)
 	ranking_heading_icon.texture = heading
 	ranking_own.set_icons(ranking_list.icons)
-	if not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) or \
-			not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK) or \
-			not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.MIDDLE, _extra_glyph):
+	if not $Frame.configure_footer_options(catalog, []):
 		last_error = "Battle page footer sprites are unavailable."
 		return false
 	return true
@@ -217,21 +214,17 @@ func present(paint: Dictionary) -> void:
 	id_input.present(friendly, focused and not paint.get("network_battle_friend_submit_selected", false), editing and state == UI.WINDOW_PHASE.STABLE and \
 		not paint.get("network_request_pending", false), friend_name, cursor,
 		int(paint.get("number_pad_pressed_digit", -1)), bool(paint.get("number_pad_digit_held", false)))
-	$Frame.set_footer_visible(WindowTransition.FooterSlot.LEFT, not editing and \
-		Runtime.accept_available(page, paint.get("network_battle_challenge_completed")))
+	var options: Array[Footer.Glyph] = []
+	if not editing:
+		if Runtime.accept_available(page, paint.get("network_battle_challenge_completed")):
+			options.append(Footer.Glyph.OK)
+		if not focused and _has_extra(paint, page, entries):
+			options.append(Footer.Glyph.DELETE if page == Runtime.Page.FRIENDLY else Footer.Glyph.FRIEND)
+		options.append(Footer.Glyph.BACK)
+	if not $Frame.set_footer_options(options):
+		push_error("Battle page footer sprites are unavailable.")
 	$Frame.set_footer_selected(WindowTransition.FooterSlot.LEFT,
 		focused and bool(paint.get("network_battle_friend_submit_selected", false)))
-	$Frame.set_footer_visible(WindowTransition.FooterSlot.RIGHT, not editing)
-	var extra_visible := not focused and _has_extra(paint, page, entries)
-	$Frame.set_footer_visible(WindowTransition.FooterSlot.MIDDLE, extra_visible)
-	if extra_visible:
-		var glyph := Footer.Glyph.FRIEND
-		if page == Runtime.Page.FRIENDLY:
-			glyph = Footer.Glyph.DELETE
-		if glyph != _extra_glyph:
-			if not $Frame.configure_footer(_catalog, WindowTransition.FooterSlot.MIDDLE, glyph):
-				push_error("Battle page extra footer sprites are unavailable.")
-			_extra_glyph = glyph
 	if page == Runtime.Page.TARGET:
 		var target: Dictionary = paint.get("network_battle_target", {})
 		if content:

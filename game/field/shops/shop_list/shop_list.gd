@@ -1,5 +1,5 @@
 extends "res://game/field/runtime/list_menu_window/list_menu_window.gd"
-const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
+
 const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
 
 ## 原生 `Field_Item_List_*`（`FieldCanvas` 状态 12）：
@@ -48,8 +48,6 @@ func _ready() -> void:
 	window.set_body_content(%Money)
 	for index in range(MAX_ROWS):
 		_card(index).pressed.connect(_select.bind(index))
-	%AcceptHit.pressed.connect(_confirm)
-	%BackHit.pressed.connect(close)
 	$Goods.closed.connect(_close_goods)
 	$Goods.completed.connect(func() -> void: completed.emit())
 
@@ -75,12 +73,9 @@ func present(story: Object, assets: Node, next_shop_mode: int = 0,
 	if shop_mode_code == 0:
 		title = Msg.Id.SHOP_ITEMS_TITLE
 	window.set_title(assets.text_message(Msg.SOURCE, title))
-	if not window.configure_footer(assets, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) or \
-			not window.configure_footer(assets, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK):
+	if not window.configure_footer_options(assets, [Footer.Glyph.OK, Footer.Glyph.BACK], handle_key):
 		push_error("Shop window footer sprites are unavailable.")
 		return
-	window.set_footer_visible(WindowTransition.FooterSlot.LEFT, true)
-	window.set_footer_visible(WindowTransition.FooterSlot.RIGHT, true)
 	_layout()
 	_render()
 	show()

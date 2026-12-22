@@ -61,7 +61,7 @@ func test_settings_content_and_footer_follow_window_transition() -> void:
 		view.window.window_rect().end.y + view.window.get_node("Bounds/Body").offset_bottom, 0.01)
 	assert_true(accept.global_position.y >= clip.get_global_rect().end.y)
 	assert_true(body.is_visible_in_tree())
-	assert_true(accept.is_visible_in_tree())
+	assert_false(accept.is_visible_in_tree())
 	assert_almost_eq(accept.global_position.y, view.window.window_rect().end.y - 15.0, 0.01)
 	assert_almost_eq(row.global_position.y, view.window.window_rect().position.y + 40.0, 0.01)
 	view.window.advance_transition(0.1)
@@ -69,7 +69,7 @@ func test_settings_content_and_footer_follow_window_transition() -> void:
 	assert_almost_eq(clip.get_global_rect().end.y,
 		view.window.window_rect().end.y + view.window.get_node("Bounds/Body").offset_bottom, 0.01)
 	assert_true(body.is_visible_in_tree())
-	assert_true(accept.is_visible_in_tree())
+	assert_false(accept.is_visible_in_tree())
 	assert_almost_eq(accept.global_position.y, view.window.window_rect().end.y - 15.0, 0.01)
 	view.window.advance_transition(0.05)
 	_present(view, context)
@@ -78,7 +78,7 @@ func test_settings_content_and_footer_follow_window_transition() -> void:
 	context.window_state = -1
 	_present(view, context)
 	assert_true(body.is_visible_in_tree())
-	assert_true(accept.is_visible_in_tree())
+	assert_false(accept.is_visible_in_tree())
 	view.window.advance_transition(0.075)
 	_present(view, context)
 	assert_almost_eq(clip.get_global_rect().end.y,

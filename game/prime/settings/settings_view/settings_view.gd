@@ -34,14 +34,15 @@ var _catalog: Object
 var _selected := 0
 
 func configure(catalog: Object) -> bool:
-	_catalog = catalog
-	if not _load_arrows(catalog):
+	if _catalog != null and _catalog == catalog:
+		return true
+	if not _load_arrows(catalog) or not window.configure_footer_options(catalog, []):
 		return false
+	_catalog = catalog
 	for index in range(ROW_COUNT):
 		var row: Node2D = _rows.get_child(index)
 		row.configure(catalog)
-	return window.configure_footer(catalog, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) and \
-		window.configure_footer(catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK)
+	return true
 
 
 ## 输入由设置行、窗口页脚及外部触控面板各自的控件处理。
@@ -69,12 +70,13 @@ func present(paint: Dictionary) -> void:
 	window.present_player_phase(state)
 	window.set_title(_catalog.text_message(Msg.SOURCE, Msg.Id.SETTINGS_TITLE))
 	var window_keys := TouchControls.draws_window_keys(_touch_style(paint))
-	window.set_footer_visible(WindowTransition.FooterSlot.LEFT, window_keys)
-	window.set_footer_visible(WindowTransition.FooterSlot.RIGHT, window_keys)
+	if window_keys:
+		window.set_footer_options([Footer.Glyph.OK, Footer.Glyph.BACK])
+	else:
+		window.set_footer_options([])
 	var interactive := state == OPEN_PHASE and \
 		int(paint.get("modal_state", 0)) == 0 and int(paint.get("warning_kind", 0)) == 0
-	window.set_footer_interactive(WindowTransition.FooterSlot.LEFT, interactive and window_keys)
-	window.set_footer_interactive(WindowTransition.FooterSlot.RIGHT, interactive and window_keys)
+	window.set_footer_input_enabled(interactive and window_keys)
 	# 行文字每帧都填：首次打开的第一帧就得有字，不能等相位爬满 4（那时窗已经淡入了）。
 	# 内容显隐由窗口组件根据播放器的相位处理，页面不按相位扣文字。
 	_selected = int(paint.get("settings_selected", 0))

@@ -43,8 +43,7 @@ func _text(id: int) -> String:
 func configure(catalog: Object) -> bool:
 	_catalog = catalog
 	_network.configure(catalog)
-	if not ($Frame.configure_footer(catalog, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) and \
-			$Frame.configure_footer(catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK)):
+	if not $Frame.configure_footer_options(catalog, [Footer.Glyph.OK, Footer.Glyph.BACK]):
 		last_error = "Prime notice footer sprites are unavailable."
 		return false
 	return true
@@ -182,5 +181,3 @@ func present(paint: Dictionary) -> void:
 		_network.present(paint)
 	if _body.visible:
 		_body.present(paint, Rect2(Vector2(_frame_rect.position), rect.size), _frame_rect)
-	$Frame.set_footer_visible(WindowTransition.FooterSlot.LEFT, true)
-	$Frame.set_footer_visible(WindowTransition.FooterSlot.RIGHT, true)

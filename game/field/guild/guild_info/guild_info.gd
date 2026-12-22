@@ -12,7 +12,6 @@ extends Control
 @onready var _previous: Button = $Body/PreviousArrow
 @onready var _next: Button = $Body/NextArrow
 @onready var _scroll_bar: Control = $Body/Scroll
-@onready var _back_hit: Button = $Body/BackHit
 @onready var _body_content: Array[Control] = [
 	$Body/Subtitle, $Body/Panel, $Body/Separator, $Body/Label, $Body/Page,
 	$Body/Body, $Body/PreviousArrow, $Body/NextArrow, $Body/Scroll,
@@ -41,7 +40,6 @@ const ROWS := 9
 const TEXT_WIDTH := 158.0
 const Layout = preload("res://game/prime/ui/layout/layout.gd")
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
-const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
 const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
 
 ## `FieldData+0x20`／`+0x24`／`+0x34`。
@@ -55,7 +53,6 @@ var _closing := false
 
 func _ready() -> void:
 	window.set_content($Body)
-	window.set_footer_content(_back_hit)
 	for node: Control in _body_content:
 		window.set_body_content(node)
 	window.transition_finished.connect(_transition_finished)
@@ -73,10 +70,9 @@ func present(assets: Node, start_page: int = 0) -> void:
 	scroll = 0
 	window.set_title(assets.text_message(Msg.SOURCE, Msg.Id.GUILD_INFO_TITLE))
 	if not _previous.configure(assets) or not _next.configure(assets) or \
-			not window.configure_footer(assets, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK):
+			not window.configure_footer_options(assets, [Footer.Glyph.BACK], handle_key):
 		push_error("会长建议页无法加载导航图标。")
 		return
-	window.set_footer_visible(WindowTransition.FooterSlot.RIGHT, true)
 	_subtitle.text = assets.text_message(Msg.SOURCE, Msg.Id.GUILD_INFO_SUBTITLE)
 	_render()
 	show()
@@ -152,10 +148,6 @@ func _render() -> void:
 	_scroll_bar.visible = lines.size() > ROWS
 	if _scroll_bar.visible:
 		_scroll_bar.set_page(scroll, lines.size() - ROWS + 1)
-
-
-func _on_phase_changed(phase: int) -> void:
-	_back_hit.visible = phase == WindowTransition.BoxPhase.STABLE
 
 
 ## `common/guild.fxt` 的记录是「标签, 正文」成对出现的；正文按原生最大行宽 158 折行。

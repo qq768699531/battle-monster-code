@@ -1,5 +1,7 @@
 extends Control
 
+const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
+
 @onready var window: Control = $Window
 @export var title_icon: Texture2D
 ## 飞艇世界地图移动页（原生 `FIELD_STATE_WARP2`，状态 5）。
@@ -142,6 +144,9 @@ func open(catalog: Object, data: Variant, saved_map_id: int, saved_tile_x: int,
 		if data.node(destination.map_id).is_empty():
 			push_error("世界地图里没有 %d 号地图：不能打开飞艇世界地图。" % destination.map_id)
 			return false
+	# EFC_mainTouchSTYLE:62–65，WARP2 的地图与确认子状态共用 4131，地图稳态始终画双键。
+	if not window.configure_footer_options(catalog, [Footer.Glyph.OK, Footer.Glyph.BACK], handle_key):
+		return false
 	_catalog = catalog
 	_data = data
 	_enabled = enabled
@@ -243,6 +248,7 @@ func _accept() -> void:
 	# `_render()` 一次算完，本页不再二次重排。
 	if not $Confirm.open(_catalog, Msg.Id.WARP_CONFIRM_MOVE):
 		page = Page.MAP
+		return
 
 
 func _handle_confirm_key(key: String) -> bool:

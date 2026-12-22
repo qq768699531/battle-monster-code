@@ -118,8 +118,8 @@ func test_footer_keys_only_appear_in_stable_box4() -> void:
 	var hit := Button.new()
 	_window.add_child(hit)
 	_window.set_footer_content(hit)
-	for slot in [left, right, middle]:
-		_window.set_footer_visible(slot, true)
+	assert_true(_window.configure_footer_options(AssetCatalog,
+		[Footer.Glyph.OK, Footer.Glyph.DELETE, Footer.Glyph.BACK]))
 	_window.open_window()
 	for state in [1, 2, 3, 4, -1, -2, -3, -4]:
 		if state == -1:
@@ -133,9 +133,7 @@ func test_footer_keys_only_appear_in_stable_box4() -> void:
 			assert_eq(button.is_visible_in_tree(), state == 4, "相位 %d 页脚 %d" % [state, slot])
 			assert_eq(_window.footer_available(slot), state == 4)
 	_window.open_window()
-	_window.set_footer_visible(left, false)
-	_window.set_footer_visible(right, true)
-	_window.set_footer_visible(middle, false)
+	assert_true(_window.set_footer_options([Footer.Glyph.BACK]))
 	assert_false(_window.get_node("Bounds/FooterRight").is_visible_in_tree())
 	_window.advance_transition(0.2)
 	assert_false(_window.footer_available(left))
@@ -154,11 +152,48 @@ func test_footer_keys_only_appear_in_stable_box4() -> void:
 	assert_true(hit.is_visible_in_tree())
 
 
+func test_footer_options_assign_native_keys_and_replace_old_actions() -> void:
+	var keys: Array[String] = []
+	var dispatch := func(key: String) -> void: keys.append(key)
+	assert_true(_window.configure_footer_options(AssetCatalog, [], dispatch))
+	_window.open_window()
+	_window.advance_transition(1.0)
+	for glyph in [Footer.Glyph.DELETE, Footer.Glyph.EQUIP, Footer.Glyph.PASSIVE,
+			Footer.Glyph.MIX, Footer.Glyph.ENCHANT, Footer.Glyph.PRESENT, Footer.Glyph.FRIEND,
+			Footer.Glyph.FAVOURITE, Footer.Glyph.DETAIL]:
+		assert_true(_window.set_footer_options([glyph, Footer.Glyph.BACK, Footer.Glyph.SEND]))
+		keys.clear()
+		for slot in [WindowScript.FooterSlot.LEFT, WindowScript.FooterSlot.MIDDLE, WindowScript.FooterSlot.RIGHT]:
+			assert_true(_window.footer_available(slot))
+			_tap_footer(_window, slot)
+		assert_eq(keys, ["Enter", "0", "Escape"] as Array[String])
+	assert_false(_window.set_footer_options([Footer.Glyph.OK, Footer.Glyph.SEND]))
+	assert_false(_window.set_footer_options([Footer.Glyph.MIX, Footer.Glyph.DELETE]))
+	assert_true(_window.set_footer_options([Footer.Glyph.OK]))
+	keys.clear()
+	for slot in [WindowScript.FooterSlot.LEFT, WindowScript.FooterSlot.MIDDLE, WindowScript.FooterSlot.RIGHT]:
+		_tap_footer(_window, slot)
+	assert_eq(keys, ["Enter"] as Array[String])
+	# 真实遮挡控件吃掉点击，移开后同一坐标恢复响应。
+	var cover := Control.new()
+	_window.get_parent().add_child(cover)
+	var rect: Rect2i = _window.footer_rect(WindowScript.FooterSlot.LEFT)
+	cover.global_position = rect.position
+	cover.size = rect.size
+	_tap_footer(_window, WindowScript.FooterSlot.LEFT)
+	assert_eq(keys.size(), 1)
+	cover.hide()
+	_tap_footer(_window, WindowScript.FooterSlot.LEFT)
+	assert_eq(keys.size(), 2)
+	assert_true(_window.set_footer_options([]))
+	_tap_footer(_window, WindowScript.FooterSlot.LEFT)
+	assert_eq(keys.size(), 2)
+
+
 func test_common_footer_slots_track_window_bounds() -> void:
 	_window.window_size = Vector2i(228, 208)
-	for slot in [WindowScript.FooterSlot.LEFT, WindowScript.FooterSlot.MIDDLE, WindowScript.FooterSlot.RIGHT]:
-		assert_true(_window.configure_footer(AssetCatalog, slot, Footer.Glyph.OK))
-		_window.set_footer_visible(slot, true)
+	assert_true(_window.configure_footer_options(AssetCatalog,
+		[Footer.Glyph.OK, Footer.Glyph.DETAIL, Footer.Glyph.BACK]))
 	_window.open_window()
 	_player().advance(0.075)
 	var frame: Rect2 = _window.window_rect()

@@ -504,7 +504,7 @@ func test_window_middle_shortcut_matches_visible_footer_and_blocks_dialog() -> v
 	var window: Control = WindowScene.instantiate()
 	add_child_autofree(window)
 	window.phase = WindowTransition.BoxPhase.STABLE
-	window.set_footer_visible(WindowTransition.FooterSlot.MIDDLE, true)
+	assert_true(window.configure_footer_options(AssetCatalog, [WindowTransition.WindowFooter.Glyph.DETAIL]))
 	var entry := Entry.new()
 	add_entry_overlay_fixture(entry)
 	entry._runtime = Prime.new()
@@ -553,7 +553,7 @@ func test_window_middle_shortcut_matches_visible_footer_and_blocks_dialog() -> v
 	dialog.advance_transition(1.0)
 	assert_true(UiWindows.footer_available(WindowTransition.FooterSlot.MIDDLE),
 		"确认框关闭后恢复窗口中键")
-	window.set_footer_visible(WindowTransition.FooterSlot.MIDDLE, false)
+	assert_true(window.set_footer_options([]))
 	assert_false(entry._handle_prime_key_event(extra), "没有中键时 X 不冒充 OK")
 	entry.free()
 	field.free()

@@ -2,7 +2,7 @@ extends Control
 const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
 const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
 
-@onready var window: Control = $Window
+@onready var window: WindowTransition = $Window
 
 @onready var body: Control = $Body
 @onready var _cards: Array[Button] = [$Body/Option0, $Body/Option1]
@@ -31,26 +31,18 @@ var _assets: Node
 
 func _ready() -> void:
 	window.set_content(body)
-	var footer: Array[Node] = [
-		%AcceptHit, %BackHit,
-	]
-	window.set_body_children(body, footer)
+	window.set_body_children(body)
 	for index in range(PAGE_MESSAGES.size()):
 		var card: Button = _cards[index]
 		card.pressed.connect(_select.bind(index))
-	%AcceptHit.pressed.connect(_confirm)
-	%BackHit.pressed.connect(func(): back_requested.emit())
 
 
 func present(assets: Node) -> void:
 	_assets = assets
 	window.set_title(assets.text_message(Msg.SOURCE, Msg.Id.BOOK_TITLE))
-	if not window.configure_footer(assets, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) or \
-			not window.configure_footer(assets, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK):
+	if not window.configure_footer_options(assets, [Footer.Glyph.OK, Footer.Glyph.BACK], handle_key):
 		push_error("Book window footer sprites are unavailable.")
 		return
-	window.set_footer_visible(WindowTransition.FooterSlot.LEFT, true)
-	window.set_footer_visible(WindowTransition.FooterSlot.RIGHT, true)
 	selected = 0
 	_render()
 	show()

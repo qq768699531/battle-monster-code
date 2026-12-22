@@ -140,7 +140,7 @@ func test_skill_selection_emits_only_known_books() -> void:
 	assert_eq(selected.size(), 1, "超出技能书范围不能选择")
 
 
-func test_starter_confirmation_blocks_underlying_back_button() -> void:
+func test_starter_footer_back_cancels_only_the_confirmation() -> void:
 	var viewport := SubViewport.new()
 	viewport.size = Vector2i(400, 240)
 	add_child_autofree(viewport)
@@ -153,20 +153,11 @@ func test_starter_confirmation_blocks_underlying_back_button() -> void:
 	page.handle_key("Enter")
 	await get_tree().create_timer(0.3).timeout
 	assert_eq(page._confirm, page.ConfirmState.OPEN, "精灵选择确认框已打开")
-	var point: Vector2 = page.get_node("%BackHit").get_global_rect().get_center()
-	var motion := InputEventMouseMotion.new()
-	motion.position = point
-	viewport.push_input(motion, true)
-	for down in [true, false]:
-		var event := InputEventMouseButton.new()
-		event.button_index = MOUSE_BUTTON_LEFT
-		event.position = point
-		event.pressed = down
-		viewport.push_input(event, true)
-	assert_eq(closed, [], "确认框期间，点击框外不能退出精灵选择")
-	page.handle_key("Escape")
+	_tap_footer(page.window, page.window.FooterSlot.RIGHT)
+	assert_eq(closed, [], "第一次返回只取消确认")
 	await get_tree().create_timer(0.3).timeout
-	page.handle_key("Escape")
+	assert_eq(page._confirm, page.ConfirmState.BROWSE)
+	_tap_footer(page.window, page.window.FooterSlot.RIGHT)
 	assert_eq(closed, [true], "取消确认后仍可返回")
 
 

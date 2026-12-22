@@ -15,12 +15,14 @@ const TOGGLE_KEY := 48
 @export var external_arrows_back := false
 var last_error := ""
 @onready var detail: Control = $Detail
-@onready var _back_hit: Button = $BackHit
 
 
 func configure(catalog: Object) -> bool:
-	if not configure_presentation(catalog) or not detail.window.configure_footer(
-			catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK):
+	var options: Array[Footer.Glyph] = []
+	if not external_arrows_back:
+		options.append(Footer.Glyph.BACK)
+	if not configure_presentation(catalog) or not detail.window.configure_footer_options(
+			catalog, options, detail.handle_key):
 		last_error = "Monster detail resources are unavailable."
 		push_error(last_error)
 		return false
@@ -64,16 +66,10 @@ func _render_content() -> void:
 		detail._render_party_detail()
 
 
-func _request_close() -> void:
-	detail.handle_key("Escape")
-
-
 func _on_phase_changed(phase: int) -> void:
 	if not is_node_ready():
 		return
 	var stable := phase == WindowTransition.BoxPhase.STABLE
-	_back_hit.visible = stable and not external_arrows_back
-	detail.window.set_footer_visible(WindowTransition.FooterSlot.RIGHT, _back_hit.visible)
 	$TouchKeys.present(TouchControls.Style.ARROWS_BACK if stable and external_arrows_back else
 		TouchControls.Style.NONE, 0)
 

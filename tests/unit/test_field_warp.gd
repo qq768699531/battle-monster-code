@@ -288,6 +288,45 @@ func test_warp_prompt_routes_board_and_back_once() -> void:
 	assert_signal_emit_count(prompt, "closed", 2)
 
 
+## 地图页脚仍可点到时，按当前子状态处理确认和取消。
+func test_warp_world_footer_routes_to_map_and_confirmation() -> void:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(400, 240)
+	add_child_autofree(viewport)
+	var page := preload("res://game/field/map/warp_world/warp_world.tscn").instantiate()
+	viewport.add_child(page)
+	watch_signals(page)
+	assert_true(page.open(AssetCatalog, AssetCatalog.load_world_map(), 6, 15, 15, {}, {"6": true}))
+	var window: Control = page.window
+	var ok: int = window.FooterSlot.LEFT
+	var back: int = window.FooterSlot.RIGHT
+	window.advance_transition(0.5)
+	assert_true(window.footer_available(ok))
+	assert_true(window.footer_available(back))
+	_tap_footer(window, ok)
+	assert_eq(page.page, page.Page.CONFIRM)
+	var dialog := UiWindows.top(UiWindows.Kind.DIALOG)
+	assert_not_null(dialog)
+	if dialog == null:
+		return
+	dialog.advance_transition(0.5)
+	assert_true(window.footer_available(ok))
+	assert_true(window.footer_available(back))
+	_tap_footer(window, back)
+	dialog.advance_transition(0.5)
+	assert_signal_not_emitted(page, "move_requested")
+	assert_eq(page.page, page.Page.MAP)
+	assert_signal_not_emitted(page, "close_requested")
+	_tap_footer(window, back)
+	assert_signal_emit_count(page, "close_requested", 1)
+	_tap_footer(window, ok)
+	dialog.advance_transition(0.5)
+	_tap_footer(window, ok, true)
+	assert_signal_emitted_with_parameters(page, "move_requested", [6, 15, 15])
+	assert_false(window.footer_available(ok))
+	assert_false(window.footer_available(back))
+
+
 func test_world_airship_entry_modes() -> void:
 	for sample in [[0, false], [1, false], [3, false], [5, false], [6, false], [0, true]]:
 		var field := WarpField.new()

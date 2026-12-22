@@ -82,11 +82,6 @@ var random_roll: Callable = func() -> int: return randi() % MonsterGrowth.ROLL_M
 @onready var fee_label: Control = $Body/Confirm/FeeLabel
 @onready var percent_amount: Control = $Body/Confirm/Percent
 @onready var fee_amount: CurrencyAmount = $Body/Confirm/Fee
-@onready var _enchant_button: Button = $Body/EnchantButton
-
-
-func _footer_controls() -> Array[Node]:
-	return [result_footer, _enchant_button]
 
 
 func _ready() -> void:
@@ -96,7 +91,6 @@ func _ready() -> void:
 	run_button.pressed.connect(_choose.bind(Choice.RUN))
 	%Items/Grid.focused.connect(_on_item_focused)
 	%Items/Grid.activated.connect(_select_item)
-	%EnchantButton.pressed.connect(_press_enchant)
 	%Effect.animation_finished.connect(_effect_finished)
 
 
@@ -116,7 +110,7 @@ func present(story: Object, assets: Node) -> void:
 	%Confirm/FeeLabel.text = _text(Msg.Id.MONSTER_ENCHANT_FEE)
 	%Confirm/Percent.configure(assets)
 	%ListCount.configure(assets)
-	if not _configure_result_footer(assets, Footer.Glyph.ENCHANT):
+	if not window.configure_footer_options(assets, [], handle_key):
 		return
 	_monsters = SaveData.monsters(story.progress)
 	_rebuild_items()
@@ -159,6 +153,9 @@ func _key_monster(key: String) -> bool:
 			return _move_monster(-1, count)
 		"ArrowRight":
 			return _move_monster(1, count)
+		"0":
+			_press_enchant()
+			return true
 		"Enter", "Space":
 			if count > cursor:
 				_choose_monster()
@@ -406,9 +403,9 @@ func _refresh() -> void:
 		SaveData.monster_capacity(_story.progress)])
 	%ListCount.modulate = Color("#F0A030")
 	%Subtitle.modulate = Color("#F0F0A0")
-	%EnchantButton.visible = sub_state == Phase.MONSTER and cursor < _monsters.size()
-	window.set_footer_visible(WindowTransition.FooterSlot.MIDDLE, %EnchantButton.visible)
-	_set_result_footer_visible(sub_state in [Phase.CONFIRM, Phase.SUCCEEDED, Phase.FAILED])
+	_present_work_footer(Footer.Glyph.ENCHANT,
+		sub_state == Phase.MONSTER and cursor < _monsters.size(),
+		sub_state in [Phase.CONFIRM, Phase.SUCCEEDED, Phase.FAILED])
 	_refresh_monster_cells()
 	_refresh_info()
 	_refresh_item_cells()

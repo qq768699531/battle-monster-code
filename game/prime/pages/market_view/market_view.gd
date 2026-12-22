@@ -31,8 +31,7 @@ func _text(id: int) -> String:
 
 func configure(catalog: Object) -> bool:
 	_catalog = catalog
-	if not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) or \
-			not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK):
+	if not $Frame.configure_footer_options(catalog, [Footer.Glyph.OK, Footer.Glyph.BACK]):
 		last_error = "Market footer sprites are unavailable."
 		push_error(last_error)
 		return false
@@ -85,5 +84,3 @@ func present(paint: Dictionary) -> void:
 		var button = _buttons.get_child(index)
 		button.caption = _text(BUTTON_IDS[index])
 		button.selected = index == selected
-	$Frame.set_footer_visible(WindowTransition.FooterSlot.LEFT, true)
-	$Frame.set_footer_visible(WindowTransition.FooterSlot.RIGHT, true)

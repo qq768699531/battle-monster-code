@@ -70,11 +70,6 @@ var _effect_finished := false
 @onready var stone_cell: ItemCell = $Body/StoneCell
 @onready var primary_portrait: Node2D = %Portraits/Primary
 @onready var secondary_portrait: Node2D = %Portraits/Secondary
-@onready var _mix_button: Button = $Body/MixButton
-
-
-func _footer_controls() -> Array[Node]:
-	return [result_footer, _mix_button]
 
 
 func _ready() -> void:
@@ -89,7 +84,6 @@ func _ready() -> void:
 	$RunPlayer.animation_finished.connect(_run_finished)
 	item_button.pressed.connect(_choose.bind(Choice.STONE))
 	run_button.pressed.connect(_choose.bind(Choice.RUN))
-	%MixButton.pressed.connect(_press_mix)
 	%Items/Grid.focused.connect(_on_item_focused)
 	%Items/Grid.activated.connect(_select_stone)
 	_primary_home = primary_portrait.position.x
@@ -99,7 +93,7 @@ func _ready() -> void:
 func present(story: Object, assets: Node) -> void:
 	_story = story
 	_assets = assets
-	if not _configure_result_footer(assets, Footer.Glyph.MIX):
+	if not window.configure_footer_options(assets, [], handle_key):
 		return
 	sub_state = Phase.MONSTER
 	cursor = 0
@@ -168,6 +162,9 @@ func _key_monster(key: String) -> bool:
 			return _move_cursor(-1)
 		"ArrowRight":
 			return _move_cursor(1)
+		"0":
+			_press_mix()
+			return true
 		"Enter":
 			_press_ok()
 			return true
@@ -425,10 +422,9 @@ func _refresh() -> void:
 		SaveData.party_order(_story.progress).size())
 	%ListCount.present("%d/%d" % [_monsters.size(), limit])
 	%ListCount.modulate = Color("#F0A030")
-	%MixButton.visible = sub_state == Phase.MONSTER and \
-		primary_index >= 0 and secondary_index >= 0
-	window.set_footer_visible(WindowTransition.FooterSlot.MIDDLE, %MixButton.visible)
-	_set_result_footer_visible(sub_state in [Phase.CONFIRM, Phase.SUCCEEDED, Phase.FAILED])
+	_present_work_footer(Footer.Glyph.MIX,
+		sub_state == Phase.MONSTER and primary_index >= 0 and secondary_index >= 0,
+		sub_state in [Phase.CONFIRM, Phase.SUCCEEDED, Phase.FAILED])
 	%Subtitle.modulate = Color("#F0F0A0")
 	_refresh_monster_cells()
 	_refresh_info()

@@ -57,9 +57,7 @@ func _text(id: int) -> String:
 
 func configure(catalog: Object) -> bool:
 	_catalog = catalog
-	if not window.configure_footer(catalog, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) or \
-			not window.configure_footer(catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK) or \
-			not window.configure_footer(catalog, WindowTransition.FooterSlot.MIDDLE, Footer.Glyph.DETAIL) or \
+	if not window.configure_footer_options(catalog, [Footer.Glyph.OK, Footer.Glyph.BACK]) or \
 			not inspector.configure(catalog) or not list_footer.configure(catalog):
 		last_error = "Market sell-list navigation sprites are unavailable."
 		push_error(last_error)
@@ -161,9 +159,10 @@ func present(paint: Dictionary) -> void:
 				int(listing.get("price", 0)), index == selected)
 	list_footer.present(int(paint.get("network_market_mine_page_index", 1)),
 		int(paint.get("network_market_mine_page_count", 1)), int(paint.get("network_market_money", 0)))
-	window.set_footer_visible(WindowTransition.FooterSlot.LEFT, true)
-	window.set_footer_visible(WindowTransition.FooterSlot.RIGHT, true)
-	window.set_footer_visible(WindowTransition.FooterSlot.MIDDLE, not listings.is_empty())
+	var options: Array[Footer.Glyph] = [Footer.Glyph.OK, Footer.Glyph.BACK]
+	if not listings.is_empty():
+		options.append(Footer.Glyph.DETAIL)
+	window.set_footer_options(options)
 
 
 func handle_detail_key(key: int) -> void:

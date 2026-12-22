@@ -46,8 +46,7 @@ func _on_prompt_changed(text: String, single: bool) -> void:
 
 func configure(catalog: Object) -> bool:
 	_catalog = catalog
-	return _frame.configure_footer(catalog, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) and \
-		_frame.configure_footer(catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK)
+	return _frame.configure_footer_options(catalog, [Footer.Glyph.OK, Footer.Glyph.BACK])
 
 
 func presentation_window() -> Control:
@@ -66,8 +65,6 @@ func present(_paint: Dictionary) -> void:
 		return
 	modulate.a = _frame.present_player_phase(host.window_state, false, self)
 	_frame.set_title(_catalog.text_message(Msg.SOURCE, _state.title_id))
-	_frame.set_footer_visible(WindowTransition.FooterSlot.LEFT, true)
-	_frame.set_footer_visible(WindowTransition.FooterSlot.RIGHT, true)
 	_input.visible = _state.page == Runtime.Page.INPUT
 	_input.set_caption(_catalog.text_message(Msg.SOURCE, Msg.Id.CLOUD_ID))
 	_input.present(_input.visible, true, _input.visible and host.number_pad_active(),

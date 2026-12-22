@@ -1,5 +1,5 @@
 extends Control
-const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
+
 const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
 
 ## 原生 `Field_Guild_Challenge_*`（`FieldCanvas` 状态 7）：`Field_Guild_Challenge_init`
@@ -58,8 +58,6 @@ func _ready() -> void:
 		$Window.set_body_content(node)
 	$Window.transition_finished.connect(_window_finished)
 	$Confirm.transition_finished.connect(_confirm_finished)
-	%AcceptHit.pressed.connect(_open_confirm)
-	%BackHit.pressed.connect(_on_back_pressed)
 	$Confirm.chosen.connect(_on_confirm_choice)
 
 
@@ -75,12 +73,9 @@ func present(assets: Node, catalog: GameplayData, guild_code: int) -> void:
 	if not _resolve_enemies():
 		return
 	$Window.set_title(assets.text_message(Msg.SOURCE, Msg.Id.GUILD_CHALLENGE_TITLE))
-	if not $Window.configure_footer(assets, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) or \
-			not $Window.configure_footer(assets, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK):
+	if not $Window.configure_footer_options(assets, [Footer.Glyph.OK, Footer.Glyph.BACK], handle_key):
 		push_error("Guild challenge footer sprites are unavailable.")
 		return
-	$Window.set_footer_visible(WindowTransition.FooterSlot.LEFT, true)
-	$Window.set_footer_visible(WindowTransition.FooterSlot.RIGHT, true)
 	_render()
 	show()
 	$Confirm.hide()
@@ -92,11 +87,6 @@ func close() -> void:
 		return
 	_closing = true
 	$Window.close_window()
-
-
-func _on_back_pressed() -> void:
-	if page == Page.MAIN:
-		close()
 
 
 func handle_key(key: String) -> bool:

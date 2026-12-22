@@ -19,8 +19,6 @@ height = 1
 fill_from = Vector2(0, 0.5)
 fill_to = Vector2(1, 0.5)
 
-[sub_resource type="StyleBoxEmpty" id="Empty"]
-
 [node name="GuildInfo" type="Control" unique_id=1883117178]
 visible = false
 layout_mode = 3
@@ -177,20 +175,6 @@ offset_right = 291.0
 offset_bottom = 194.0
 native_hit_areas = true
 
-[node name="BackHit" type="Button" parent="Body" unique_id=1336937861]
-layout_mode = 0
-offset_left = 268.0
-offset_top = 209.0
-offset_right = 310.0
-offset_bottom = 221.0
-focus_mode = 0
-theme_override_styles/normal = SubResource("Empty")
-theme_override_styles/pressed = SubResource("Empty")
-theme_override_styles/hover = SubResource("Empty")
-theme_override_styles/focus = SubResource("Empty")
-
-[connection signal="phase_changed" from="Window" to="." method="_on_phase_changed"]
 [connection signal="pressed" from="Body/PreviousArrow" to="." method="_step_page" binds= [-1]]
 [connection signal="pressed" from="Body/NextArrow" to="." method="_step_page" binds= [1]]
 [connection signal="scrolled" from="Body/Scroll" to="." method="_scroll_by"]
-[connection signal="pressed" from="Body/BackHit" to="." method="close"]

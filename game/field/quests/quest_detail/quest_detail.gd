@@ -1,5 +1,4 @@
 extends Control
-const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
 const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
 
 @onready var window: Control = $Window
@@ -135,20 +134,10 @@ var _world_map: Node
 
 func _ready() -> void:
 	window.set_content(body)
-	var footer: Array[Node] = [
-		%AcceptHit, %BackHit,
-	]
-	window.set_body_children(body, footer)
-	# FooterContent 已经位于窗底上方 15 像素，不能再叠加正文内原有的底部偏移。
-	%AcceptHit.position.y = 0
-	%BackHit.position.y = 0
+	window.set_body_children(body)
 	window.transition_finished.connect(_transition_finished)
 	%MapButton.pressed.connect(_on_page_pressed.bind(PAGE_MAP))
 	%ActionButton.pressed.connect(_on_page_pressed.bind(PAGE_ACTION))
-	%BackHit.pressed.connect(_on_back_pressed)
-	# 原生 `Menu_win_Box_DrawKeyInfo` 在 Box4 稳态画的两颗页脚键：左 OK＝执行当前
-	# 页脚项（同键盘 Enter），右 CLR＝关窗（`Qst_chtKeyPress` 层 0 的 -16）。
-	%AcceptHit.pressed.connect(_activate_page)
 	$Confirm.transition_finished.connect(_confirm_transition_finished)
 	$Confirm.chosen.connect(_on_confirm_choice)
 	_world_map = $WorldMap
@@ -163,12 +152,9 @@ func _ready() -> void:
 func present(assets: Node, table: QuestTable, log: QuestLog, id: int,
 		quest_context: int, counts: Dictionary = {}, progress: Dictionary = {}) -> bool:
 	_assets = assets
-	if not window.configure_footer(assets, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) or \
-			not window.configure_footer(assets, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK):
+	if not window.configure_footer_options(assets, [Footer.Glyph.OK, Footer.Glyph.BACK], handle_key):
 		push_error("Quest window footer sprites are unavailable.")
 		return false
-	window.set_footer_visible(WindowTransition.FooterSlot.LEFT, true)
-	window.set_footer_visible(WindowTransition.FooterSlot.RIGHT, true)
 	_table = table
 	_log = log
 	_counts = counts
@@ -225,11 +211,6 @@ func close() -> void:
 		if not is_inside_tree():
 			return
 	window.close_window()
-
-
-func _on_back_pressed() -> void:
-	if _layer == LAYER_DETAIL:
-		close()
 
 
 ## `Qst_chtKeyPress` 的三个层：0 详情（左右换页脚项、OK 执行选中项、CLR 关窗）、

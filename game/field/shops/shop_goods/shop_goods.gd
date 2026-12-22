@@ -1,5 +1,7 @@
 extends "res://game/field/runtime/item_grid_window/item_grid_window.gd"
 
+const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
+
 ## 原生 `Field_Item_Buy_*`（`FieldCanvas` 状态 13）／`Field_Item_Sell_*`（状态 14）共用同一套绘制：
 ## `Field_Item_Buy_mPaint`／`Field_Item_Sell_mPaint` → `Field_Item_DrawList`。
 ## 窗口 `Menu_win_Box4_DrawWindow(228, 240, …, side 1, header 16)`，即 (86, 0)：
@@ -92,6 +94,15 @@ func _ready() -> void:
 	_typed_grid.fallback = _on_grid_fallback
 	$Select.decided.connect(_decided)
 	$Select.cancelled.connect(_cancelled)
+	$Select.visibility_changed.connect(_sync_trade_footer)
+
+
+## 数量框的正文按钮由 Box2 管理。商品页露出的图标键走同一套分层按键处理。
+func _sync_trade_footer() -> void:
+	if $Select.visible:
+		window.set_footer_options([Footer.Glyph.OK, Footer.Glyph.BACK])
+	else:
+		window.set_footer_options([])
 
 
 func present(story: Object, assets: Node, next_mode: int = BUY, next_shop_mode: int = 0) -> void:
@@ -120,6 +131,10 @@ func present(story: Object, assets: Node, next_mode: int = BUY, next_shop_mode: 
 	for source: String in ["common/item_basic.dat", "common/item_skill.dat"]:
 		_names.merge(assets.text_messages(source))
 	window.set_title(_text(_title_id()))
+	if not window.configure_footer_options(assets, [], handle_key):
+		push_error("Shop window footer sprites are unavailable.")
+		return
+	_sync_trade_footer()
 	body.present_categories(_assets.load_sprite(TAB_SHEET), _groups)
 	_rebuild()
 	show()

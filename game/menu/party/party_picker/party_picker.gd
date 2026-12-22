@@ -27,10 +27,17 @@ func _ready() -> void:
 	party_page.selected.connect(selected.emit)
 
 
+func _footer_options() -> Array[Footer.Glyph]:
+	var options: Array[Footer.Glyph] = []
+	if show_accept:
+		options.append(Footer.Glyph.OK)
+	if show_back:
+		options.append(Footer.Glyph.BACK)
+	return options
+
+
 func configure(catalog: Object) -> bool:
-	if not configure_presentation(catalog) or \
-			not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) or \
-			not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK):
+	if not configure_presentation(catalog) or not $Frame.configure_footer_options(catalog, _footer_options()):
 		last_error = "Monster picker resources are unavailable."
 		push_error(last_error)
 		return false
@@ -79,8 +86,7 @@ func _present_content(progress: Dictionary, slots: Array, selected: int, equipme
 		state: int, title: String) -> void:
 	$Frame.set_title(title)
 	party_page.visible = state not in [WindowPhase.HIDDEN, WindowPhase.CLOSED]
-	$Frame.set_footer_visible(WindowTransition.FooterSlot.LEFT, show_accept)
-	$Frame.set_footer_visible(WindowTransition.FooterSlot.RIGHT, show_back)
+	$Frame.set_footer_options(_footer_options())
 	if not party_page.visible:
 		return
 	var indices: Array[int] = []

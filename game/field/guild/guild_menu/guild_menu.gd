@@ -1,5 +1,5 @@
 extends "res://game/field/runtime/list_menu_window/list_menu_window.gd"
-const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
+
 const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
 
 ## 原生 `Field_Guild_List_*`（`FieldCanvas` 状态 6）：
@@ -31,8 +31,6 @@ func _ready() -> void:
 	super()
 	for index in range(ACTIONS.size()):
 		_card(index).pressed.connect(_select.bind(index))
-	%AcceptHit.pressed.connect(_confirm)
-	%BackHit.pressed.connect(close)
 
 
 ## `position` = 进入本页时的 transition 参数（原生 6→6 时由任务／资料页带回来）。
@@ -41,12 +39,9 @@ func present(assets: Node, position: int = 0) -> void:
 	cursor = clampi(position, 0, ACTIONS.size() - 1)
 	_closing = false
 	window.set_title(assets.text_message(Msg.SOURCE, Msg.Id.GUILD_LIST_TITLE))
-	if not window.configure_footer(assets, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) or \
-			not window.configure_footer(assets, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK):
+	if not window.configure_footer_options(assets, [Footer.Glyph.OK, Footer.Glyph.BACK], handle_key):
 		push_error("Guild window footer sprites are unavailable.")
 		return
-	window.set_footer_visible(WindowTransition.FooterSlot.LEFT, true)
-	window.set_footer_visible(WindowTransition.FooterSlot.RIGHT, true)
 	_render()
 	show()
 	window.open_window()

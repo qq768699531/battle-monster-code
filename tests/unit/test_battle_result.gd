@@ -776,7 +776,7 @@ func test_native_result_footer_by_stage() -> void:
 				"threshold": 100, "flash": 0}]
 			assert_true(page.open(settlement, Presentation.new(assets), progress))
 		var window: Control = page.window
-		var confirm: Button = page.get_node("%Confirm")
+		var confirm: Control = window.get_node("Bounds/FooterLeft")
 		watch_signals(page)
 		assert_eq(page.stage, "opening")
 		assert_false(window.footer_available(Transition.FooterSlot.LEFT))
@@ -788,12 +788,15 @@ func test_native_result_footer_by_stage() -> void:
 			assert_true(window.footer_available(Transition.FooterSlot.LEFT))
 			assert_false(window.footer_available(Transition.FooterSlot.RIGHT))
 			assert_true(confirm.is_visible_in_tree())
-			assert_eq(Rect2i(confirm.get_global_rect()), window.footer_rect(Transition.FooterSlot.LEFT))
+			assert_eq(confirm.mouse_filter, Control.MOUSE_FILTER_STOP)
 			assert_signal_not_emitted(page, "finished")
 			if expected == "gain" and not quest:
 				page.progress_player.advance(1.0)
 			else:
-				confirm.pressed.emit()
+				var event := InputEventMouseButton.new()
+				event.button_index = MOUSE_BUTTON_LEFT
+				event.pressed = true
+				confirm.gui_input.emit(event)
 		assert_eq(page.stage, "closed")
 		assert_signal_emit_count(page, "finished", 1)
 		assert_false(window.footer_available(Transition.FooterSlot.LEFT))

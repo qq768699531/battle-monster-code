@@ -106,12 +106,9 @@ var _active_text := ""
 func _ready() -> void:
 	_bind_touch(handle_key)
 	window.set_content(body)
+	window.set_body_children(body)
 	_active_scroll = preload("res://engine/ui/scroll_text/scroll_text.tscn").instantiate()
 	%Detail/Skills/ActiveClip.add_child(_active_scroll)
-	var footer: Array[Node] = [
-		%AcceptHit, %BackHit,
-	]
-	window.set_body_children(body, footer)
 	for index in range(Book.MONSTER_CATEGORIES):
 		var tab: Button = _tabs[index]
 		tab.pressed.connect(_select_category.bind(index))
@@ -121,8 +118,6 @@ func _ready() -> void:
 		tab.get_node("Frame").material = material
 	%Grid.focused.connect(_on_grid_focused)
 	%Grid.activated.connect(_on_grid_activated)
-	%AcceptHit.pressed.connect(_accept)
-	%BackHit.pressed.connect(_on_back_pressed)
 	$Confirm.transition_finished.connect(_confirm_finished)
 	$Confirm.chosen.connect(_on_confirm_choice)
 	# `Menu_detailDrawMonster` 先画 `obj/ui_eff` 动作 1 的底光，再画精灵；底光静止在首帧。
@@ -130,16 +125,6 @@ func _ready() -> void:
 	effect.speed_scale = 0.0
 	effect.play(AniAction.clip_name(effect, 1))
 	effect.advance(0.0)
-
-
-func _configure_footers(assets: Node) -> bool:
-	if not window.configure_footer(assets, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) or \
-			not window.configure_footer(assets, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK):
-		push_error("Book window footer sprites are unavailable.")
-		return false
-	window.set_footer_visible(WindowTransition.FooterSlot.LEFT, true)
-	window.set_footer_visible(WindowTransition.FooterSlot.RIGHT, true)
-	return true
 
 
 func present(assets: Node, catalog: GameplayData, knowledge: Dictionary) -> void:
@@ -150,10 +135,7 @@ func present(assets: Node, catalog: GameplayData, knowledge: Dictionary) -> void
 	_load_frames()
 	window.set_title( assets.text_message(Msg.SOURCE, Msg.Id.BOOK_TITLE))
 	_touch_style = touch.Style.PAD_KEYS
-	window.set_footer_visible(WindowTransition.FooterSlot.LEFT, false)
-	window.set_footer_visible(WindowTransition.FooterSlot.RIGHT, false)
-	%AcceptHit.hide()
-	%BackHit.hide()
+	window.set_footer_options([])
 	mode = Mode.BOOK
 	category = 0
 	cursor = 0
@@ -179,11 +161,10 @@ func present_starter(assets: Node, catalog: GameplayData, mastery: int, species:
 	_knowledge = {Book.BOOK_MONSTERS: _starter_species.duplicate(), Book.BOOK_SKILLS: []}
 	_load_frames()
 	window.set_title( assets.text_message(Msg.SOURCE, Msg.Id.BOOK_TITLE))
-	if not _configure_footers(assets):
+	if not window.configure_footer_options(assets, [Footer.Glyph.OK, Footer.Glyph.BACK], handle_key):
+		push_error("Book window footer sprites are unavailable.")
 		return
 	_touch_style = touch.Style.NONE
-	%AcceptHit.show()
-	%BackHit.show()
 	mode = Mode.STARTER
 	category = mastery
 	cursor = 0
@@ -268,24 +249,6 @@ func handle_key(key: String) -> bool:
 ## （`v18 = WIDTH + 10`），两份始终隔 `WIDTH + 10`，所以重复文本不会和正文叠在一起。
 func _back() -> void:
 	back_requested.emit()
-
-
-func _on_back_pressed() -> void:
-	if _confirm == ConfirmState.BROWSE and not _closing_confirm:
-		_back()
-
-
-## 底部确定条：原生状态 19 的格子里 OK 没有动作（只有状态 16 会确认），所以图鉴模式下
-## 这里仍只是进格子模式；状态 16 走同一条 OK 分支。
-func _accept() -> void:
-	if mode == Mode.STARTER:
-		_open_confirm()
-		return
-	if grid_mode:
-		_select_current()
-		return
-	grid_mode = true
-	_render()
 
 
 func _select_current() -> void:

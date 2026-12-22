@@ -52,9 +52,7 @@ func _text(id: int) -> String:
 
 func configure(catalog: Object) -> bool:
 	_catalog = catalog
-	if not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) or \
-			not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.MIDDLE, Footer.Glyph.DELETE) or \
-			not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK):
+	if not $Frame.configure_footer_options(catalog, []):
 		last_error = "Unknown-island favorite sprites are unavailable."
 		push_error(last_error)
 		return false
@@ -159,11 +157,14 @@ func present(paint: Dictionary) -> void:
 	id_input.present(content_visible, input_open and not paint.get("network_island_submit_selected", false), state == UI.WINDOW_PHASE.STABLE and editing,
 		input_text, cursor,
 		int(paint.get("number_pad_pressed_digit", -1)), bool(paint.get("number_pad_digit_held", false)))
-	$Frame.set_footer_visible(WindowTransition.FooterSlot.LEFT, not editing)
+	var options: Array[Footer.Glyph] = []
+	if not editing:
+		options.assign([Footer.Glyph.OK, Footer.Glyph.BACK])
+	if not input_open:
+		options.append(Footer.Glyph.DELETE)
+	$Frame.set_footer_options(options)
 	$Frame.set_footer_selected(WindowTransition.FooterSlot.LEFT,
 		input_open and bool(paint.get("network_island_submit_selected", false)))
-	$Frame.set_footer_visible(WindowTransition.FooterSlot.MIDDLE, not input_open)
-	$Frame.set_footer_visible(WindowTransition.FooterSlot.RIGHT, not editing)
 	_present_rows(entries, selected, content_visible, input_open)
 
 

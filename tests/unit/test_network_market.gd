@@ -1090,7 +1090,7 @@ func _check_market_detail_keys(inspector: Control, buy: bool) -> void:
 	var window: Control = inspector.detail.window
 	assert_false(window.footer_available(window.FooterSlot.LEFT))
 	assert_eq(window.footer_available(window.FooterSlot.RIGHT), not buy)
-	assert_eq(inspector.get_node("BackHit").is_visible_in_tree(), not buy)
+	assert_eq(window.get_node("Bounds/FooterRight").is_visible_in_tree(), not buy)
 	var controls := inspector.get_node("TouchKeys/InteractionLayer")
 	assert_eq(controls.get_node("Pad").is_visible_in_tree(), buy)
 	assert_eq(controls.get_node("Clear").is_visible_in_tree(), buy)

@@ -1,6 +1,7 @@
 extends "res://tests/unit/gut_case.gd"
 
 const CHALLENGE_SCENE := preload("res://game/field/guild/guild_challenge/guild_challenge.tscn")
+const Transition = preload("res://engine/ui/window_transition/window_transition.gd")
 const GuildBattle := preload("res://game/field/guild/guild_battle/guild_battle.gd")
 const FieldRuntime := preload("res://game/field/runtime/field_runtime/field_runtime.gd")
 const FIELD_SCENE := preload("res://game/field/runtime/field_runtime/field_runtime.tscn")
@@ -227,7 +228,31 @@ func test_rank_99_opens_confirmation() -> void:
 	assert_signal_emitted(page, "started", "确认挑战后发送对手阵容并开始战斗")
 
 
-func test_confirmation_blocks_underlying_back_button() -> void:
+## EFC_mainTouchSTYLE:66–67、332–333 与 Menu_win_Box_DrawKeyInfo:12–20、116–122。
+func test_challenge_footer_hits_at_visible_keys() -> void:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(400, 240)
+	add_child_autofree(viewport)
+	var page: Control = CHALLENGE_SCENE.instantiate()
+	viewport.add_child(page)
+	var window: Control = page.get_node("Window")
+	page.present(AssetCatalog, AssetCatalog.load_gameplay_catalog(), 99)
+	window.advance_transition(1.0)
+	assert_true(window.footer_available(Transition.FooterSlot.LEFT))
+	assert_true(window.footer_available(Transition.FooterSlot.RIGHT))
+	_tap_footer(window, Transition.FooterSlot.LEFT)
+	assert_eq(page.page, page.Page.CONFIRM, "点窗口左下 OK 打开确认框")
+	var prompt: Control = page.get_node("Confirm")
+	prompt.window.advance_transition(1.0)
+	_tap_footer(window, Transition.FooterSlot.RIGHT, true)
+	prompt.window.advance_transition(1.0)
+	assert_eq(page.page, page.Page.MAIN)
+	assert_false(page._closing)
+	_tap_footer(window, Transition.FooterSlot.RIGHT)
+	assert_true(page._closing, "点窗口右下 BACK 关闭挑战页")
+
+
+func test_challenge_footer_back_cancels_only_the_confirmation() -> void:
 	var viewport := SubViewport.new()
 	viewport.size = Vector2i(400, 240)
 	add_child_autofree(viewport)
@@ -238,18 +263,8 @@ func test_confirmation_blocks_underlying_back_button() -> void:
 	page.handle_key("Enter")
 	await get_tree().create_timer(0.3).timeout
 	assert_eq(page.page, page.Page.CONFIRM, "挑战确认框已打开")
-	var point: Vector2 = page.get_node("%BackHit").get_global_rect().get_center()
-	var motion := InputEventMouseMotion.new()
-	motion.position = point
-	viewport.push_input(motion, true)
-	for down in [true, false]:
-		var event := InputEventMouseButton.new()
-		event.button_index = MOUSE_BUTTON_LEFT
-		event.position = point
-		event.pressed = down
-		viewport.push_input(event, true)
+	_tap_footer(page.get_node("Window"), Transition.FooterSlot.RIGHT)
 	assert_false(page._closing, "确认框期间，点击框外不能关闭底层页面")
-	page.handle_key("Escape")
 	await get_tree().create_timer(0.3).timeout
 	assert_eq(page.page, page.Page.MAIN, "取消确认后返回挑战页面")
 	page.handle_key("Escape")

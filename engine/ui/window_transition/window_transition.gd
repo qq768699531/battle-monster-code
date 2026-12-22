@@ -36,6 +36,9 @@ enum FooterSlot { LEFT, RIGHT, MIDDLE }
 
 ## 页面选择要提供的按键，Box4 在相位 4 才绘制并注册热区。
 var _footer_requested: Array[bool] = [false, false, false]
+var _footer_handler: Callable
+var _footer_catalog: Object
+var _footer_glyphs: Array[int] = [-1, -1, -1]
 
 ## 开合相位。原生 `Menu_win_Box4_DrawWindow@0x4F82C` 与 `Menu_win_Box2_DrawWindow@0x4ADE8`
 ## 的 `n4`（`*a5`）取值与掩码完全一致：`n4 & 0x33`（相位 1／2／-2／-3）只画条形，
@@ -225,13 +228,63 @@ func set_title(value: String) -> void:
 	$Bounds/Title.text = value
 
 
-func configure_footer(catalog: Object, slot: FooterSlot, glyph: WindowFooter.Glyph) -> bool:
-	return _footer(slot).configure_option(catalog, glyph)
+## Menu_win_Box_DrawKeyInfo：页面只声明可见选项。已有独立触控路由的页面可省略按键回调。
+func configure_footer_options(catalog: Object, options: Array,
+		handle_key: Callable = Callable()) -> bool:
+	if _footer_catalog != catalog:
+		_footer_glyphs.fill(-1)
+		_footer_catalog = catalog
+	if not set_footer_options(options):
+		return false
+	if handle_key.is_valid() or _footer_handler.is_valid():
+		set_footer_input_enabled(handle_key.is_valid())
+	_footer_handler = handle_key
+	if not footer_pressed.is_connected(_dispatch_footer_key):
+		footer_pressed.connect(_dispatch_footer_key)
+	return true
 
 
-func set_footer_visible(slot: FooterSlot, value: bool) -> void:
-	_footer_requested[slot] = value
-	_footer(slot).visible = value and _can_show_footer()
+## 经 Control 动态调用时数组字面量没有元素类型，在这里校验每个 Glyph。
+func set_footer_options(options: Array) -> bool:
+	var next: Array[int] = [-1, -1, -1]
+	for glyph in options:
+		if not glyph is int or not WindowFooter.Glyph.values().has(glyph):
+			return false
+		var slot := FooterSlot.MIDDLE
+		match glyph:
+			WindowFooter.Glyph.OK, WindowFooter.Glyph.SEND:
+				slot = FooterSlot.LEFT
+			WindowFooter.Glyph.BACK:
+				slot = FooterSlot.RIGHT
+		if next[slot] != -1:
+			return false
+		next[slot] = glyph
+	for slot: FooterSlot in [FooterSlot.LEFT, FooterSlot.RIGHT, FooterSlot.MIDDLE]:
+		if next[slot] != -1 and next[slot] != _footer_glyphs[slot]:
+			if not _footer(slot).configure_option(_footer_catalog, next[slot]):
+				return false
+			_footer_glyphs[slot] = next[slot]
+	for slot in range(next.size()):
+		_footer_requested[slot] = next[slot] != -1
+	_sync_footer_keys()
+	return true
+
+
+func set_footer_input_enabled(enabled: bool) -> void:
+	for slot: FooterSlot in [FooterSlot.LEFT, FooterSlot.RIGHT, FooterSlot.MIDDLE]:
+		_footer(slot).mouse_filter = Control.MOUSE_FILTER_STOP if enabled else Control.MOUSE_FILTER_IGNORE
+
+
+func _dispatch_footer_key(slot: FooterSlot) -> void:
+	if not footer_available(slot) or not _footer_handler.is_valid():
+		return
+	match slot:
+		FooterSlot.LEFT:
+			_footer_handler.call("Enter")
+		FooterSlot.RIGHT:
+			_footer_handler.call("Escape")
+		FooterSlot.MIDDLE:
+			_footer_handler.call("0")
 
 
 ## Menu_win_Box4_DrawWindow:31–36、57–77；Box2 由确认框自己处理按键。
@@ -250,14 +303,9 @@ func set_footer_selected(slot: FooterSlot, value: bool) -> void:
 	_footer(slot).set_selected(value)
 
 
-func set_footer_interactive(slot: FooterSlot, value: bool) -> void:
-	var filter := Control.MOUSE_FILTER_IGNORE
-	if value:
-		filter = Control.MOUSE_FILTER_STOP
-	_footer(slot).mouse_filter = filter
-
-
 func _on_footer_gui_input(event: InputEvent, slot: int) -> void:
+	if event.is_pressed() and not footer_available(slot):
+		return
 	footer_input.emit(slot, event)
 	if event is InputEventMouseButton:
 		if event.button_index != MOUSE_BUTTON_LEFT or event.device == InputEvent.DEVICE_ID_EMULATION:
@@ -421,7 +469,7 @@ func set_footer_content(node: CanvasItem) -> void:
 
 
 ## 正文与页脚命中区共用容器时，只将正文子节点交给内框裁剪。
-func set_body_children(container: Control, footer: Array[Node]) -> void:
+func set_body_children(container: Control, footer: Array[Node] = []) -> void:
 	for child: CanvasItem in container.get_children():
 		if child in footer:
 			set_footer_content(child)

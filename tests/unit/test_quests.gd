@@ -12,6 +12,15 @@ const UI_THEME = preload("res://engine/ui/native_label/ui_theme.tres")
 const PixelBorder = preload("res://engine/ui/pixel_border/pixel_border.gd")
 
 
+func _mount_menu() -> Control:
+	# 窗口管理器会把遮罩挂在菜单同级，和菜单一起释放。
+	var host := Control.new()
+	add_child_autofree(host)
+	var menu: Control = MenuScene.instantiate()
+	host.add_child(menu)
+	return menu
+
+
 func _native_chain() -> QuestTable:
 	var table := QuestTable.new()
 	for id in [6, 7, 9]:
@@ -137,8 +146,7 @@ func test_main_quest_title_renders_same_pixels_in_list_and_detail() -> void:
 
 
 func test_quest_windows_reuse_pixel_border_without_changing_navigation() -> void:
-	var menu: Control = MenuScene.instantiate()
-	add_child_autofree(menu)
+	var menu := _mount_menu()
 	var progress := Story.initial_progress(0, 4)
 	menu.bind(menu_fixture_story(progress), AssetCatalog.load_gameplay_catalog(),
 		AssetCatalog.text_message("evt/evtlist.fxt", 0))
@@ -167,8 +175,7 @@ func test_quest_windows_reuse_pixel_border_without_changing_navigation() -> void
 
 
 func test_main_quest_pages_preserve_goals_and_fit_real_detail_layout() -> void:
-	var menu: Control = MenuScene.instantiate()
-	add_child_autofree(menu)
+	var menu := _mount_menu()
 	var progress := Story.initial_progress(0, 4)
 	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
 	var quantified: Array[int] = []
@@ -222,8 +229,7 @@ func test_main_quest_pages_preserve_goals_and_fit_real_detail_layout() -> void:
 
 
 func test_menu_slot_conditions_use_native_monster_material_and_progress_counts() -> void:
-	var menu: Control = MenuScene.instantiate()
-	add_child_autofree(menu)
+	var menu := _mount_menu()
 	var progress := Story.initial_progress(0, 4)
 	progress.quests = QuestLog.empty_dict()
 	var log := QuestLog.new(progress.quests)
@@ -313,8 +319,7 @@ func test_menu_quest_abandon_commits_live_state_and_allows_npc_reaccept() -> voi
 		var story := Story.new(null, Story.initial_progress(0, 2), StoryBattle)
 		story.progress["guildCode"] = 97
 		story.quest_log().accept(table, 0, context)
-		var menu: Control = MenuScene.instantiate()
-		add_child_autofree(menu)
+		var menu := _mount_menu()
 		menu.bind(story, catalog, AssetCatalog.load_text("evt/evtlist.fxt"))
 		assert_true(is_same(menu.story_runtime.progress, story.progress))
 		assert_true(menu._pages.quest.discard_quest(0))
@@ -344,8 +349,7 @@ func test_invalid_quest_abandon_keeps_the_task() -> void:
 	live["quests"] = QuestLog.empty_dict()
 	QuestLog.new(live.quests).accept(AssetCatalog.load_quest_table(), 0)
 	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
-	var menu: Control = MenuScene.instantiate()
-	add_child_autofree(menu)
+	var menu := _mount_menu()
 	menu.bind(menu_fixture_story(live), catalog, AssetCatalog.load_text("evt/evtlist.fxt"))
 	assert_false(menu._pages.quest.discard_quest(42), "未接取的任务不能放弃")
 	assert_true(QuestLog.new(live.quests).is_active(0), "业务拒绝不改变其他任务")
@@ -441,29 +445,31 @@ func test_native_quest_footer_in_detail_and_acceptance() -> void:
 		var log := QuestLog.new()
 		for active in [false, true]:
 			var detail: FieldQuestDetail = Scene.instantiate()
-			add_child_autofree(detail)
+			var viewport := SubViewport.new()
+			viewport.size = Vector2i(400, 240)
+			add_child_autofree(viewport)
+			viewport.add_child(detail)
 			if active:
 				assert_true(log.accept(table, 6, context))
 			assert_true(detail.present(assets, table, log, 6, context))
 			var window := detail.window
 			window.advance_transition(1.0)
 			assert_eq(detail._page_count, 1 if active else 2)
-			for key in [["%AcceptHit", Transition.FooterSlot.LEFT], ["%BackHit", Transition.FooterSlot.RIGHT]]:
-				var button: Button = detail.get_node(key[0])
-				assert_true(window.footer_available(key[1]))
-				assert_true(button.is_visible_in_tree())
-				assert_eq(Rect2i(button.get_global_rect()), window.footer_rect(key[1]))
+			for slot in [Transition.FooterSlot.LEFT, Transition.FooterSlot.RIGHT]:
+				assert_true(window.footer_available(slot))
 			if not active:
 				detail.handle_key("ArrowRight")
-				detail.get_node("%AcceptHit").pressed.emit()
+				_tap_footer(window, Transition.FooterSlot.LEFT)
 				var prompt := detail.get_node("Confirm")
 				prompt.window.advance_transition(1.0)
 				assert_eq(detail._layer, detail.LAYER_CONFIRM)
 				assert_true(window.footer_available(Transition.FooterSlot.LEFT))
 				assert_true(window.footer_available(Transition.FooterSlot.RIGHT))
-				detail.handle_key("Escape")
+				_tap_footer(window, Transition.FooterSlot.RIGHT)
+				assert_true(prompt.window.is_transitioning())
+				assert_eq(detail._layer, detail.LAYER_CONFIRM)
 				prompt.window.advance_transition(1.0)
 				assert_eq(detail._layer, detail.LAYER_DETAIL)
-			detail.get_node("%BackHit").pressed.emit()
+			_tap_footer(window, Transition.FooterSlot.RIGHT)
 			window.advance_transition(1.0)
 			assert_false(detail.visible)

@@ -97,6 +97,64 @@ func test_shop_switches_only_after_the_previous_window_closes() -> void:
 	assert_true(page.window.is_transitioning(), "买卖窗口关闭后列表重新展开")
 
 
+func _mounted_list(scene: String) -> Control:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(400, 240)
+	add_child_autofree(viewport)
+	var page: Control = load(scene).instantiate()
+	viewport.add_child(page)
+	return page
+
+
+func test_shop_list_footer_opens_selection_and_closes_after_return() -> void:
+	for mode in [0, 1]:
+		var page := _mounted_list(PAGES[2])
+		var window: Control = page.window
+		var goods: Control = page.get_node("Goods")
+		watch_signals(page)
+		page.present(ShopStory.new(148 if mode == 0 else 97), AssetCatalog, mode, mode)
+		window.advance_transition(1.0)
+		await get_tree().process_frame
+		_tap_footer(window, window.FooterSlot.LEFT, mode == 1)
+		assert_true(window.is_transitioning(), "OK 应触发列表收起")
+		window.advance_transition(1.0)
+		await get_tree().process_frame
+		assert_true(goods.visible, "OK 应打开当前选中的买卖页")
+		if not goods.visible:
+			continue
+		assert_eq(goods.mode, mode)
+		goods.window.advance_transition(1.0)
+		for slot in [window.FooterSlot.LEFT, window.FooterSlot.RIGHT]:
+			assert_false(goods.window.footer_available(slot))
+		goods.handle_key("Escape")
+		goods.window.advance_transition(1.0)
+		window.advance_transition(1.0)
+		await get_tree().process_frame
+		_tap_footer(window, window.FooterSlot.RIGHT, mode == 0)
+		window.advance_transition(1.0)
+		await get_tree().process_frame
+		assert_signal_emit_count(page, "closed", 1)
+
+
+func test_guild_list_footer_dispatches_once_after_reopening() -> void:
+	var page := _mounted_list(PAGES[1])
+	var window: Control = page.window
+	watch_signals(page)
+	page.present(AssetCatalog)
+	window.advance_transition(1.0)
+	await get_tree().process_frame
+	_tap_footer(window, window.FooterSlot.RIGHT, false)
+	window.advance_transition(1.0)
+	await get_tree().process_frame
+	assert_signal_emit_count(page, "closed", 1)
+	page.present(AssetCatalog, 1)
+	window.advance_transition(1.0)
+	await get_tree().process_frame
+	_tap_footer(window, window.FooterSlot.LEFT, true)
+	assert_signal_emit_count(page, "selected", 1)
+	assert_signal_emitted_with_parameters(page, "selected", [page.ACTIONS[1]])
+
+
 func test_food_request_waits_for_shop_close() -> void:
 	var page: Control = load(PAGES[2]).instantiate()
 	add_child_autofree(page)
@@ -225,7 +283,8 @@ func test_monster_work_pages_clip_body_without_clipping_footer() -> void:
 		var window: Control = page.window
 		var clip: Control = window.get_node("Bounds/Content")
 		assert_not_null(clip.get_node_or_null("Layout/MonsterGrid"))
-		assert_false(clip.is_ancestor_of(page.result_footer))
+		for slot in [window.FooterSlot.LEFT, window.FooterSlot.MIDDLE, window.FooterSlot.RIGHT]:
+			assert_false(clip.get_global_rect().has_point(Vector2(window.footer_rect(slot).get_center())))
 		window.open_window()
 		var player: AnimationPlayer = window.get_node("AnimationPlayer")
 		player.advance(0.075)

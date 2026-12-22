@@ -39,8 +39,7 @@ func _text(id: int) -> String:
 func configure(catalog: Object) -> bool:
 	_catalog = catalog
 	var icons: Texture2D = catalog.load_window_frame(7)
-	if icons == null or not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) or \
-			not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK):
+	if icons == null or not $Frame.configure_footer_options(catalog, [Footer.Glyph.OK, Footer.Glyph.BACK]):
 		last_error = "Unknown-island interface sprites are unavailable."
 		push_error(last_error)
 		return false
@@ -113,8 +112,6 @@ func present(paint: Dictionary) -> void:
 	if int(my.get("visits", -1)) >= 0:
 		visits_text = _text(Msg.Id.ISLAND_VISITS_COUNT) % int(my.get("visits", -1))
 	_total_visits.text = visits_text
-	$Frame.set_footer_visible(WindowTransition.FooterSlot.LEFT, true)
-	$Frame.set_footer_visible(WindowTransition.FooterSlot.RIGHT, true)
 
 
 ## 未拿到的数值画 `--`（原生没有「未知」形态，但服务确实可能还没有快照）。

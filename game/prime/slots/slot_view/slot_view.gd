@@ -90,9 +90,7 @@ func configure(catalog: Object) -> bool:
 			last_error = "Prime slot sprites are unavailable."
 			push_error(last_error)
 			return false
-	if not $Window.configure_footer(catalog, WindowTransition.FooterSlot.LEFT, WindowFooter.Glyph.OK) or \
-			not $Window.configure_footer(catalog, WindowTransition.FooterSlot.RIGHT, WindowFooter.Glyph.BACK) or \
-			not $Window.configure_footer(catalog, WindowTransition.FooterSlot.MIDDLE, WindowFooter.Glyph.DELETE):
+	if not $Window.configure_footer_options(catalog, []):
 		last_error = "Prime slot sprites are unavailable."
 		push_error(last_error)
 		return false
@@ -156,12 +154,13 @@ func present(paint: Dictionary) -> void:
 		if selected != _last_selected:
 			_last_selected = selected
 			_slot_details[selected].play_bounce()
-	$Window.set_footer_visible(WindowTransition.FooterSlot.LEFT, details_visible)
-	$Window.set_footer_visible(WindowTransition.FooterSlot.RIGHT, details_visible)
-	$Window.set_footer_visible(WindowTransition.FooterSlot.MIDDLE, saving and details_visible and paint.save_slots[paint.save_slot_selected])
-	for slot: WindowTransition.FooterSlot in [WindowTransition.FooterSlot.LEFT,
-			WindowTransition.FooterSlot.RIGHT, WindowTransition.FooterSlot.MIDDLE]:
-		$Window.set_footer_interactive(slot, interactive)
+	var options: Array[WindowFooter.Glyph] = []
+	if details_visible:
+		options.assign([WindowFooter.Glyph.OK, WindowFooter.Glyph.BACK])
+		if saving and paint.save_slots[paint.save_slot_selected]:
+			options.append(WindowFooter.Glyph.DELETE)
+	$Window.set_footer_options(options)
+	$Window.set_footer_input_enabled(interactive)
 
 
 func _release_portraits() -> void:

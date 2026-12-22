@@ -35,8 +35,7 @@ func configure(catalog: Object) -> bool:
 	# RegionButtons 统一给，这里把整棵子树切成只画不接输入。
 	$Mastery.call("ignore_input")
 	var frame: Control = $Mastery.presentation_window()
-	if not frame.configure_footer(catalog, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) or \
-			not frame.configure_footer(catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK):
+	if not frame.configure_footer_options(catalog, [Footer.Glyph.OK, Footer.Glyph.BACK]):
 		last_error = "Market attribute footer sprites are unavailable."
 		push_error(last_error)
 		return false
@@ -79,5 +78,3 @@ func present(paint: Dictionary) -> void:
 		_shown_attr = attr
 		mastery.call("select", attr)
 	mastery.window.present_player_phase(state)
-	mastery.window.set_footer_visible(WindowTransition.FooterSlot.LEFT, true)
-	mastery.window.set_footer_visible(WindowTransition.FooterSlot.RIGHT, true)

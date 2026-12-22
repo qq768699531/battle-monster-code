@@ -43,8 +43,7 @@ func _ready() -> void:
 	_bind_touch(handle_key)
 	_touch_style = touch.Style.ARROWS_BACK
 	window.set_content(body)
-	var footer: Array[Node] = []
-	window.set_body_children(body, footer)
+	window.set_body_children(body)
 	_desc_scroll = ScrollText.instantiate()
 	%Detail/DescClip.add_child(_desc_scroll)
 	%Grid.focused.connect(_on_slot_focused)

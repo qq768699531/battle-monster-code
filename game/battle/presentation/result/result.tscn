@@ -71,8 +71,6 @@ region = Rect2(0, 0, 87, 28)
 atlas = SubResource("Atlas_icons")
 region = Rect2(26, 0, 14, 7)
 
-[sub_resource type="StyleBoxEmpty" id="Empty"]
-
 [node name="Result" type="Control" unique_id=945892116]
 visible = false
 layout_mode = 3
@@ -753,18 +751,5 @@ offset_left = 286.0
 offset_top = 160.0
 offset_right = 299.0
 offset_bottom = 212.0
-
-[node name="Confirm" type="Button" parent="Body" unique_id=2002073494]
-unique_name_in_owner = true
-layout_mode = 0
-offset_left = 90.0
-offset_top = 225.0
-offset_right = 132.0
-offset_bottom = 237.0
-focus_mode = 0
-theme_override_styles/normal = SubResource("Empty")
-theme_override_styles/pressed = SubResource("Empty")
-theme_override_styles/hover = SubResource("Empty")
-theme_override_styles/focus = SubResource("Empty")
 
 [connection signal="transition_finished" from="Window" to="." method="_transition_finished"]

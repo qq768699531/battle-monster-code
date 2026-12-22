@@ -3,7 +3,6 @@ extends Node2D
 
 const UI = preload("res://game/prime/ui/layout/layout.gd")
 const C = preload("res://game/prime/data/runtime_constants/runtime_constants.gd")
-const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
 const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
 signal navigation_key(key: String)
 var _catalog: Object
@@ -29,12 +28,10 @@ func _ready() -> void:
 func configure(catalog: Object) -> bool:
 	_catalog = catalog
 	if not _page_number.configure(catalog) or not _previous.configure(catalog) or \
-			not _next.configure(catalog) or not window.configure_footer(
-				catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK):
+			not _next.configure(catalog) or not window.configure_footer_options(catalog, [Footer.Glyph.BACK]):
 		last_error = "Prime page navigation sprites are unavailable."
 		push_error(last_error)
 		return false
-	window.set_footer_visible(WindowTransition.FooterSlot.RIGHT, true)
 	return true
 
 

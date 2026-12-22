@@ -2,7 +2,7 @@ extends Control
 const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
 const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
 
-@onready var window: Control = $Window
+@onready var window: WindowTransition = $Window
 @onready var _body: Control = $Body
 @onready var _rows: Array[Control] = [$Body/Row0, $Body/Row1, $Body/Row2, $Body/Row3]
 @onready var _item_rows: Array[Control] = [$Body/Item0, $Body/Item1, $Body/Item2]
@@ -48,11 +48,12 @@ const HIGHLIGHT := Color("#fccf45")
 
 var settlement: RefCounted
 var scroll := 0
+## EFC_mainTouchSTYLE：任务和战斗结算仅发奖、掉落阶段有 OK，开合由窗口控制。
 var stage := "closed":
 	set(value):
 		stage = value
-		if is_node_ready():
-			_sync_confirm()
+		if value == "closed" and is_node_ready():
+			window.set_footer_options([])
 
 var _presentation: RefCounted
 var _progress: Dictionary = {}
@@ -74,21 +75,9 @@ var progress_frame := 0.0:
 
 func _ready() -> void:
 	window.set_content(_body)
-	var footer: Array[Node] = [
-		%Confirm,
-	]
-	window.set_body_children(_body, footer)
-	_sync_confirm()
+	window.set_body_children(_body)
 	for row: Control in _item_rows:
 		row.get_node("Icon").set_anchors_preset(Control.PRESET_TOP_LEFT)
-	%Confirm.pressed.connect(_on_confirm_pressed)
-
-
-## EFC_mainTouchSTYLE：任务和战斗结算只有子状态 1、2 带 0x800（OK），均不带 BACK。
-func _sync_confirm() -> void:
-	var enabled := stage in ["gain", "items"]
-	window.set_footer_visible(WindowTransition.FooterSlot.LEFT, enabled)
-	%Confirm.visible = enabled
 
 
 func reset() -> void:
@@ -110,7 +99,7 @@ func open(model: RefCounted, presentation: RefCounted, progress: Dictionary,
 	progress_player.stop()
 	_sampled_frame = 0
 	window.set_title( presentation.message(title_id))
-	if not window.configure_footer(presentation.assets, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK):
+	if not window.configure_footer_options(presentation.assets, [Footer.Glyph.OK], handle_key):
 		push_error("Battle result footer sprites are unavailable.")
 		return false
 	show()
@@ -159,12 +148,6 @@ func _settlement_step(fast: bool) -> void:
 	_render()
 	if bool(response.done):
 		stage = "items"
-
-
-## 原生 `Battle_Win_mPaint` 在窗口左下角放的 OK 页脚只是提示，触摸区在 `EFC_mainTouchSET`
-## 里注册的 key −5；这里给同一块矩形加一个透明按钮，点它就等于按确认。
-func _on_confirm_pressed() -> void:
-	handle_key("Enter")
 
 
 ## 原生 `Battle_Win_mKeyPressed`：子状态 1 的确认把剩余量一次发完，子状态 2 的确认离开战斗。
