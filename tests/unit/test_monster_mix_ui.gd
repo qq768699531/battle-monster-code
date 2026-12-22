@@ -102,14 +102,32 @@ func test_mix_rechecks_money_after_animation() -> void:
 	assert_signal_not_emitted(view, "completed")
 
 
+func test_missing_stone_does_not_commit_candidate() -> void:
+	var view := _view()
+	view._select_monster(0)
+	view._select_monster(1)
+	view.stone_index = 4
+	view.sub_state = view.Phase.RUNNING
+	view._story.progress.inventory.clear()
+	var before: Dictionary = view._story.progress.duplicate(true)
+	watch_signals(view)
+	view._run_finished(&"run")
+	assert_push_error("合成石扣除失败")
+	assert_eq(view._story.progress, before)
+	assert_signal_not_emitted(view, "completed")
+
+
 func test_resolve_consumes_both_parents() -> void:
 	var view := _view()
 	view._story.progress.parameter.moneyBalance = 200
+	view._story.progress.inventory = {"0007004": 2}
+	view.stone_index = 4
 	var before: int = view._story.progress["monsters"].size()
 	view._select_monster(0)
 	view._select_monster(1)
 	view._resolve()
 	assert_eq(view._story.progress.parameter.moneyBalance, 0)
+	assert_eq(view._story.progress.inventory, {"0007004": 1})
 	assert_eq(view._story.progress["monsters"].size(), before - 1,
 		"合成消耗两只原精灵，只新增一只结果")
 
