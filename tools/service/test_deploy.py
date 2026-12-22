@@ -40,16 +40,8 @@ class ConfigTests(unittest.TestCase):
             self.assertEqual((config["target"], config["ssh_port"], config["port"]),
                              ("root@example.com", 2222, 18765))
 
-    def test_legacy_config_fallback_and_new_config_precedence(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            current, legacy = root / "new.env", root / "old.env"
-            legacy.write_text("BM_API_SSH=root@old.example.com\n", encoding="utf-8")
-            with mock.patch.object(deploy, "CONFIG_FILE", current), \
-                    mock.patch.object(deploy, "LEGACY_CONFIG_FILE", legacy):
-                self.assertEqual(deploy.load_config(current, {})["target"], "root@old.example.com")
-                current.write_text("BM_API_SSH=root@new.example.com\n", encoding="utf-8")
-                self.assertEqual(deploy.load_config(current, {})["target"], "root@new.example.com")
+    def test_default_config_is_beside_deploy_script(self):
+        self.assertEqual(deploy.CONFIG_FILE, Path(deploy.__file__).resolve().with_name(".env"))
 
     @mock.patch.dict("os.environ", {"BM_API_SSH": "root@example.com"}, clear=True)
     def test_config_defaults_to_process_environment(self):

@@ -16,7 +16,6 @@ from pathlib import Path
 
 DIRECTORY = Path(__file__).resolve().parent
 CONFIG_FILE = DIRECTORY / ".env"
-LEGACY_CONFIG_FILE = DIRECTORY.parent / "local_service" / ".env"
 SERVICE_FILES = (
     "service_common.py",
     "service_mail.py",
@@ -32,8 +31,6 @@ SERVICE_FILES = (
 
 def load_config(path: Path = CONFIG_FILE, environ: dict[str, str] | None = None) -> dict:
     values: dict[str, str] = {}
-    if path == CONFIG_FILE and not path.is_file() and LEGACY_CONFIG_FILE.is_file():
-        path = LEGACY_CONFIG_FILE
     if path.is_file():
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             line = line.strip()
