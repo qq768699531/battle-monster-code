@@ -104,9 +104,9 @@ var item_target_open: bool:
 		return not item_target_item.is_empty()
 var item_actions_open := false
 var selected_item_action := 0
-## 二级选择窗锁定的道具（原生 `ItemData.item_action_record`）：进窗时快照一份，
-## 连按 OK 时一直用同一件，不会因为背包行位置变化而换成别的道具。
-var item_target_item: Dictionary = {}
+var item_target_item: Dictionary:
+	get:
+		return _pages.item_target.item if _pages.has("item_target") else {}
 var item_discard_open := false
 var item_discard_item: Dictionary = {}
 var item_discard_count := 1
@@ -117,7 +117,7 @@ var _item_discard_decision_pending := false
 var selected_party_member_index: int:
 	get:
 		if item_target_open:
-			return _pages.item_target._party.grid.cursor
+			return _pages.item_target.selected_index
 		return _pages.party.grid.cursor
 var party_navigation_open := false
 var party_actions_open := false
@@ -871,38 +871,7 @@ func use_selected_item() -> bool:
 		_render_content()
 		return false
 	if not Menu.item_needs_target(item):
-		# 原生第二层状态 5：`Ball_stdUseEx(0, 0, record)` —— 不选精灵，效果直接结算。
-		var direct_seed := randi()
-		var direct: Dictionary = Menu.use_item(story_runtime.progress, gameplay_catalog, int(item.id), -1,
-			direct_seed)
-		if direct.get("status") == RewardGrant.ItemStatus.ERROR:
-			return false
-		if not bool(direct.get("ok", false)):
-			notice = str(direct.get("error", _menu_text(Msg.Id.ITEM_UNUSABLE)))
-			_render_content()
-			return false
-		notice = ""
-		# 原生 `Ball_stdUseEx` 的返回码照样要拼 `common/msg.fxt`：忘却的咒语书（第 7 组 15）
-		# → 500「主人公能力值初始化.」／501「没有可初始化的主人公能力值.」；随机球／书、
-		# 经验窗口这类 `message_id()` 为 0 的返回码没有额外结果提示；随机球／书另推获得消息。
-		var direct_notice: String = ItemEffect.describe(int(direct.get("code", 0)),
-			item.get("detail_slots", []), func(id: int) -> String: return _menu_text(id))
-		if int(direct.get("code", 0)) == ItemEffect.Code.FAILED \
-				and not bool(direct.get("consumed", false)):
-			notice = direct_notice
-			_render_content()
-			return false
-		progress_changed.emit(story_runtime.progress)
-		item_applied.emit(direct)
-		notice = direct_notice
-		if int(direct.get("code", 0)) == ItemEffect.Code.MASTERY_SELECT:
-			# 原生 `Ball_stdUse`：扣一件后 `SetNext(CHARACTER_SELECT_17, preferred_mastery_index)`；
-			# 页面由宿主开，本页不再 _render_content（宿主会关菜单）。
-			party_navigation_open = false
-			mastery_change_requested.emit()
-			return true
-		_render_content()
-		return true
+		return _apply_item_use(item, -1)
 	var monsters: Variant = SaveData.monsters(story_runtime.progress)
 	if not monsters is Array or monsters.is_empty():
 		notice = "当前没有可选择的精灵。"
@@ -914,8 +883,7 @@ func use_selected_item() -> bool:
 
 ## 使用和合成共用选择流程。先收起菜单并填好正文，再交给窗口播放开场。
 func begin_item_target(item: Dictionary) -> void:
-	_pages.item_target._party.begin_selection(0)
-	item_target_item = item.duplicate(true)
+	_pages.item_target.begin_selection(item)
 	party_navigation_open = true
 	party_actions_open = false
 	notice = ""
@@ -1092,7 +1060,6 @@ func _confirm_item_mix() -> bool:
 
 func _leave_item_target() -> void:
 	party_navigation_open = false
-	item_target_item = {}
 	_pages.item_target.close_target()
 
 
@@ -1134,37 +1101,43 @@ func use_selected_item_on_target() -> bool:
 	if not monsters is Array or selected_party_member_index < 0 or \
 			selected_party_member_index >= monsters.size():
 		return false
-	var member_index := selected_party_member_index
-	var random_seed := randi()
-	var result := Menu.use_item(story_runtime.progress, gameplay_catalog, int(item.id), member_index,
-		random_seed)
+	return _apply_item_use(item, selected_party_member_index)
+
+
+## 原生 Ball_stdUseEx：状态 5 直接使用，状态 9 连续选择。直接使用只有 FAILED
+## 且未扣道具才中止，选目标时所有未消耗结果都停在选择窗。换流派由宿主关菜单。
+func _apply_item_use(item: Dictionary, member_index: int) -> bool:
+	var direct := member_index < 0
+	var result := Menu.use_item(story_runtime.progress, gameplay_catalog, int(item.id),
+		member_index, randi())
 	if result.get("status") == RewardGrant.ItemStatus.ERROR:
 		return false
 	if not result.get("ok", false):
-		notice = str(result.get("error", "道具使用失败"))
+		var fallback := _menu_text(Msg.Id.ITEM_UNUSABLE) if direct else "道具使用失败"
+		notice = str(result.get("error", fallback))
 		_render_content()
 		return false
-	# 原生 `Ball_stdUseEx` 用返回码选 `common/msg.fxt`。
 	var code := int(result.get("code", 0))
-	# 原生无提示的返回码（随机球／书、经验窗口、换流派等）保持静默，不再补占位文案。
-	if not bool(result.get("consumed", false)):
-		# 原生这几支返回码不扣道具（HP 已满／没有可治疗的异常状态……），停在选目标。
-		notice = ItemEffect.describe(code, item.get("detail_slots", []),
-			func(id: int) -> String: return _menu_text(id))
+	var message := ItemEffect.describe(code, item.get("detail_slots", []),
+		func(id: int) -> String: return _menu_text(id))
+	if not result.get("consumed", false) and (not direct or code == ItemEffect.Code.FAILED):
+		notice = message
 		_render_content()
 		return false
+	if direct:
+		notice = ""
 	progress_changed.emit(story_runtime.progress)
 	item_applied.emit(result)
-	notice = ItemEffect.describe(code, item.get("detail_slots", []),
-		func(id: int) -> String: return _menu_text(id))
-	# 原生 `Menu_Item_mKeyPressed` 的 quest_layer 9 按 OK 只调 `Ball_stdUseEx`，不改 layer：
-	# 二级窗保持打开，可连续对同一／其他精灵使用；只有 CLR 才走关窗回背包。
-	_render_content()
+	notice = message
 	if code == ItemEffect.Code.MASTERY_SELECT:
-		# 该分支由宿主关菜单并切流派页，不属于可连续使用的情形。
-		_leave_item_target()
-		_render_content()
+		if direct:
+			party_navigation_open = false
+		else:
+			_leave_item_target()
+			_render_content()
 		mastery_change_requested.emit()
+	else:
+		_render_content()
 	return true
 
 

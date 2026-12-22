@@ -21,6 +21,18 @@ var host: Control
 @onready var _actions: Control = $Body/Party/ActionAnchor/Actions
 
 
+## 原生 ItemData.item_action_record：连续使用时锁定道具，背包换行不改变目标。
+var item: Dictionary = {}
+var selected_index: int:
+	get:
+		return _party.grid.cursor
+
+
+func begin_selection(selected: Dictionary) -> void:
+	item = selected.duplicate(true)
+	_party.begin_selection(0)
+
+
 func _ready() -> void:
 	window.set_content($Body)
 	host = get_parent()
@@ -41,6 +53,7 @@ func open_target() -> void:
 
 ## 取消或结算后调用；关窗动画结束时才隐藏并交还菜单窗框。
 func close_target() -> void:
+	item = {}
 	window.close_window()
 
 
