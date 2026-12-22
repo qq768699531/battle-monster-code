@@ -75,12 +75,15 @@ func before_each() -> void:
 	add_child_autofree(_window)
 
 
-func test_open_shows_the_window_and_labels_the_footers() -> void:
+func test_normal_map_has_ok_and_back_only_after_opening() -> void:
 	var map_id := int(WorldMapData.nodes.keys()[0])
 	assert_true(_window.open(AssetCatalog, WorldMapData, map_id, {}, {}), "世界地图窗能打开")
 	assert_true(_window.visible, "打开后窗口要露出来")
-	assert_not_null(_window.get_node("Window/Bounds/FooterLeft/Accept/Icon").texture, "页脚 OK 图标已标")
-	assert_not_null(_window.get_node("Window/Bounds/FooterRight/Back/Icon").texture, "页脚 BACK 图标已标")
+	for slot in [WindowTransition.FooterSlot.LEFT, WindowTransition.FooterSlot.RIGHT]:
+		assert_false(_window.window.footer_available(slot))
+	_window.window.advance_transition(0.3)
+	for slot in [WindowTransition.FooterSlot.LEFT, WindowTransition.FooterSlot.RIGHT]:
+		assert_true(_window.window.footer_available(slot))
 
 
 func test_common_footer_buttons_receive_mouse_input() -> void:

@@ -60,6 +60,31 @@ func test_native_quest_second_prerequisite() -> void:
 		assert_eq(log.offered(table, 2, context), 6)
 
 
+## D011。Qst_stdQuest 同时检查两个前置，条件只对各自指向的任务生效。
+func test_native_quest_combined_prerequisites() -> void:
+	var table := _native_chain()
+	table.record(6).merge({"prereq_kind": 1, "prereq_quest": 5,
+		"prereq2_kind": 2, "prereq2_quest": 55}, true)
+	for id in [5, 55]:
+		var record := table.record(9).duplicate()
+		record.id = id
+		table.entries.append(record)
+	var context := {"guild_code": 99, "event_id": 0}
+	# 0 未接，1 进行中，2 已完成。任务 9 的完成位不能替代任一前置。
+	for first in 3:
+		for second in 3:
+			var log := QuestLog.new()
+			assert_true(log.accept(table, 9))
+			assert_true(log.complete(9))
+			for pair in [[5, first], [55, second]]:
+				if pair[1] > 0:
+					assert_true(log.accept(table, pair[0]))
+				if pair[1] == 2:
+					assert_true(log.complete(pair[0]))
+			assert_eq(log.offered(table, 2, context), 6 if first > 0 and second == 2 else -1,
+				"前置任务状态 %d、%d" % [first, second])
+
+
 func test_native_quest_guild_slot_and_completion_bits() -> void:
 	var table := _native_chain()
 	var log := QuestLog.new()
@@ -394,3 +419,51 @@ func test_missing_quest_table_provider_is_reported() -> void:
 	assert_null(catalog.load_quest_table(), "缺少提供者时不返回伪造任务表")
 	assert_push_error("Quest set provider must implement load_table()")
 	catalog.free()
+
+
+class DetailAssets extends Node:
+	func load_sprite(_id: String) -> AtlasTexture:
+		return AtlasTexture.new()
+
+	func text_message(_source: String, _id: int) -> String:
+		return "A\tB\tC"
+
+
+## EFC_mainTouchSTYLE:68–75。公会、支线任务层 0 和层 2 都返回 4131，接受后不因选项减少而丢 OK。
+func test_native_quest_footer_in_detail_and_acceptance() -> void:
+	const Transition = preload("res://engine/ui/window_transition/window_transition.gd")
+	const Scene = preload("res://game/field/quests/quest_detail/quest_detail.tscn")
+	var assets := DetailAssets.new()
+	add_child_autofree(assets)
+	var table := _native_chain()
+	table.record(6).merge({"reward_experience": 0, "reward_money": 0, "reward_item": 0})
+	for context in [QuestLog.CONTEXT_GUILD, QuestLog.CONTEXT_NPC]:
+		var log := QuestLog.new()
+		for active in [false, true]:
+			var detail: FieldQuestDetail = Scene.instantiate()
+			add_child_autofree(detail)
+			if active:
+				assert_true(log.accept(table, 6, context))
+			assert_true(detail.present(assets, table, log, 6, context))
+			var window := detail.window
+			window.advance_transition(1.0)
+			assert_eq(detail._page_count, 1 if active else 2)
+			for key in [["%AcceptHit", Transition.FooterSlot.LEFT], ["%BackHit", Transition.FooterSlot.RIGHT]]:
+				var button: Button = detail.get_node(key[0])
+				assert_true(window.footer_available(key[1]))
+				assert_true(button.is_visible_in_tree())
+				assert_eq(Rect2i(button.get_global_rect()), window.footer_rect(key[1]))
+			if not active:
+				detail.handle_key("ArrowRight")
+				detail.get_node("%AcceptHit").pressed.emit()
+				var prompt := detail.get_node("Confirm")
+				prompt.window.advance_transition(1.0)
+				assert_eq(detail._layer, detail.LAYER_CONFIRM)
+				assert_true(window.footer_available(Transition.FooterSlot.LEFT))
+				assert_true(window.footer_available(Transition.FooterSlot.RIGHT))
+				detail.handle_key("Escape")
+				prompt.window.advance_transition(1.0)
+				assert_eq(detail._layer, detail.LAYER_DETAIL)
+			detail.get_node("%BackHit").pressed.emit()
+			window.advance_transition(1.0)
+			assert_false(detail.visible)

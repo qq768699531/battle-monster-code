@@ -139,6 +139,9 @@ func _ready() -> void:
 		%AcceptHit, %BackHit,
 	]
 	window.set_body_children(body, footer)
+	# FooterContent 已经位于窗底上方 15 像素，不能再叠加正文内原有的底部偏移。
+	%AcceptHit.position.y = 0
+	%BackHit.position.y = 0
 	window.transition_finished.connect(_transition_finished)
 	%MapButton.pressed.connect(_on_page_pressed.bind(PAGE_MAP))
 	%ActionButton.pressed.connect(_on_page_pressed.bind(PAGE_ACTION))

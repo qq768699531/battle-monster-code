@@ -273,6 +273,7 @@ func test_guild_quest_rank_notice_uses_pending_quest_requirement() -> void:
 
 
 func test_guild_quest_world_map_opens_and_returns_with_current_progress() -> void:
+	const Transition = preload("res://engine/ui/window_transition/window_transition.gd")
 	var field := _fixture_field()
 	add_child_autofree(field)
 	field._assets = AssetCatalog
@@ -299,6 +300,9 @@ func test_guild_quest_world_map_opens_and_returns_with_current_progress() -> voi
 	assert_eq(detail._world_map._canvas._enabled, {"10": true})
 	assert_eq(detail._world_map._canvas._passed, {"10": true})
 	detail._world_map.window.advance_transition(1.0)
+	# EFC_mainTouchSTYLE:68–75，任务详情的地图层为 4099，详情层为 4131。
+	assert_false(detail._world_map.window.footer_available(Transition.FooterSlot.LEFT))
+	assert_true(detail._world_map.window.footer_available(Transition.FooterSlot.RIGHT))
 	detail.handle_key("Escape")
 	detail._world_map.window.advance_transition(0.075)
 	assert_true(detail._world_map.visible, "地图收窗中途保持可见")
@@ -308,6 +312,9 @@ func test_guild_quest_world_map_opens_and_returns_with_current_progress() -> voi
 	assert_false(detail._world_map.visible, "返回后关闭世界地图")
 	assert_true(detail.body.visible, "返回后恢复任务正文")
 	assert_true(detail.window.is_transitioning(), "地图关窗完成后详情重开")
+	detail.window.advance_transition(1.0)
+	assert_true(detail.window.footer_available(Transition.FooterSlot.LEFT))
+	assert_true(detail.window.footer_available(Transition.FooterSlot.RIGHT))
 	field._free_guild_pages()
 	field.story.dispose()
 	field.story = null

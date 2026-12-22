@@ -48,7 +48,11 @@ const HIGHLIGHT := Color("#fccf45")
 
 var settlement: RefCounted
 var scroll := 0
-var stage := "closed"
+var stage := "closed":
+	set(value):
+		stage = value
+		if is_node_ready():
+			_sync_confirm()
 
 var _presentation: RefCounted
 var _progress: Dictionary = {}
@@ -74,9 +78,17 @@ func _ready() -> void:
 		%Confirm,
 	]
 	window.set_body_children(_body, footer)
+	_sync_confirm()
 	for row: Control in _item_rows:
 		row.get_node("Icon").set_anchors_preset(Control.PRESET_TOP_LEFT)
 	%Confirm.pressed.connect(_on_confirm_pressed)
+
+
+## EFC_mainTouchSTYLE：任务和战斗结算只有子状态 1、2 带 0x800（OK），均不带 BACK。
+func _sync_confirm() -> void:
+	var enabled := stage in ["gain", "items"]
+	window.set_footer_visible(WindowTransition.FooterSlot.LEFT, enabled)
+	%Confirm.visible = enabled
 
 
 func reset() -> void:
@@ -101,7 +113,6 @@ func open(model: RefCounted, presentation: RefCounted, progress: Dictionary,
 	if not window.configure_footer(presentation.assets, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK):
 		push_error("Battle result footer sprites are unavailable.")
 		return false
-	window.set_footer_visible(WindowTransition.FooterSlot.LEFT, true)
 	show()
 	_render()
 	stage = "opening"

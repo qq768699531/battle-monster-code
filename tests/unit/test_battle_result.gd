@@ -721,3 +721,64 @@ func test_native_defeat_confirmation() -> void:
 			assert_eq(view.phase, "position")
 			assert_true(outcomes.is_empty())
 		view.free()
+
+
+class ResultAssets extends Node:
+	func load_sprite(_id: String) -> AtlasTexture:
+		return AtlasTexture.new()
+
+	func text_message(_source: String, _id: int) -> String:
+		return "A"
+
+	func load_gameplay_catalog() -> GameplayData:
+		return GameplayData.new()
+
+
+## EFC_mainTouchSTYLE:78–82、189–196。CSWTCH.29[2,3] 和 [8,9] 去 0x400 后均为 0x1800。
+## Menu_win_Box_DrawKeyInfo:12–20、116–122 仅注册左侧 OK，发奖和掉落阶段均可确认。
+func test_native_result_footer_by_stage() -> void:
+	const Transition = preload("res://engine/ui/window_transition/window_transition.gd")
+	const Completion = preload("res://game/field/quests/quest_complete/quest_complete.tscn")
+	var assets := ResultAssets.new()
+	add_child_autofree(assets)
+	var table := QuestTable.new()
+	table.entries.append({"id": 46, "npc": 1, "goal_kind": 0, "goal_target": 1, "goal_count": 1,
+		"reward_experience": 10, "reward_money": 1, "reward_item": 0, "reward_item_count": 0})
+	for quest in [false, true]:
+		var progress := StoryRuntime.initial_progress(0, 2)
+		var container := Completion.instantiate() if quest else ResultScene.instantiate()
+		add_child_autofree(container)
+		var page: Control = container.view if quest else container
+		if quest:
+			var log := QuestLog.new()
+			assert_true(log.accept(table, 46))
+			assert_true(page.present_quest(assets, table, log, 46, progress))
+		else:
+			var settlement := ClockSettlement.new()
+			settlement.rows = [{"kind": "hero", "level": 1, "experience": 0, "experience_left": 10,
+				"threshold": 100, "flash": 0}]
+			assert_true(page.open(settlement, Presentation.new(assets), progress))
+		var window: Control = page.window
+		var confirm: Button = page.get_node("%Confirm")
+		watch_signals(page)
+		assert_eq(page.stage, "opening")
+		assert_false(window.footer_available(Transition.FooterSlot.LEFT))
+		assert_false(window.footer_available(Transition.FooterSlot.RIGHT))
+		assert_false(confirm.is_visible_in_tree())
+		window.advance_transition(1.0)
+		for expected in ["gain", "items"]:
+			assert_eq(page.stage, expected)
+			assert_true(window.footer_available(Transition.FooterSlot.LEFT))
+			assert_false(window.footer_available(Transition.FooterSlot.RIGHT))
+			assert_true(confirm.is_visible_in_tree())
+			assert_eq(Rect2i(confirm.get_global_rect()), window.footer_rect(Transition.FooterSlot.LEFT))
+			assert_signal_not_emitted(page, "finished")
+			if expected == "gain" and not quest:
+				page.progress_player.advance(1.0)
+			else:
+				confirm.pressed.emit()
+		assert_eq(page.stage, "closed")
+		assert_signal_emit_count(page, "finished", 1)
+		assert_false(window.footer_available(Transition.FooterSlot.LEFT))
+		assert_false(confirm.is_visible_in_tree())
+		page.reset()

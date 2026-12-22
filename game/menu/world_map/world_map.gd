@@ -77,7 +77,8 @@ func open(catalog: Object, data: Variant, map_id: int, enabled: Dictionary, pass
 			not window.configure_footer(catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK):
 		push_error("世界地图页脚图标缺失。")
 		return false
-	window.set_footer_visible(WindowTransition.FooterSlot.LEFT, true)
+	# EFC_mainTouchSTYLE:58–75，普通地图带 OK，任务定位地图 0x1003 仅带 BACK。
+	window.set_footer_visible(WindowTransition.FooterSlot.LEFT, quest_pages == null)
 	window.set_footer_visible(WindowTransition.FooterSlot.RIGHT, true)
 	_closing = false
 	_phase_player.stop()
