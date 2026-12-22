@@ -36,6 +36,38 @@ func _opened() -> Control:
 	return page
 
 
+func test_book_tab_changes_visible_rows_without_shrinking_the_bag() -> void:
+	for mode in [0, 1]:
+		var page: Control = ShopScene.instantiate()
+		add_child_autofree(page)
+		var story := FakeStory.new()
+		story.progress.inventory = {"2000": 1, "4000": 1}
+		story.progress.itemCapacity = [72, 72, 72, 72, 72, 72]
+		page.present(story, AssetCatalog, mode, 1)
+		page.window.advance_transition(0.3)
+		var grid: Control = page._typed_grid
+		# Field_Item_DrawList:274–290，装备三行，技能书两行，切回装备恢复三行。
+		for step in range(3):
+			if step > 0:
+				page.handle_key("ArrowRight")
+			var books := step == 1
+			assert_eq(page.group_code(), 3 if books else 1)
+			assert_eq(grid.first_index(), 0)
+			if mode == page.BUY:
+				assert_eq(page.capacity, 12 if books else 18)
+				continue
+			assert_eq(page.capacity, 72, "缩短可见列表不能缩减背包容量")
+			page.handle_key("ArrowDown")
+			page.handle_key("ArrowDown")
+			assert_eq(grid.cursor(), 6)
+			assert_eq(grid.first_index(), 0)
+			page.handle_key("ArrowDown")
+			assert_eq(grid.cursor(), 12)
+			assert_eq(grid.first_index(), 6 if books else 0, "第 13 格仅在技能书页触发滚动")
+			page.handle_key("Escape")
+		page.hide()
+
+
 func test_shop_page_opens_on_the_type_tabs() -> void:
 	var page: Control = await _opened()
 	var grid: Control = page.get_node("Window/Bounds/Content/Layout/Body/Grid")

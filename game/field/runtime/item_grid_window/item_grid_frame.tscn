@@ -14,11 +14,13 @@ mouse_filter = 2
 script = ExtResource("script")
 
 [node name="InfoStrip" type="ColorRect" parent="." unique_id=618975886]
-layout_mode = 0
+layout_mode = 1
 offset_left = 1.0
-offset_top = 99.0
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_top = -12.0
 offset_right = 211.0
-offset_bottom = 110.0
+offset_bottom = -1.0
 mouse_filter = 2
 color = Color(0.054902, 0.105882, 0.184314, 1)
 
@@ -27,16 +29,20 @@ layout_mode = 1
 border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 
 [node name="Count" parent="." unique_id=760588882 instance=ExtResource("number")]
-layout_mode = 0
+layout_mode = 1
 offset_left = 4.0
-offset_top = 101.0
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_top = -10.0
 offset_right = 104.0
-offset_bottom = 108.0
+offset_bottom = -3.0
 alignment = 0
 
 [node name="Money" parent="." unique_id=2131921944 instance=ExtResource("money")]
-layout_mode = 0
+layout_mode = 1
 offset_left = 117.0
-offset_top = 101.0
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_top = -10.0
 offset_right = 209.0
-offset_bottom = 108.0
+offset_bottom = -3.0

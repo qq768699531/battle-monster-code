@@ -4,12 +4,11 @@ extends "res://game/field/runtime/item_grid_window/item_grid_window.gd"
 ## `Field_Item_Buy_mPaint`／`Field_Item_Sell_mPaint` → `Field_Item_DrawList`。
 ## 窗口 `Menu_win_Box4_DrawWindow(228, 240, …, side 1, header 16)`，即 (86, 0)：
 ## - 标题 `msg 71/72`（购买，按 `shop_mode_code` 分道具／装备）、`msg 73/74`（出售）。
-## - 列表框 `Menu_Item_DrawList` 左上 `(窗x + 9, 窗y + 52)`、大小 `32 × 6 + 20 = 212` 宽、
+## - 内容区统一左移 1 像素，使 212 宽的列表和详情在 228 宽的窗口两边各留 8 像素。
+## - 列表框 `Menu_Item_DrawList` 左上 `(窗x + 8, 窗y + 52)`、大小 `32 × 6 + 20 = 212` 宽、
 ##   `32 × 行数 + 15` 高（`#196485` 1 px 圆角框 + 底部 11 px `#0E1B2F` 条）；6 列 × 32 步距，
 ##   格子左上 `(框x + 4 + 32c, 框y + 3 + 32r)`，格子 30×30。
-## - 详情面板 `(窗x + 9, 窗y + 144, 212, 59)`（原生 `Menu_Item_DrawInfoEtc`）。
-## - 价格牌 `Field_Item_Buy_DrawPrice` 60×9 在 `(窗x + 158, 210)`、
-##   `Field_Item_Sell_DrawPrice` 48×9 在 `(窗x + 170, 210)`，`#024562` 圆角底 + 金币图标。
+## - 详情面板底边固定在 223，技能书高 91，其余高 59。买卖价格牌与余额栏右边对齐。
 ## - 数量／确认框走 `Field_Item_DrawSelect`（`shop_select.tscn`）。
 ##
 ## 货架来源：买页的商品 id 全部来自 `Field_Item_Buy_SetList`（解包仓库生成、资源目录注入），
@@ -251,6 +250,7 @@ func _rebuild() -> void:
 	_owned = _inventory_counts()
 	quantity = 1
 	_records.clear()
+	_layout_group()
 	var map_id := _map_id()
 	var limit: int
 	if mode == BUY:
@@ -265,6 +265,19 @@ func _rebuild() -> void:
 	if _typed_grid.cursor() >= _records.size():
 		_typed_grid.set_cursor(maxi(0, _records.size() - 1))
 	_refresh()
+
+
+## Field_Item_DrawList:274–290、312–335。技能书让出一排给说明，价格和详情底边不动。
+func _layout_group() -> void:
+	var rows := 2 if group_code() == 3 else 3
+	if _typed_grid.rows == rows:
+		return
+	_typed_grid.set_rows(rows)
+	var delta_y: float = _typed_grid.slot_grid.size.y - _typed_grid.size.y
+	_typed_grid.size.y += delta_y
+	_list_frame.size.y += delta_y
+	_detail.position.y += delta_y
+	_detail.content_height -= delta_y
 
 
 ## 原生 `Field_Item_Buy_init` 一开始就 `SetList(0)`，即第一个档位；左右切档同
