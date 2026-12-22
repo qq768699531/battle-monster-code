@@ -1,23 +1,411 @@
 id	测试文件	测试函数	结果	备注
 C001	test_battle.gd	test_native_attack_and_skill_start_delay_on_target_selection	通过	—
+C002	test_battle.gd	test_native_guard_delay	通过	—
+C003	test_battle.gd	test_native_return_delay_on_failed_flee_and_empty_target_list	修复后通过	动作4失败和动作9无目标都消耗延迟，避免自动攻击及混乱行动抽取空表
+C004	test_native_damage.gd	test_native_item_delay	修复后通过	成功使用道具后行动值 250 修为 50
+C005	test_battle_result.gd	test_native_info_skips_delay	通过	—
 C006	test_battle.gd	test_native_capture_starts_with_hide_and_delay	通过	—
+C007	test_battle.gd	test_native_removed_actor_waits	修复后通过	空槽不再访问 statuses，返回未决策
+C008	test_battle.gd	test_native_enemy_choice_precedence	通过	—
+C009	test_battle.gd	test_native_enemy_choice_precedence	通过	—
+C010	test_battle.gd	test_native_enemy_choice_precedence	通过	—
+C011	test_battle.gd	test_native_enemy_choice_precedence	通过	—
 C012	test_battle.gd	test_native_manual_party_waits_for_command	通过	—
+C013	test_battle.gd	test_native_forced_party_attack	通过	—
+C014	test_battle.gd	test_native_opening_probability	通过	—
 C015	test_battle.gd	test_native_priority_collision_across_both_teams	通过	—
 C016	test_battle.gd	test_native_physical_hit_level_boundaries	修复后通过	共用命中边界组，修复石化目标未命中扣血
 C017	test_battle.gd	test_native_physical_hit_level_boundaries	修复后通过	共用命中边界组，修复石化目标未命中扣血
 C018	test_battle.gd	test_native_physical_hit_level_boundaries	修复后通过	共用命中边界组，修复石化目标未命中扣血
 C019	test_battle.gd	test_native_physical_hit_level_boundaries	修复后通过	共用命中边界组，修复石化目标未命中扣血
+C020	test_battle.gd	test_native_ally_skill_skips_accuracy_roll	通过	—
+C021	test_native_damage.gd	test_native_attack_rounding	通过	—
+C022	test_battle.gd	test_native_effective_stats_with_nickname	通过	—
+C023	test_battle.gd	test_native_effective_stats_with_nickname	通过	—
+C024	test_native_damage.gd	test_native_attack_rounding	通过	—
+C025	test_battle.gd	test_native_effective_stats_with_nickname	通过	—
+C026	test_battle.gd	test_native_effective_stats_with_nickname	通过	—
+C027	test_native_damage.gd	test_native_missing_participant_at_hit	修复后通过	延迟结算时跳过已离场对象
+C028	test_native_damage.gd	test_native_physical_direction	通过	—
+C029	test_native_damage.gd	test_native_physical_direction	通过	—
+C030	test_native_damage.gd	test_native_invalid_physical_codes	修复后通过	物理技能码 1、48 不再造成伤害
+C031	test_native_damage.gd	test_native_skill_slot_strength	部分验证	验证状态或反制分支，未验证原版动画计时
+C032	test_native_damage.gd	test_native_skill_slot_strength	部分验证	验证状态或反制分支，未验证原版动画计时
+C033	test_native_damage.gd	test_native_skill_slot_strength	部分验证	验证状态或反制分支，未验证原版动画计时
+C034	test_native_damage.gd	test_native_skill_slot_strength	部分验证	效果 33 已修复为防御状态，未验证原版动画计时
+C035	test_native_damage.gd	test_native_skill_rejection	修复后通过	34 不再结算伤害
+C036	test_native_damage.gd	test_native_skill_reflection	部分验证	验证状态或反制分支，未验证原版动画计时
+C037	test_native_damage.gd	test_native_skill_reflection	部分验证	验证状态或反制分支，未验证原版动画计时
+C038	test_native_damage.gd	test_native_skill_reflection	部分验证	验证状态或反制分支，未验证原版动画计时
+C039	test_native_damage.gd	test_native_skill_reflection	部分验证	验证状态或反制分支，未验证原版动画计时
+C040	test_native_damage.gd	test_native_strongest_poison_value	部分验证	验证强度 3 首帧立即结算后为 2，值 40，未验证计时及动画进度
+C041	test_native_damage.gd	test_native_strongest_poison_value	部分验证	验证两层保留较强值，未验证动画计时
+C042	test_battle.gd	test_native_poison_tiers	通过	—
+C043	test_battle.gd	test_native_poison_tiers	通过	—
+C044	test_battle.gd	test_native_poison_tiers	通过	—
+C045	test_battle.gd	test_native_poison_accumulation	通过	—
+C046	test_battle.gd	test_native_poison_tiers	通过	—
+C047	test_battle.gd	test_native_poison_accumulation	通过	—
+C048	test_battle.gd	test_native_poison_accumulation	部分验证	空对象及空状态表，未覆盖缺失扩展结构
+C049	test_native_damage.gd	test_native_freeze_pool	通过	—
+C050	test_native_damage.gd	test_native_freeze_pool	通过	—
+C051	test_native_damage.gd	test_native_freeze_pool	通过	—
+C052	test_battle.gd	test_native_lethal_poison_only_penalizes_first_death	通过	—
+C053	test_native_damage.gd	test_native_special_mode_death	修复后通过	4–9 战斗类型阵亡后心情不再从 100 降至 80
+C054	test_native_damage.gd	test_native_heal_limit	通过	—
+C055	test_battle.gd	test_native_flee_thresholds	通过	—
+C056	test_battle.gd	test_native_flee_thresholds	通过	—
+C057	test_battle.gd	test_native_flee_thresholds	通过	—
+C058	test_battle.gd	test_native_flee_thresholds	通过	—
+C059	test_battle.gd	test_native_flee_thresholds	通过	—
+C060	test_battle_result.gd	test_native_flee_routes	通过	—
+C061	test_battle_result.gd	test_native_flee_routes	通过	—
+C062	test_battle_result.gd	test_native_flee_routes	通过	—
+C063	test_battle_result.gd	test_native_defeat_confirmation	部分验证	验证野外失败确认退出，未覆盖付费流程
+C064	test_battle_result.gd	test_native_defeat_confirmation	部分验证	验证野外复活回位，未覆盖付费流程
+C065	test_battle_result.gd	test_native_defeat_confirmation	部分验证	验证等待确认期间不退出，未逐一覆盖所有原版子状态
+C066	test_battle.gd	test_native_capture_grade_and_level	通过	—
+C067	test_battle.gd	test_native_capture_ability_breakpoints	通过	—
+C068	test_battle.gd	test_native_capture_grade_and_level	通过	—
+C069	test_battle.gd	test_native_capture_attributes_and_health	通过	—
+C070	test_battle.gd	test_native_capture_attributes_and_health	通过	—
+C071	test_battle.gd	test_native_capture_attributes_and_health	通过	—
+C072	test_battle.gd	test_native_capture_special_ball_before_awakening	修复后通过	验证两种球的倍率，特殊球存档行为见 C079
+C073	test_battle.gd	test_native_capture_special_ball_before_awakening	通过	—
+C074	test_battle.gd	test_native_capture_grade_and_level	部分验证	验证每次扣一件，当前道具引用清除未验证
+C075	test_native_battle_rewards.gd	test_native_party_rebind_skips_missing	修复后通过	按原槽重绑且跳过已移除对象
+C076	test_capture_save.gd	test_special_capture_success_saves_after_grant	修复后通过	成功入包后立即保存，满血满 SP 见 test_native_capture_obtained，重绑见 C075
+C077	test_battle.gd	test_native_capture_failure_escape	部分验证	修复按品级和失败次数逃走，未对照原版扩展动画标志 534、535
+C078	test_battle.gd	test_native_capture_failure_saturation	修复后通过	品级 5 第三次捕获失败必逃
+C079	test_capture_save.gd	test_special_capture_failure_saves_before_escape	修复后通过	7006与7007失败先存档再判定逃走，另验联网岛位置与坏槽保护
+C080	test_native_battle_rewards.gd	test_native_shared_experience	通过	—
+C081	test_native_battle_rewards.gd	test_native_shared_experience	通过	—
+C082	test_native_battle_rewards.gd	test_native_shared_experience	通过	—
+C083	test_native_battle_rewards.gd	test_native_auto_experience	通过	—
+C084	test_battle_settlement.gd	test_auto_experience_combines_percentages_before_rounding	通过	—
+C085	test_native_battle_rewards.gd	test_native_survivors_only	通过	—
+C086	test_native_battle_rewards.gd	test_native_survivors_only	通过	—
+C087	test_native_battle_rewards.gd	test_native_pending_mastery_consumed_once	通过	—
+C088	test_native_battle_rewards.gd	test_native_feel_and_food	通过	—
+C089	test_native_battle_rewards.gd	test_native_feel_and_food	通过	—
+C090	test_native_battle_rewards.gd	test_native_feel_and_food	通过	—
+C091	test_native_battle_rewards.gd	test_native_recovery_and_food_modes	通过	—
+C092	test_native_battle_rewards.gd	test_native_hp_recovery_rounding	通过	—
+C093	test_native_battle_rewards.gd	test_native_sp_recovery	通过	—
+C094	test_server.py	test_native_island_win_map_boundaries	等效验证	兼容服务实测两种身份五个地图号，本地普通剧情见 N002
+C095	test_server.py	test_native_island_win_map_boundaries	等效验证	兼容服务实测两种身份五个地图号，本地普通剧情见 N002
+C096	test_battle_settlement.gd	test_battle_leaves_unrewarded_mastery_at_saved_level	通过	—
+C097	test_native_battle_rewards.gd	test_native_pending_mastery_consumed_once	修复后通过	六格经验发放后清零
+C098	test_native_battle_rewards.gd	test_native_quest_kill_order	通过	—
+C099	test_native_battle_rewards.gd	test_native_guild_win_floor	通过	—
+C100	test_guild_challenge.gd	test_rank_notice_distinguishes_promotion	通过	—
+C101	test_native_battle_rewards.gd	test_native_guild_win_floor	通过	—
+C102	test_native_battle_rewards.gd	test_native_food_warning_threshold	通过	—
+C103	test_native_battle_rewards.gd	test_native_money_rolls	通过	—
+C104	test_native_battle_rewards.gd	test_native_money_rolls	通过	—
+C105	test_native_battle_rewards.gd	test_native_money_rolls	通过	—
+C106	test_native_battle_rewards.gd	test_native_money_rolls	通过	—
+C107	test_native_battle_rewards.gd	test_native_event_and_random_drops	通过	—
+C108	test_native_battle_rewards.gd	test_native_event_and_random_drops	通过	—
+C109	test_native_battle_rewards.gd	test_native_ranked_drops	通过	—
+C110	test_native_battle_rewards.gd	test_native_first_drop	通过	—
+C111	test_native_battle_rewards.gd	test_native_first_drop	通过	—
+C112	test_native_battle_rewards.gd	test_native_first_drop	通过	—
+C113	test_native_battle_rewards.gd	test_native_first_drop	通过	—
+C114	test_native_battle_rewards.gd	test_native_first_drop	通过	—
+C115	test_native_battle_rewards.gd	test_native_second_drop	通过	—
+C116	test_native_battle_rewards.gd	test_native_second_drop	通过	—
+C117	test_native_battle_rewards.gd	test_native_book_and_equipment_drop	通过	—
+C118	test_native_battle_rewards.gd	test_native_book_and_equipment_drop	通过	—
+C119	test_native_battle_rewards.gd	test_native_book_and_equipment_drop	通过	—
+C120	test_native_battle_rewards.gd	test_native_book_and_equipment_drop	通过	—
+C121	test_native_battle_rewards.gd	test_native_ranked_drops	通过	—
+C122	test_native_battle_rewards.gd	test_native_ranked_drops	通过	—
+C123	test_server.py	test_daily_gift_wraps_at_local_noon	等效验证	兼容服务以账号派生固定随机码，验证当地正午从第26项金币切换到第1项物品
+C124	test_native_battle_rewards.gd	test_native_challenge_drop_rotation	通过	—
+C125	test_native_battle_rewards.gd	test_native_box_drop_switch	通过	—
+C126	test_native_damage.gd	test_native_attribute_ring	通过	—
+C127	test_native_damage.gd	test_native_attribute_ring	通过	—
+C128	test_native_damage.gd	test_native_attribute_ring	通过	—
+C129	test_native_damage.gd	test_native_critical_damage_split	通过	—
 C130	test_battle.gd	test_petrified_physical_damage_is_shared_between_hits	通过	追加末段结算，确认总扣血为 1
+C131	test_native_damage.gd	test_native_critical_damage_split	通过	—
+C132	test_native_damage.gd	test_native_cleanse_and_flip	通过	—
+C133	test_native_damage.gd	test_native_slow_uses_maximum_speed	修复后通过	按速度上限比例扣减，原固定扣减 30/50/70
+C134	test_native_damage.gd	test_native_cleanse_and_flip	通过	—
+C135	test_native_damage.gd	test_native_skill_rejection	修复后通过	50 和 255 不再结算伤害
+C136	test_native_damage.gd	test_native_attack_modifiers	通过	—
+C137	test_native_damage.gd	test_native_attack_modifiers	通过	—
+C138	test_native_damage.gd	test_native_attack_modifiers	通过	—
+C139	test_native_damage.gd	test_native_attack_modifiers	通过	—
+C140	test_native_damage.gd	test_native_attack_modifiers	通过	—
+C141	test_native_damage.gd	test_native_attack_modifiers	修复后通过	强度零时保留层数不应增伤，110 修正为 100
+C142	test_native_damage.gd	test_native_defense_stacking	通过	—
+C143	test_native_damage.gd	test_native_defense_stacking	通过	—
+C144	test_native_damage.gd	test_native_defense_tables	修复后通过	防御查表修正，强度 1 时伤害 124 修为 170
+C145	test_native_damage.gd	test_native_class_passives	通过	—
+C146	test_native_damage.gd	test_native_low_hp_passives	通过	—
+C147	test_native_damage.gd	test_native_unwritten_counter	部分验证	验证计数 0，原版无计数写入点，1 和 4 未覆盖
+C148	test_native_damage.gd	test_native_class_passives	通过	—
+C149	test_native_damage.gd	test_native_low_hp_passives	通过	—
+C150	test_native_damage.gd	test_native_critical_boundaries	通过	—
+C151	test_native_damage.gd	test_native_critical_boundaries	通过	—
+C152	test_native_damage.gd	test_native_critical_boundaries	通过	—
+C153	test_native_damage.gd	test_native_defense_stacking	通过	—
+C154	test_native_damage.gd	test_native_defense_stacking	通过	—
+C155	test_native_damage.gd	test_native_defense_tables	修复后通过	按原版小端字节修正技能防御表
+C156	test_native_damage.gd	test_native_class_passives	通过	—
+C157	test_native_damage.gd	test_native_low_hp_passives	通过	—
+C158	test_native_damage.gd	test_native_unwritten_counter	部分验证	验证计数 0，原版无计数写入点，1 和 4 未覆盖
+C159	test_native_damage.gd	test_native_class_passives	通过	—
+C160	test_native_damage.gd	test_native_low_hp_passives	通过	—
+C161	test_native_damage.gd	test_native_critical_boundaries	通过	—
+C162	test_native_damage.gd	test_native_critical_boundaries	通过	—
+C163	test_native_damage.gd	test_native_critical_boundaries	通过	—
+C164	test_battle.gd	test_native_passive_level_per_slot	通过	—
+C165	test_battle.gd	test_native_passive_duplicate_effect	修复后通过	重复效果 20 修正为 7，零级槽跳过
+C166	test_native_damage.gd	test_native_inflicted_passive_order	通过	—
+C167	test_native_damage.gd	test_native_inflicted_passive_order	通过	—
+C168	test_native_damage.gd	test_native_inflicted_passive_fallthrough	通过	—
+C169	test_battle.gd	test_native_defeat_full_revival	通过	—
+C170	test_native_damage.gd	test_native_item_revival	修复后通过	复活道具清除目标组
+C171	test_native_damage.gd	test_native_passive_revival	通过	—
+D001	test_quests.gd	test_native_quest_active_precedes_candidate_and_unknown_npc	通过	—
+D002	test_quests.gd	test_native_quest_active_precedes_candidate_and_unknown_npc	通过	—
+D003	test_quests.gd	test_native_quest_guild_and_event_boundaries	通过	—
+D004	test_quests.gd	test_native_quest_guild_and_event_boundaries	通过	—
+D005	test_quests.gd	test_native_quest_guild_and_event_boundaries	通过	—
+D006	test_quests.gd	test_native_quest_guild_and_event_boundaries	通过	—
+D007	test_quests.gd	test_native_quest_second_prerequisite	通过	—
+D008	test_quests.gd	test_native_quest_second_prerequisite	通过	—
+D009	test_quests.gd	test_native_quest_guild_slot_and_completion_bits	修复后通过	公会槽已占用时拒绝，不再触发引擎错误
+D010	test_quests.gd	test_native_quest_guild_slot_and_completion_bits	等效验证	存储使用完成编号列表，验证跨字节对应编号
+D011	test_native_data.py	test_all_quest_records	等效验证	原始55条任务的双前置与所有字段逐条比对资源，移植没有运行时原始字节解码
+D012	test_native_item_data.gd	test_native_item_detail_bounds	通过	详情行仅接受 0–13 槽，写入副本不影响物品定义及其他行
+D013	test_native_item_data.gd	test_native_empty_item	修复后通过	空输入不再访问空对象，接收行先清空，空输出返回失败
+D014	test_native_data.py	test_item_group_counts	通过	—
+M001	test_monster_growth.gd	test_m001_defeat_feel_floor	通过	心情 3 分别减 4、3、2，并验证战败扣减后的下限
 M002	test_monster_growth.gd	test_m002_feel_threshold	通过	—
 M003	test_monster_growth.gd	test_m003_awakening_identity_and_event	通过	—
 M004	test_monster_growth.gd	test_m004_awakening_clears_four_passives	通过	—
-M005	test_monster_growth.gd	test_m005_awakening_refills_new_limits	部分验证	已验证 HP/SP 回满，未直接验证原版返回值 1
-M006	test_monster_growth.gd	test_m006_feeding_does_not_awaken_twice	等效验证	以 994/996 加 5 验证到达和越过上限，观察觉醒事件与状态，未直接验证返回值 0
+M005	test_monster_growth.gd	test_m005_awakening_refills_new_limits	通过	通过公开 change_feel 的 evolved 验证返回 1 和觉醒后回满 HP、SP
+M006	test_native_item_effect.gd	test_m007_no_monster_no_awakening	等效验证	已觉醒998分别加1和3仍999，不重复转种和清槽
+M007	test_native_item_effect.gd	test_m007_no_monster_no_awakening	等效验证	空成员返回无觉醒，不发回调
+M008	test_monster_growth.gd	test_m008_m009_food_bounds	部分验证	取 1、2、3 扣 2 验证下限，未验证能力重算
+M009	test_monster_growth.gd	test_m008_m009_food_bounds	部分验证	从99或100喂食验证上限，未单独测+0/+2与重算
 M010	test_monster_growth.gd	test_m010_monster_experience_threshold	通过	—
 M011	test_monster_growth.gd	test_m011_multiple_levels_restore_vitals	通过	—
 M012	test_monster_growth.gd	test_m012_max_level_discards_excess_experience	通过	—
+M013	test_monster_growth.gd	test_m013_experience_after_cap	通过	—
+M014	test_native_item_effect.gd	test_m014_m015_hp_and_m081_sp_restoration	通过	—
+M015	test_native_item_effect.gd	test_m014_m015_hp_and_m081_sp_restoration	通过	—
+M016	test_native_party.gd	test_m016_m017_pending_budget_and_limit	通过	—
+M017	test_native_party.gd	test_m016_m017_pending_budget_and_limit	修复后通过	239 可继续加至 240，已验证预览、提交和上限拒绝。公开入口返回能否继续加点
+M018	test_native_party.gd	test_m018_m019_confirm_and_cancel_pending_allocations	通过	以实际确认和取消流程验证预分配清零、已分配值与剩余预算
+M019	test_native_party.gd	test_m018_m019_confirm_and_cancel_pending_allocations	通过	以实际确认和取消流程验证预分配清零、已分配值与剩余预算
+M020	test_native_item_effect.gd	test_m020_repeated_ability_refund	通过	—
+M021	test_native_party.gd	test_m021_invalid_members_cannot_join	等效验证	以空引用与空字典表示无效候选
+M022	test_native_party.gd	test_m022_m025_party_admission_priority	通过	—
+M023	test_native_party.gd	test_m022_m025_party_admission_priority	通过	—
+M024	test_native_party.gd	test_m022_m025_party_admission_priority	通过	—
+M025	test_native_party.gd	test_m022_m025_party_admission_priority	通过	—
+M026	test_native_party.gd	test_m026_party_cost_by_grade	移植差异	0–5级耗点一致，非法配置6返回空值，不允许免费上阵
+M027	test_native_party.gd	test_m027_party_limits_by_guild	通过	—
+M028	test_native_party.gd	test_m028_party_limits_by_level	通过	—
+M029	test_native_party.gd	test_m029_local_island_win_counts_before_sync	通过	—
+M030	test_native_party.gd	test_m030_m031_party_removal	通过	—
+M031	test_native_party.gd	test_m030_m031_party_removal	通过	—
+M032	test_native_inventory.gd	test_m032_monster_capacity_limit	等效验证	以 79、80、81 加固定 20 验证上限
+M033	test_monster_acquisition.gd	test_m033_m034_transfer_to_first_empty_monster_slot	通过	显式仓库槽位支持空洞、寻找首空和转移成功后清空来源
+M034	test_monster_acquisition.gd	test_m033_m034_transfer_to_first_empty_monster_slot	通过	显式仓库槽位支持空洞、寻找首空和转移成功后清空来源
+M035	test_monster_acquisition.gd	test_m035_m036_reject_without_mutating_source_or_book	通过	—
+M036	test_monster_acquisition.gd	test_m035_m036_transfer_rejects_empty_or_full	通过	显式转移拒绝空引用、空字典及无效物种
+M037	test_native_party.gd	test_m037_m153_protect_active_member	通过	—
+M038	test_monster_acquisition.gd	test_m038_quest_counts_successful_transfers_only	通过	—
+M039	test_monster_acquisition.gd	test_m039_awakened_species_shares_book_entry	等效验证	1049 以物种 49 加觉醒标记 1 表示
+M040	test_monster_acquisition.gd	test_m040_m041_book_records_are_independent	通过	—
+M041	test_monster_acquisition.gd	test_m040_m041_book_records_are_independent	通过	—
+M042	test_native_party.gd	test_m042_m043_equip_inventory_guard	通过	装备内部采用零基索引，攻击修正由 0 变为 5，扣除一件
+M043	test_native_party.gd	test_m042_m043_equip_inventory_guard	通过	—
+M044	test_native_party.gd	test_m044_m046_unequip_and_capacity	通过	—
+M045	test_native_party.gd	test_m044_m046_unequip_and_capacity	通过	—
+M046	test_native_party.gd	test_m044_m046_unequip_and_capacity	通过	—
+M047	test_native_inventory.gd	test_m047_m048_item_limits	通过	—
+M048	test_native_inventory.gd	test_m047_m048_item_limits	通过	—
+M049	test_native_inventory.gd	test_m049_m050_capacity_per_bag	修复后通过	设置 73 格确认被截到 72
+M050	test_native_inventory.gd	test_m049_m050_capacity_per_bag	等效验证	批量设置传七个分类时整批拒绝
+M051	test_native_inventory.gd	test_m051_m053_stack_occupancy	等效验证	背包合并同物品数量，以占格变化验证
+M052	test_native_inventory.gd	test_m051_m053_stack_occupancy	通过	—
+M053	test_native_inventory.gd	test_m051_m053_stack_occupancy	通过	底层单格校验数量、源余量和删除缺口
+M054	test_native_inventory.gd	test_m054_m144_m145_material_deductions	通过	底层单格校验数量、源余量和删除缺口
+M055	test_save_store.gd	test_saved_money_bounds_on_spending_and_rewards	通过	与 P023、P024 共用余额边界
+M056	test_item_use.gd	test_skill_book_rejects_other_rarities_of_same_effect	通过	已验证同效果不同稀有度不可共存
+M057	test_native_item_effect.gd	test_m057_m059_skill_book_materials	通过	—
+M058	test_native_item_effect.gd	test_m057_m059_skill_book_materials	通过	—
+M059	test_native_item_effect.gd	test_m057_m059_skill_book_materials	通过	—
+M060	test_native_item_effect.gd	test_m060_m062_passive_upgrade_limit	通过	8级分别增加1和2，均封顶并重算被动效果
+M061	test_native_item_effect.gd	test_m061_passive_change_clamps_each_occupied_slot	通过	—
+M062	test_native_item_effect.gd	test_m060_m062_passive_upgrade_limit	通过	空槽0与越界6均保持不变
+M063	test_native_item_effect.gd	test_m063_m064_clear_all_skills	通过	遗忘扣一件，存盘重读后六槽和派生被动均清零
+M064	test_native_item_effect.gd	test_m063_m064_clear_all_skills	通过	—
+M065	test_native_item_effect.gd	test_m065_m066_bonus_duration	通过	通过实际菜单生效、扣除并由独立存档读回
+M066	test_native_item_effect.gd	test_m065_m066_bonus_duration	通过	—
+M067	test_native_item_effect.gd	test_m067_down_target	通过	—
+M068	test_native_item_effect.gd	test_m068_m069_super_food	通过	—
+M069	test_native_item_effect.gd	test_m068_m069_super_food	通过	—
+M070	test_native_item_effect.gd	test_m070_food_awakens_and_consumes	通过	通过实际菜单生效、扣除并由独立存档读回
+M071	test_native_item_effect.gd	test_m071_m072_attribute_food	通过	—
+M072	test_native_item_effect.gd	test_m071_m072_attribute_food	通过	—
+M073	test_native_item_effect.gd	test_m073_feed_until_full	通过	—
+M074	test_native_item_effect.gd	test_m074_m077_nickname_bias	通过	—
+M075	test_native_item_effect.gd	test_m074_m077_nickname_bias	通过	—
+M076	test_native_item_effect.gd	test_m074_m077_nickname_bias	通过	—
+M077	test_native_item_effect.gd	test_m074_m077_nickname_bias	通过	—
+M078	test_monster_growth.gd	test_m078_m079_m082_nickname_and_equipment_rounding	等效验证	以可达 HP 基值100测性格，原版建球会先对基值施加性格修正
+M079	test_monster_growth.gd	test_m078_m079_m082_nickname_and_equipment_rounding	等效验证	以可达 HP 基值100测 1% 上取整
+M080	test_monster_growth.gd	test_m080_awakened_sp_uses_ten_instead_of_five	修复后通过	被动 +3 时觉醒 SP 应为 13，修复原结果 18
+M081	test_native_item_effect.gd	test_m014_m015_hp_and_m081_sp_restoration	通过	—
+M082	test_monster_growth.gd	test_m078_m079_m082_nickname_and_equipment_rounding	等效验证	以可达速度110验证 1% 取整至112
+M083	test_native_item_effect.gd	test_m083_random_nickname	通过	—
+M084	test_native_item_effect.gd	test_m084_m085_last_skill_slot	通过	—
+M085	test_native_item_effect.gd	test_m084_m085_last_skill_slot	通过	—
+M086	test_monster_growth.gd	test_m086_missing_enchant_target_even_with_materials	修复后通过	修复缺少目标仍可通过材料检查，覆盖空目标和空表越界
+M087	test_monster_enchant_ui.gd	test_m087_m090_material_and_fee_guard	通过	默认主材料库存不足时拒绝，强化 0 基础概率仍为 100%，缺目标定义时为 0%
+M088	test_monster_growth.gd	test_m088_m089_material_count	通过	—
+M089	test_monster_enchant_ui.gd	test_m089_special_enhancer_consumes_one_at_level_four	通过	强化 4，只有 1 份特殊材料可成功进入结算并扣除
+M090	test_monster_enchant_ui.gd	test_m087_m090_material_and_fee_guard	通过	—
+M091	test_monster_growth.gd	test_m091_m093_enchant_probability	通过	—
+M092	test_monster_growth.gd	test_m091_m093_enchant_probability	通过	—
+M093	test_monster_growth.gd	test_m091_m093_enchant_probability	通过	—
+M094	test_monster_growth.gd	test_m094_m095_roll_and_lock	通过	—
+M095	test_monster_growth.gd	test_m094_m095_roll_and_lock	通过	—
+M096	test_monster_growth.gd	test_m096_m097_enchant_ability_threshold	通过	—
+M097	test_monster_growth.gd	test_m096_m097_enchant_ability_threshold	通过	—
+M098	test_monster_enchant_ui.gd	test_m098_enchant_consumes_required_items	通过	随机 89 和 90 分别成功与失败，磁盘读档验证消耗和强化状态
+M099	test_monster_mix_table.gd	test_m099_m102_stone_probability	通过	—
+M100	test_monster_mix_table.gd	test_m099_m102_stone_probability	通过	—
+M101	test_monster_mix_table.gd	test_m099_m102_stone_probability	通过	—
+M102	test_monster_mix_ui.gd	test_native_zero_stone_quantity_restores_base_chance	修复后通过	7005库存清零后即使有6005也从88%回落至40%，错误类型另见 test_m099_m102_stone_probability
+M103	test_monster_mix_ui.gd	test_m103_project_permits_highest_grade_parent	移植差异	原版拒绝品级5，项目提交 d3a606de9 明确允许，验证品级5可选且能进入确认
+M104	test_monster_mix_ui.gd	test_m104_m105_selection_and_equipment_warning	通过	—
+M105	test_monster_mix_ui.gd	test_m104_m105_selection_and_equipment_warning	通过	—
+M106	test_monster_mix_ui.gd	test_m106_confirmation_checks_fee_before_mixing	通过	验证余额 199 提示 79，200 进入合成
+M107	test_monster_mix_table.gd	test_m107_m110_mix_parent_traits	通过	—
+M108	test_monster_mix_table.gd	test_m107_m110_mix_parent_traits	通过	—
+M109	test_monster_mix_table.gd	test_m107_m110_mix_parent_traits	通过	—
+M110	test_monster_mix_table.gd	test_m107_m110_mix_parent_traits	通过	—
+M111	test_monster_mix_table.gd	test_m111_m112_mix_outcomes	通过	—
+M112	test_monster_mix_table.gd	test_m111_m112_mix_outcomes	通过	—
+M113	test_monster_mix_table.gd	test_m113_mix_ability_bonus	通过	—
+M114	test_monster_mix_table.gd	test_m106_m114_charge_once_per_result	通过	固定两个合成结果后读档核对物种、余款、石头和成员数量
+M115	test_monster_mix_table.gd	test_m115_native_candidate_mapping	通过	—
+M116	test_monster_mix_table.gd	test_m116_passive_inheritance	修复后通过	修复子代被动全空，现按品级、等级继承两个不同效果
+M117	test_native_inventory.gd	test_m117_m119_bag_types	通过	—
+M118	test_native_inventory.gd	test_m117_m119_bag_types	通过	—
+M119	test_native_inventory.gd	test_m117_m119_bag_types	通过	—
+M120	test_native_inventory.gd	test_m120_m122_occupied_slots	等效验证	用合计 100 件模拟两格，验证占格数与满袋状态
+M121	test_native_inventory.gd	test_m120_m122_occupied_slots	等效验证	以合计 792 与 793 件验证八格和九格
+M122	test_native_inventory.gd	test_m120_m122_occupied_slots	部分验证	验证零容量空袋已满，未直接查询剩余格数
+M123	test_native_inventory.gd	test_m123_any_full_bag	通过	—
+M124	test_native_inventory.gd	test_m124_m138_full_but_stackable	通过	—
+M125	test_native_transfer.gd	test_slot_identity_rejects_copies	修复后通过	新增底层物品行逻辑，存档仍按编号合并，奖励与交易仍整批提交
+M126	test_native_transfer.gd	test_slot_identity_rejects_copies	修复后通过	新增底层物品行逻辑，存档仍按编号合并，奖励与交易仍整批提交
+M127	test_native_inventory.gd	test_m127_m132_aggregate_stacks	等效验证	以合并库存验证总数和缺失项
+M128	test_native_inventory.gd	test_m128_m129_stack_remainder	通过	分别调用容量预检和奖励入包验证边界与失败不写入
+M129	test_native_inventory.gd	test_m128_m129_stack_remainder	通过	分别调用容量预检和奖励入包验证边界与失败不写入
+M130	test_native_inventory.gd	test_m130_invalid_source	等效验证	空定义或数量为零均拒绝
+M131	test_native_transfer.gd	test_partial_transfer_preserves_source	修复后通过	新增底层物品行逻辑，存档仍按编号合并，奖励与交易仍整批提交
+M132	test_native_transfer.gd	test_partial_transfer_preserves_source	修复后通过	新增底层物品行逻辑，存档仍按编号合并，奖励与交易仍整批提交
+M133	test_native_transfer.gd	test_partial_transfer_preserves_source	修复后通过	新增底层物品行逻辑，存档仍按编号合并，奖励与交易仍整批提交
+M134	test_native_inventory.gd	test_m134_m136_virtual_rewards_bypass_full_bags	通过	—
+M135	test_native_inventory.gd	test_m134_m136_virtual_rewards_bypass_full_bags	通过	—
+M136	test_native_inventory.gd	test_m134_m136_virtual_rewards_bypass_full_bags	通过	—
+M137	test_native_inventory.gd	test_m137_book_discovered_on_grant	通过	—
+M138	test_native_inventory.gd	test_m124_m138_full_but_stackable	通过	—
+M139	test_native_inventory.gd	test_m139_reward_updates_both_material_goals	通过	—
+M140	test_native_inventory.gd	test_m140_expansion_is_immediate	修复后通过	修复扩容道具入包不生效，原版返回 0 表示不入袋，移植以 SUCCESS 表示奖励已发放
+M141	test_native_inventory.gd	test_m141_auto_experience_is_permanent	通过	—
+M142	test_native_inventory.gd	test_m142_m143_item_definition_and_quantity	等效验证	通过真实定义和发放结果验证类型、索引与数量
+M143	test_native_inventory.gd	test_m142_m143_item_definition_and_quantity	部分验证	验证无效定义拒绝且库存不变，无原版输出缓冲区
+M144	test_native_transfer.gd	test_tail_first_deduction_returns_shortfall	修复后通过	新增底层物品行逻辑，存档仍按编号合并，奖励与交易仍整批提交
+M145	test_native_transfer.gd	test_tail_first_deduction_returns_shortfall	修复后通过	新增底层物品行逻辑，存档仍按编号合并，奖励与交易仍整批提交
+M146	test_native_transfer.gd	test_tail_first_deduction_returns_shortfall	修复后通过	新增底层物品行逻辑，存档仍按编号合并，奖励与交易仍整批提交
+M147	test_monster_acquisition.gd	test_m147_m148_count_held_monsters	部分验证	存档为紧凑数组，未测试含空洞记录
+M148	test_monster_acquisition.gd	test_m147_m148_count_held_monsters	通过	—
+M149	test_native_party.gd	test_m149_grade_precedes_species_and_compacts_gaps	通过	显式整理按品级升序，尾部空格以容量差表示
+M150	test_native_party.gd	test_m150_same_grade_orders_by_definition_not_level	通过	显式整理同品级按定义号升序
+M151	test_native_party.gd	test_m151_party_members_keep_identity_and_order	通过	显式整理后队员顺序与对象引用保持不变
+M152	test_native_party.gd	test_m152_m155_remove_first_eligible_species	通过	按基础物种删除并维护队伍下标，觉醒由档位 1 表示，保留独立扩展物种
+M153	test_native_party.gd	test_m152_m155_remove_first_eligible_species	通过	按基础物种删除并维护队伍下标，觉醒由档位 1 表示，保留独立扩展物种
+M154	test_native_party.gd	test_m152_m155_remove_first_eligible_species	通过	按基础物种删除并维护队伍下标，觉醒由档位 1 表示，保留独立扩展物种
+M155	test_native_party.gd	test_m152_m155_remove_first_eligible_species	通过	按基础物种删除并维护队伍下标，觉醒由档位 1 表示，保留独立扩展物种
+M156	test_native_inventory.gd	test_m156_obtained_monster_grade_notice	修复后通过	原版 0x9C20C 和 0x9C208 分别是 #CA 和 #CB，修复提示标签颠倒
+N001	test_network_island.gd	test_native_island_win_boundaries_ignore_historical_visit	通过	—
+N002	test_network_island.gd	test_native_island_win_boundaries_ignore_historical_visit	通过	—
+N003	test_network_island.gd	test_native_island_win_boundaries_ignore_historical_visit	通过	—
+N004	test_server.py	test_native_island_win_map_boundaries	等效验证	兼容服务实测两种身份五个地图号，本地普通剧情见 N002
+N005	test_server.py	test_native_island_win_map_boundaries	等效验证	兼容服务实测两种身份五个地图号，本地普通剧情见 N002
+N006	test_network_island.gd	test_native_island_win_boundaries_ignore_historical_visit	通过	—
+N007	test_story.gd	test_native_island_map_uses_standard_level_for_rarity_only	修复后通过	本人标准进度决定稀有度，主角等级仍决定遭遇等级
+N008	test_network_island.gd	test_visit_result_requests_the_island_map	修复后通过	验证客岛3级余0及与本人隔离，30级选池另见 N007
+N009	test_network_island.gd	test_story_island_wins_accumulate_without_a_visit_or_network	移植差异	兼容服务上传累计本地胜场并去重，不直接传原版增量
+N010	test_network_island.gd	test_native_island_sync_rejects_another_owner_before_saving	修复后通过	失败及错号保留12场，确认112点后入菜单，等级见 test_native_island_sync_requires_confirmation；兼容服务保留累计胜场去重
+N011	test_network_island.gd	test_native_island_sync_rejects_another_owner_before_saving	修复后通过	失败及错号保留12场，确认112点后入菜单，等级见 test_native_island_sync_requires_confirmation；兼容服务保留累计胜场去重
+N012	test_network_island.gd	test_island_progress_reports_each_win_without_pausing_or_waiting	移植差异	兼容服务向指定岛逐胜上报，不单独模拟两段原服确认
+N013	test_network_island.gd	test_island_progress_reports_each_win_without_pausing_or_waiting	移植差异	兼容服务向指定岛逐胜上报，不单独模拟两段原服确认
+N014	test_network_island.gd	test_visit_result_requests_the_island_map	修复后通过	回包传递地图位置、宝箱和两个货架，现场应用另见 P021
+N015	test_network_island.gd	test_native_island_refresh_on_entry_is_saved_once	通过	—
+N016	test_network_island.gd	test_native_island_listing_requests_and_self_log	等效验证	通过候选列表随机访问，未使用原版0000编号
+N017	test_network_island.gd	test_my_island_target_and_enter_confirmation	通过	—
+N018	test_network_island.gd	test_native_island_listing_requests_and_self_log	通过	—
+N019	test_network_island.gd	test_native_favorite_visit_keeps_the_selected_target	等效验证	两次请求均携带选中目标，兼容服务用操作名区分查阅和进岛
+N020	test_network_island.gd	test_favorite_input_rejects_invalid_and_self	通过	资料页另见 test_like_confirmation_is_not_offered_for_my_own_island
+N021	test_network_island.gd	test_favorite_input_types_an_id_and_submits	通过	—
+N022	test_network_island.gd	test_favorite_list_opens_target_and_confirms_delete	通过	—
+N023	test_network_island.gd	test_native_island_listing_requests_and_self_log	修复后通过	从记录收藏自己会被拦截，他人路径见 test_log_page_uses_the_48_key_only
+N024	test_network_island.gd	test_island_id_formatting_matches_the_native_helpers	移植差异	兼容服务使用11位岛号，不接收原版10位电话
+N025	test_network_island.gd	test_island_id_formatting_matches_the_native_helpers	通过	—
+N026	test_network_island.gd	test_island_id_formatting_matches_the_native_helpers	移植差异	兼容服务使用11位岛号，不接收原版10位电话
+N027	test_network_island.gd	test_native_island_identity_uses_service_ids	移植差异	兼容服务要求有效完整岛号，不把空值或后九位相同的非法编号当本人
+N028	test_network_island.gd	test_native_island_identity_uses_service_ids	移植差异	兼容服务要求有效完整岛号，不把空值或后九位相同的非法编号当本人
+N029	test_battle_transaction.gd	test_native_team_registration_preserves_each_mastery	修复后通过	三个成员按本人流派登记，镜像对战属性一致
+N030	test_server.py	test_battle_opponents_use_native_rank_windows	通过	—
+N031	test_server.py	test_battle_opponents_use_native_rank_windows	通过	—
+N032	test_battle_transaction.gd	test_native_network_zone_routes	通过	—
+N033	test_battle_transaction.gd	test_native_network_target_modes_and_recovery	等效验证	直接核对目标对应模式与最终战斗类型5至9
+N034	test_battle_transaction.gd	test_native_friend_and_record_targets	等效验证	按账号核对确认目标、好友和战绩查询
+N035	test_battle_transaction.gd	test_native_friend_and_record_targets	等效验证	按账号核对确认目标、好友和战绩查询
+N036	test_battle_transaction.gd	test_native_friend_and_record_targets	等效验证	按账号核对确认目标、好友和战绩查询
+N037	test_battle_transaction.gd	test_native_friend_and_record_targets	等效验证	按账号核对确认目标、好友和战绩查询
+N039	test_network_market.gd	test_native_market_price_cap	通过	—
+N040	test_market_transaction_entry.gd	test_sale_animation_survives_the_next_tick_and_settles_once	通过	发起上架请求瞬间读取存档，精灵已移出且事务保留原记录
+N041	test_market_transaction_runtime.gd	test_listing_technical_rejection_keeps_pending_and_does_not_mutate_source	移植差异	技术错误保留交易日志等待核实，不按原版直接回滚
+N042	test_market_transaction_runtime.gd	test_verified_buy_applies_once_and_unverified_result_is_held	通过	—
+N043	test_market_transaction_runtime.gd	test_full_monster_bag_remains_a_business_rejection	通过	—
+N044	test_market_transaction_entry.gd	test_buy_cancel_and_collect_save_only_verified_results	等效验证	使用售价25验证购买、撤回、收款的资产变更和存档
+N045	test_market_transaction_entry.gd	test_buy_cancel_and_collect_save_only_verified_results	等效验证	使用售价25验证购买、撤回、收款的资产变更和存档
+N046	test_market_transaction_entry.gd	test_buy_cancel_and_collect_save_only_verified_results	等效验证	使用售价25验证购买、撤回、收款的资产变更和存档
+N048	test_mail_runtime.gd	test_native_mail_money_does_not_exceed_balance	通过	—
+N049	test_mail_transaction_runtime.gd	test_money_send_reserves_only_after_verified_receipt	移植差异	成功回执后才扣款，拒绝后保持原余额
+N050	test_mail_transaction_runtime.gd	test_money_send_reserves_only_after_verified_receipt	移植差异	成功回执后才扣款，拒绝后保持原余额
+N051	test_mail_transaction_runtime.gd	test_native_rejected_monster_mail_preserves_each_grade	等效验证	3和4级预演后分别核验7022消耗，失败回执后重读存档，精灵与道具均保留
+N052	test_mail_transaction_runtime.gd	test_native_rejected_monster_mail_preserves_each_grade	移植差异	先保存包含移除结果的待确认事务，回执后才正式扣减
+N053	test_mail_transaction_runtime.gd	test_item_claim_respects_capacity_before_removing_mail	通过	—
+N054	test_mail_transaction_runtime.gd	test_monster_claim_respects_bag_capacity	等效验证	使用统一精灵附件模型验证满仓拒绝
+N055	test_mail_transaction_runtime.gd	test_paid_monster_claim_verifies_price_and_deducts_once	等效验证	用余额50及付款51验证相同临界
+N056	test_mail_transaction_entry.gd	test_item_and_monster_claim_use_local_grants_after_receipt	等效验证	统一附件类型按回执发放物品或精灵并保存
+N057	test_mail_transaction_entry.gd	test_item_and_monster_claim_use_local_grants_after_receipt	等效验证	统一附件类型按回执发放物品或精灵并保存
+N058	test_server.py	test_rejected_daily_gift_remains_available	移植差异	服务确认寄送成功才标记已送，失败后可继续领取赠送资格
+N059	test_network_shop.gd	test_screen_confirm_opens_payment_then_buys	部分验证	模拟购买及入包，未接入原服支付回调
+N060	test_network_shop.gd	test_network_purchase_technical_error_does_not_show_rejection	部分验证	技术错误时资产不变，移植未使用原生消息5和错误寄存器
+N061	test_network_shop.gd	test_native_cash_cancel_keeps_selection_without_granting_items	部分验证	菜单取消不发奖并保留焦点，战败分支没有原版付款窗口
+N062	test_network_shop.gd	test_model_adds_the_whole_package_without_payment	移植差异	重制版模拟购买，不收款，也无原版免费标志查询
 P001	test_prime_save_delete.gd	test_new_slot_starts_at_native_origin	通过	—
 P002	test_save_store.gd	test_new_player_has_no_money_or_allocations_and_starts_at_guild_rank_99	通过	—
+P003	test_story.gd	test_progress_initial_mastery_and_selection	等效验证	注入取模随机源，验证初始化指令按六个流派抽取
+P004	test_save_store.gd	test_native_slot_isolation_and_empty_reset	通过	—
+P005	test_story.gd	test_progress_initial_mastery_and_selection	通过	—
+P006	test_prime_save_delete.gd	test_continue_after_a_visit_uses_the_ordinary_entry	通过	—
 P007	test_battle_settlement.gd	test_hero_experience_carries_over_and_stops_at_native_cap	通过	—
 P008	test_battle_settlement.gd	test_hero_experience_carries_over_and_stops_at_native_cap	通过	—
 P009	test_battle_settlement.gd	test_hero_experience_carries_over_and_stops_at_native_cap	通过	—
@@ -29,19 +417,208 @@ P014	test_battle_settlement.gd	test_battle_leaves_unrewarded_mastery_at_saved_le
 P015	test_battle_settlement.gd	test_mastery_uses_shared_experience_once_per_surviving_attribute	通过	—
 P016	test_battle_settlement.gd	test_mastery_uses_shared_experience_once_per_surviving_attribute	通过	—
 P017	test_battle_settlement.gd	test_mastery_thresholds_depend_on_preference_and_level	通过	—
+P018	test_story.gd	test_native_map_position_saved_with_and_without_actor	通过	—
+P019	test_story.gd	test_native_map_position_saved_with_and_without_actor	通过	—
+P020	test_save_store.gd	test_network_visit_keeps_home_context_with_live_rewards	通过	—
+P021	test_save_store.gd	test_network_visit_keeps_home_context_with_live_rewards	修复后通过	客岛不再覆盖本土宝箱、传送、货架和剧情进度，入口另测 test_enter_island_requires_saved_state_and_no_pending_market_transaction
+P022	test_save_store.gd	test_network_visit_keeps_home_context_with_live_rewards	通过	—
 P023	test_save_store.gd	test_saved_money_bounds_on_spending_and_rewards	通过	—
 P024	test_save_store.gd	test_saved_money_bounds_on_spending_and_rewards	通过	—
+P025	test_server.py	test_native_cash_credit_does_not_change_saved_gold	移植差异	兼容服点券20加5不动金币100，模拟充值拒绝负数，无消费接口
 P026	test_network_island.gd	test_standard_progress_level_boundaries_and_saturation	通过	—
 P027	test_network_island.gd	test_standard_progress_level_boundaries_and_saturation	通过	—
+P028	test_save_store.gd	test_native_slot_isolation_and_empty_reset	等效验证	删槽后验证无角色和默认参数，移植不保留零填充字节块
 P029	test_save_store.gd	test_saved_mastery_resumes_at_each_attributes_own_threshold	通过	—
 P030	test_save_store.gd	test_saved_money_and_abilities_are_independent_of_live_changes	通过	—
+P031	test_network_island.gd	test_native_island_refresh_on_entry_is_saved_once	修复后通过	空槽不再通过日刷新创建角色存档
+P032	test_network_island.gd	test_native_continue_refreshes_an_occupied_slot_only_once	修复后通过	普通继续和联网入口共用日刷新，同日不写盘
+P033	test_network_island.gd	test_native_continue_refreshes_an_occupied_slot_only_once	修复后通过	普通继续和联网入口共用日刷新，同日不写盘
+P034	test_network_market.gd	test_native_clock_correction_and_noon_boundary	等效验证	使用实际时钟前后界及正负30秒偏差验证校时和跨正午
 P035	test_network_island.gd	test_island_day_rolls_at_noon_not_midnight	通过	—
 P036	test_network_island.gd	test_island_day_rolls_at_noon_not_midnight	通过	—
 P037	test_network_island.gd	test_island_day_rolls_at_noon_not_midnight	通过	—
+P038	test_network_market.gd	test_native_clock_correction_and_noon_boundary	等效验证	使用实际时钟前后界及正负30秒偏差验证校时和跨正午
+P039	test_prime_settings_store.gd	test_settings_defaults_round_trip_and_reject_invalid_values	部分验证	验证默认媒体设置和已存设置读取，未复刻短信、点券字段及原生返回码
+S001	test_save_store.gd	test_native_slot_isolation_and_empty_reset	通过	—
+S002	test_save_store.gd	test_native_slot_isolation_and_empty_reset	等效验证	空槽和读错都没有角色数据，读错槽另保留写保护
+S003	test_prime_settings_store.gd	test_settings_defaults_round_trip_and_reject_invalid_values	部分验证	验证默认媒体设置和已存设置读取，未复刻短信、点券字段及原生返回码
+S004	test_prime_settings_store.gd	test_settings_defaults_round_trip_and_reject_invalid_values	部分验证	验证默认媒体设置和已存设置读取，未复刻短信、点券字段及原生返回码
+S005	test_story.gd	test_native_resume_keeps_map_event_and_quest_independent	通过	—
+S006	test_battle_transaction.gd	test_network_battle_uses_shared_transition_before_opening_view	等效验证	转场按实际时间驱动，覆盖临界前后，未使用原版准备计数
+S007	test_wild_encounters.gd	test_mixed_passives_survive_wild_rebuild_and_settlement	修复后通过	普通与联网岛分别以2和10开战，保留已有伤量，15帧边界见 test_battle_handoff_keeps_two_stage_timing
+S008	test_wild_encounters.gd	test_mixed_passives_survive_wild_rebuild_and_settlement	修复后通过	普通与联网岛分别以2和10开战，保留已有伤量，15帧边界见 test_battle_handoff_keeps_two_stage_timing
+S009	test_story.gd	test_script_battle_with_short_party	修复后通过	事件指令33开战类型4，双方回满，模式3见 test_guild_battle_with_short_party，时长见 test_battle_handoff_keeps_two_stage_timing
+S010	test_battle_transaction.gd	test_native_network_target_modes_and_recovery	等效验证	五种联机战斗及两侧补满，准备阶段由共享转场驱动
+S011	test_battle_settlement.gd	test_native_party_only_restore_skips_middle_slot	等效验证	双方倒下，己方中间空位，验证存档只回满己方在场成员，战斗对象独立
+S012	test_battle_transaction.gd	test_live_battle_results_return_to_pre_battle_page	移植差异	五种战斗胜败均回对应目标资料页，并保留原列表和焦点，未返回原版数字菜单
+S013	test_network_island.gd	test_native_island_exit_restores_list_selection	修复后通过	战斗返回本人、随机、收藏对应入口，分流见 test_native_exit_from_battle_returns_to_its_origin
+S014	test_network_island.gd	test_native_island_exit_restores_list_selection	修复后通过	战斗返回本人、随机、收藏对应入口，分流见 test_native_exit_from_battle_returns_to_its_origin
+S015	test_story.gd	test_native_exit_from_battle_returns_to_its_origin	等效验证	确认普通剧情战通知启动层回标题，未逐帧进入画布
+S016	test_server.py	test_rejected_daily_gift_remains_available	移植差异	服务确认寄送成功才标记已送，失败后可继续领取赠送资格
+S017	test_network_market.gd	test_buy_list_reentry_checks_live_listings_instead_of_cached_counts	移植差异	移植会重查实时库存，防止过时的分类缓存阻止购买
 W001	test_story.gd	test_native_trigger_always_starts_on_first_poll	通过	—
 W002	test_story.gd	test_native_trigger_map_requires_exact_destination	通过	—
 W003	test_story.gd	test_native_trigger_clear_requires_target_map_and_last_monster_gone	通过	—
 W004	test_story.gd	test_native_trigger_item_requires_basic_field_state	通过	—
 W005	test_story.gd	test_native_trigger_item_count_caps_without_consuming_inventory	通过	—
 W006	test_story.gd	test_native_trigger_latches_require_interaction_or_battle_return	通过	—
+W007	test_story.gd	test_world_rectangle_and_investigation	通过	—
+W008	test_story.gd	test_world_rectangle_and_investigation	通过	—
+W009	test_story.gd	test_world_rectangle_and_investigation	通过	—
 W010	test_story.gd	test_native_trigger_level_includes_threshold	通过	—
+W011	test_story.gd	test_world_unsupported_trigger_and_empty_wait	部分验证	触发码99在加载时拒绝，验证不推进，未进入原生触发器分支
+W012	test_story.gd	test_world_interaction_requires_matching_idle_trigger	通过	—
+W013	test_story.gd	test_world_interaction_requires_matching_idle_trigger	通过	—
+W014	test_story.gd	test_world_drop_species_stack_and_percentage	修复后通过	物种号双方按末三位匹配
+W015	test_story.gd	test_world_drop_species_stack_and_percentage	通过	—
+W016	test_story.gd	test_world_drop_species_stack_and_percentage	通过	—
+W017	test_story.gd	test_world_successor_and_end_portals	通过	—
+W018	test_story.gd	test_world_serial_jump_and_end	通过	—
+W019	test_story.gd	test_world_wait_and_music_requests	部分验证	已验等待与时间轴请求，未验宿主帧数或毫秒数
+W020	test_story.gd	test_world_backdrop_accepts_raw_state	修复后通过	原值 7 写入效果请求并推进，只有 1 显示黑底
+W021	test_story.gd	test_world_dialogue_narration_and_quest_reset	通过	—
+W022	test_story.gd	test_map_filter_clears_previous_map_effect	部分验证	已验切换滤镜清效果，未验模式3原始状态值
+W023	test_story.gd	test_world_free_resource_advances_without_removing_actors	部分验证	已验六个编号均继续推进，移植无原生缓存分类及释放接口
+W024	test_story.gd	test_world_actor_place_reuse_remove_and_animate	通过	—
+W025	test_story.gd	test_world_actor_place_reuse_remove_and_animate	通过	—
+W026	test_story.gd	test_world_actor_place_reuse_remove_and_animate	通过	—
+W027	test_story.gd	test_world_actor_place_reuse_remove_and_animate	等效验证	移植已移除对象不保留非活动槽，复测重复移除
+W028	test_story.gd	test_world_script_motion_camera_modes	部分验证	已验目标及无跟随，未验原生运动参数 6
+W029	test_story.gd	test_world_script_motion_camera_modes	修复后通过	接受慢速跟随参数 3，未核验画面速度
+W030	test_story.gd	test_world_actor_place_reuse_remove_and_animate	通过	—
+W031	test_story.gd	test_world_rebuild_and_clear_map_objects	通过	—
+W032	test_story.gd	test_world_rebuild_and_clear_map_objects	通过	—
+W033	test_story.gd	test_world_warp_enable_does_not_mark_passage	通过	—
+W034	test_story.gd	test_world_load_map_mark_only_for_positive_flag	通过	—
+W035	test_story.gd	test_world_boundary_timeline	通过	—
+W036	test_story.gd	test_world_boundary_timeline	通过	—
+W037	test_story.gd	test_world_unsupported_trigger_and_empty_wait	等效验证	空等待连续四轮不推进，移植额外报告参数错误
+W038	test_story.gd	test_world_boundary_wait_for_active_actor	等效验证	移出版以离池表示失活，动作归零和离池分别解除等待
+W039	test_story.gd	test_world_item_add_and_bulk_remove	通过	—
+W040	test_story.gd	test_world_item_add_and_bulk_remove	通过	—
+W041	test_story.gd	test_world_converging_camera_gate	修复后通过	模式4等待镜头收敛，宿主舍入和完成另见 test_field_camera.gd 的 test_world_camera_mode_four_rounds_each_step
+W042	test_story.gd	test_world_dialogue_narration_and_quest_reset	通过	—
+W043	test_story.gd	test_world_dialogue_narration_and_quest_reset	通过	—
+W044	test_story.gd	test_world_dialogue_narration_and_quest_reset	通过	—
+W045	test_story.gd	test_world_pause_reads_low_byte	修复后通过	暂停值截取低八位
+W046	test_story.gd	test_world_actor_place_reuse_remove_and_animate	通过	—
+W047	test_story.gd	test_world_wait_and_music_requests	等效验证	同曲不重播，不同曲发出新请求
+W048	test_story.gd	test_story_portal_refresh_adds_and_removes_without_interrupting_objects	通过	—
+W049	test_story.gd	test_world_map_records_exact_key	通过	—
+W050	test_story.gd	test_world_map_records_exact_key	通过	—
+W051	test_story.gd	test_world_map_records_exact_key	通过	—
+W052	test_story.gd	test_world_heal_and_rest_threshold	通过	—
+W053	test_story.gd	test_world_initialize_parameters	通过	—
+W054	test_story.gd	test_event_monster_evicts_first_when_party_full	通过	—
+W055	test_story.gd	test_event_monster_missing_resource_blocks_even_when_bag_full	通过	物种创建失败保持队伍，满包拒绝另见 test_event_monster_full_bag_warns_and_continues
+W056	test_story.gd	test_starter_select	通过	—
+W057	test_story.gd	test_world_event_battle_passes_script_id	通过	—
+W058	test_story.gd	test_story_choice_jumps_then_saves_selected_branch	通过	—
+W059	test_story.gd	test_world_map_records_exact_key	通过	—
+W060	test_story.gd	test_world_map_records_exact_key	通过	—
+W061	test_story.gd	test_world_map_records_exact_key	通过	—
+W062	test_story.gd	test_walk_trigger_checks_before_object_update	部分验证	已验走入触发区后推进，未验输入清空与任务标识
+W063	test_story.gd	test_world_collision_masks_low_three_bits	通过	—
+W064	test_story.gd	test_world_collision_masks_low_three_bits	通过	—
+W065	test_story.gd	test_world_boundary_blocked_warp	等效验证	缺主角无响应；空表及无传送数据另见 test_field_warp.gd 的 test_world_overlapping_warp_choice
+W066	test_field_warp.gd	test_world_overlapping_warp_choice	通过	—
+W067	test_field_warp.gd	test_world_overlapping_warp_choice	通过	—
+W068	test_story.gd	test_world_warp_pass_and_followers	等效验证	直接检查待传送目的地，不依赖原生返回码
+W069	test_story.gd	test_world_boundary_blocked_warp	通过	—
+W070	test_story.gd	test_world_warp_pass_and_followers	通过	—
+W071	test_story.gd	test_world_warp_pass_and_followers	通过	—
+W072	test_story.gd	test_world_wild_spawn_weights_and_order	通过	—
+W073	test_story.gd	test_world_wild_spawn_weights_and_order	通过	—
+W074	test_story.gd	test_world_wild_spawn_weights_and_order	通过	—
+W075	test_story.gd	test_world_warp_pass_and_followers	通过	—
+W076	test_story.gd	test_world_boundary_transition_input	等效验证	动作10和11阻断确认、菜单及方向，释放不中断，移植按键接口无返回值
+W077	test_field_warp.gd	test_world_only_idle_confirmation_prefers_actor	修复后通过	行走、冲刺、采集时不再响应确认
+W078	test_story.gd	test_world_directions_dash_and_release	通过	—
+W079	test_story.gd	test_world_directions_dash_and_release	通过	—
+W080	test_field_warp.gd	test_world_only_idle_confirmation_prefers_actor	部分验证	同一确认只调用对话逻辑，未构造真实宝箱和朝向
+W081	test_story.gd	test_world_harvest_item_boundaries	部分验证	已验交互分类，未验动作切换
+W082	test_story.gd	test_world_harvest_item_boundaries	通过	—
+W083	test_story.gd	test_native_save_key_checks_tutorial_before_opening	通过	事件2提示38，事件3进入存档页
+W084	test_field_warp.gd	test_world_only_idle_confirmation_prefers_actor	通过	—
+W085	test_field_warp.gd	test_world_only_idle_confirmation_prefers_actor	修复后通过	仅地图组0–5响应地图入口
+W086	test_field_warp.gd	test_world_airship_entry_modes	通过	组2和4的提示另见 test_world_airship_denial
+W087	test_field_warp.gd	test_world_airship_entry_modes	修复后通过	访问进岛禁止登船，终章同图不受影响
+W088	test_story.gd	test_world_boundary_boarding_transition	修复后通过	登船时保留了旧朝向16，已按 Field_Warp1_mKeyPressed:23 重置到32再进入动作10
+W089	test_story.gd	test_world_harvest_consumption	通过	—
+W090	test_story.gd	test_world_harvest_consumption	通过	—
+W091	test_story.gd	test_world_boundary_gather_on_hit	通过	—
+W092	test_story.gd	test_world_boundary_gather_on_hit	通过	—
+W093	test_story.gd	test_world_boundary_gather_on_hit	通过	—
+W094	test_story.gd	test_world_harvest_consumption	等效验证	验证命中时消耗次数与提示，采用移植的动作4判定帧
+W095	test_story.gd	test_world_boundary_gather_on_hit	通过	—
+W096	test_story.gd	test_world_harvest_consumption	等效验证	验证命中时消耗次数与提示，采用移植的动作4判定帧
+W097	test_story.gd	test_world_boundary_gather_on_hit	通过	—
+W098	test_story.gd	test_world_box_opening_marks_only_current_map	等效验证	同步开箱只清当前图，移植合并动画阶段
+W099	test_story.gd	test_native_island_chest_routes_by_current_visit_only	修复后通过	13离线开箱入包并存档，25和26只发领取请求，岛主位图见 P021
+W100	test_story.gd	test_native_full_chest_saves_empty_result_and_cannot_reopen	等效验证	满包提示94，存档仍记为已开，移植同步执行
+W101	test_story.gd	test_native_full_chest_saves_empty_result_and_cannot_reopen	等效验证	再次交互返回失败，库存及已开记录不变，移植没有独立阶段7
+W102	test_story.gd	test_world_heal_and_rest_threshold	通过	—
+W103	test_story.gd	test_world_heal_and_rest_threshold	通过	—
+W104	test_story.gd	test_world_declining_inn_costs_nothing	通过	—
+W105	test_story.gd	test_world_guild_second_confirmation	通过	—
+W106	test_story.gd	test_world_guild_second_confirmation	通过	—
+W107	test_story.gd	test_world_trade_prices	部分验证	空记录和非正数量已验，移植无独立第二参数
+W108	test_story.gd	test_world_trade_prices	通过	—
+W109	test_story.gd	test_world_trade_prices	部分验证	空记录和非正数量已验，移植无独立第二参数
+W110	test_story.gd	test_world_trade_prices	通过	—
+W111	test_story.gd	test_world_trade_prices	通过	—
+W112	test_food_shop.gd	test_world_food_money_and_material_checks	通过	—
+W113	test_food_shop.gd	test_world_food_money_and_material_checks	通过	—
+W114	test_food_shop.gd	test_world_food_money_and_material_checks	通过	—
+W115	test_story.gd	test_world_ordinary_dialogue_cycles_after_missing_quest	修复后通过	Evt_chtFRONT:19–24 起始组−1按共享计数轮播，任务资源缺失回退普通文本
+W116	test_story.gd	test_world_ordinary_dialogue_cycles_after_missing_quest	修复后通过	Evt_chtFRONT:19–24 起始组−1按共享计数轮播，任务资源缺失回退普通文本
+W117	test_story.gd	test_world_quest_preview_and_accept	通过	—
+W118	test_story.gd	test_world_quest_preview_and_accept	通过	—
+W119	test_story.gd	test_world_non_material_ids_do_not_count	通过	—
+W120	test_story.gd	test_world_quest_counter_reports	通过	—
+W121	test_story.gd	test_world_quest_counter_reports	通过	—
+W122	test_story.gd	test_world_quest_counter_reports	通过	—
+W123	test_story.gd	test_native_quest_completion_requires_an_active_slot	通过	重复提交无奖励信号，完整进度保持不变
+W124	test_story.gd	test_world_quest_bonus_and_payment	通过	—
+W125	test_story.gd	test_world_quest_member_eligibility	通过	—
+W126	test_story.gd	test_world_quest_bonus_and_payment	通过	—
+W127	test_story.gd	test_native_quest_completion_requires_an_active_slot	通过	任务46完成后提示410，清槽并设置完成标记
+W128	test_story.gd	test_world_serial_jump_and_end	通过	—
+W129	test_story.gd	test_world_box_and_warp_flags_by_map_id	等效验证	按地图编号验证跨字节对应的状态，存档采用列表与字典
+W130	test_story.gd	test_world_box_and_warp_flags_by_map_id	等效验证	按地图编号验证跨字节对应的状态，存档采用列表与字典
+W131	test_story.gd	test_world_box_and_warp_flags_by_map_id	等效验证	按地图编号验证跨字节对应的状态，存档采用列表与字典
+W132	test_story.gd	test_world_box_and_warp_flags_by_map_id	等效验证	按地图编号验证跨字节对应的状态，存档采用列表与字典
+W133	test_story.gd	test_world_export_missing_boxes	修复后通过	仅导入时强制 100–102 缺失
+W134	test_story.gd	test_world_export_missing_boxes	修复后通过	仅导入时强制 100–102 缺失
+W135	test_story.gd	test_world_export_missing_boxes	通过	—
+W136	test_story.gd	test_world_import_missing_boxes	修复后通过	仅导入时强制 100–102 缺失
+W137	test_story.gd	test_world_import_missing_boxes	修复后通过	仅导入时强制 100–102 缺失
+W138	test_story.gd	test_world_import_missing_boxes	修复后通过	仅导入时强制 100–102 缺失
+W139	test_story.gd	test_world_import_missing_boxes	修复后通过	仅导入时强制 100–102 缺失
+W140	test_story.gd	test_world_warp_enable_does_not_mark_passage	通过	—
+W141	test_story.gd	test_world_warp_enable_does_not_mark_passage	通过	—
+W142	test_story.gd	test_world_box_and_warp_flags_by_map_id	等效验证	按地图编号验证跨字节对应的状态，存档采用列表与字典
+W143	test_story.gd	test_world_box_and_warp_flags_by_map_id	等效验证	按地图编号验证跨字节对应的状态，存档采用列表与字典
+W144	test_story.gd	test_world_box_and_warp_flags_by_map_id	等效验证	按地图编号验证跨字节对应的状态，存档采用列表与字典
+W145	test_story.gd	test_world_box_and_warp_flags_by_map_id	等效验证	按地图编号验证跨字节对应的状态，存档采用列表与字典
+W146	test_story.gd	test_world_footprint_bounds_and_corners	通过	—
+W147	test_story.gd	test_world_multitile_rectangle_scans_both_rows	通过	—
+W148	test_story.gd	test_world_multitile_rectangle_scans_both_rows	通过	—
+W149	test_story.gd	test_world_footprint_bounds_and_corners	通过	—
+W150	test_story.gd	test_world_encounter_grade_scan_bounds	通过	—
+W151	test_story.gd	test_world_encounter_grade_scan_bounds	修复后通过	按序查到 199，首个缺号停止
+W152	test_story.gd	test_world_encounter_grade_scan_bounds	修复后通过	按序查到 199，首个缺号停止
+W153	test_story.gd	test_world_wild_spawn_weights_and_order	通过	—
+W154	test_story.gd	test_world_wild_spawn_weights_and_order	通过	—
+W155	test_story.gd	test_world_wild_spawn_weights_and_order	通过	—
+W156	test_story.gd	test_world_boundary_timeline	等效验证	宿主计时代替内部计数，事件7两次等待各自从零开始，第二段拒收旧回执
+W157	test_story.gd	test_world_serial_jump_and_end	等效验证	事件42推进到43
+W158	test_story.gd	test_world_successor_and_end_portals	通过	—
+W159	test_story.gd	test_world_successor_and_end_portals	修复后通过	末尾无后继时补发传送点刷新请求
+W160	test_story.gd	test_world_serial_jump_and_end	通过	—
+W161	test_story.gd	test_world_boundary_event_latch_reset	等效验证	两个事件复用同号交互，切换后重新等待触发，旧完成回执无效
+W162	test_story.gd	test_world_serial_jump_and_end	通过	—
+W163	test_story.gd	test_world_pickup_updates_progress_immediately	部分验证	已验入包后的进度和提示保护，未验底层返回值
+W164	test_story.gd	test_world_pickup_updates_progress_immediately	部分验证	已验入包后的进度和提示保护，未验底层返回值
+W165	test_story.gd	test_world_non_item_interaction_keeps_progress	部分验证	交互编号不符时未推进、未统计物品，移植没有 Evt_stdCHECK 的独立返回值
+W166	test_story.gd	test_world_pickup_updates_progress_immediately	部分验证	已修复入包即写进度；验 2/3/5，零库存无入包回调

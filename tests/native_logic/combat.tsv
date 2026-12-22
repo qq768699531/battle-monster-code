@@ -1,7 +1,7 @@
 id	模块	优先级	场景	前置与输入	操作	预期结果	原版依据	证据状态
 C001	指令	P0	物理和技能出手	动作码分别为 1、2	确认合法目标，观察下一战斗状态	分别转 ATTACK、SKILL，均初始化延迟	Battle_Target_Next:3-25	已核实
 C002	指令	P1	防御	动作码 3	确认合法目标，观察下一战斗状态	进入 DEFENCE 并初始化延迟	Battle_Target_Next:8-10	已核实
-C003	指令	P1	站位切换	动作码 4、9 各一次	确认合法目标，观察下一战斗状态	两者均转 POSITION 并初始化延迟	Battle_Target_Next:11-14	已核实
+C003	指令	P1	逃跑失败与目标消失	动作码 4、9 各一次	逃跑失败或攻击候选全部离场，观察下一战斗状态	两者均转 POSITION 并初始化延迟	Battle_Target_init:227-237；Battle_Target_Next:11-14	已核实
 C004	指令	P1	使用道具	动作码 5	确认合法目标，观察下一战斗状态	转 ITEM2 并初始化延迟	Battle_Target_Next:15-17	已核实
 C005	指令	P1	查情报跳过行动延迟	动作码 6	确认合法目标，观察下一战斗状态	进入 INFO，不初始化行动延迟	Battle_Target_Next:18-19	已核实
 C006	指令	P0	发起捕获	动作码 7	确认合法目标，观察下一战斗状态	进入 CAPTURE_HIDE 并初始化延迟	Battle_Target_Next:20-22	已核实

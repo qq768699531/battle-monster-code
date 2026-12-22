@@ -46,21 +46,35 @@ def check_execution(rules):
     seen = set()
     tests = {}
     results = Counter()
+    python_suites = {"test_server.py": ROOT.parents[1] / "tools/service/test_server.py",
+                     "test_native_data.py": ROOT / "test_native_data.py"}
     with (ROOT / "execution.tsv").open(encoding="utf-8-sig", newline="") as source:
         rows = csv.reader(source, delimiter="\t")
         check(next(rows) == "id 测试文件 测试函数 结果 备注".split(), "execution.tsv")
         for key, filename, name, result, note in rows:
             check(key in rules and key not in seen, key)
             seen.add(key)
-            check(re.fullmatch(r"test_\w+\.gd", filename), filename)
+            check(filename in python_suites or re.fullmatch(r"test_\w+\.gd", filename), filename)
             if filename not in tests:
-                text = (ROOT.parent / "unit" / filename).read_text(encoding="utf-8")
-                tests[filename] = set(re.findall(r"^func (test_\w+)\(", text, re.M))
+                path = python_suites.get(filename, ROOT.parent / "unit" / filename)
+                text = path.read_text(encoding="utf-8")
+                pattern = r"^    def (test_\w+)\(" if filename in python_suites else r"^func (test_\w+)\("
+                tests[filename] = set(re.findall(pattern, text, re.M))
             check(name in tests[filename], (key, filename, name))
-            check(result in {"通过", "修复后通过", "部分验证", "等效验证", "失败"}, key)
+            check(result in {"通过", "修复后通过", "部分验证", "等效验证", "失败", "移植差异"}, key)
             check(result == "通过" or note.strip() not in {"", "—"}, key)
             results[result] += 1
-    print("execution", len(seen), results)
+    gaps = set()
+    with (ROOT / "gaps.tsv").open(encoding="utf-8-sig", newline="") as source:
+        rows = csv.reader(source, delimiter="\t")
+        check(next(rows) == ["id", "原因"], "gaps.tsv")
+        for key, reason in rows:
+            check(key in rules and key not in seen and key not in gaps, key)
+            check(reason.strip() not in {"", "—"}, key)
+            gaps.add(key)
+    missing = rules.keys() - seen - gaps
+    check(not missing, sorted(missing))
+    print("execution", len(seen), results, "gaps", sorted(gaps))
 
 
 def event_targets(assets, cases_by_id):
