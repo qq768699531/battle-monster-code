@@ -110,10 +110,12 @@ class BattleRoutes:
             ranking = self._battle_ranking()
             rank = next(index + 1 for index, entry in enumerate(ranking)
                         if entry["username"] == username)
+            log = user["battle"]["log"]
             return 200, {"username": username, "rating": user["battle"]["rating"], "wins": user["battle"]["wins"],
                          "losses": user["battle"]["losses"], "draws": user["battle"]["draws"],
                          "rank": rank, "rank_change": user["battle"]["rank_change"],
-                         "log": user["battle"]["log"],
+                         "rank_delta": log[-1].get("rank_delta", 0) if log else 0,
+                         "log": log,
                          "mode_counts": self._battle_mode_counts(user["battle"]),
                          "ranking_basis": "elo-rating"}
 
@@ -258,6 +260,17 @@ class BattleRoutes:
                 opponent["battle"]["log"][-1].update({
                     "rank": ranks[username], "id": user["island_id"],
                     "rank_change": opponent_rank_change, "encounter": encounter_id})
+                # rank_change is the legacy Elo delta. Freeze actual positions after
+                # both records update the win/loss tie-breakers, including on replay.
+                after = {entry["username"]: index + 1
+                         for index, entry in enumerate(self._battle_ranking())}
+                encounter["ranking"] = {}
+                for side, player in (("own", user), ("opponent", opponent)):
+                    name = player["username"]
+                    movement = {"rank_before": ranks[name], "rank_after": after[name],
+                                "rank_delta": ranks[name] - after[name]}
+                    encounter["ranking"][side] = movement
+                    player["battle"]["log"][-1].update(movement)
                 self._persist()
                 return 200, receipt(encounter)
 

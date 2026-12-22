@@ -53,6 +53,15 @@ class LogResultOutput extends Control:
 		icon = result
 
 
+func test_rank_display_prefers_position_change_over_elo() -> void:
+	var payload := {"rank": 3, "rank_delta": -2, "rank_change": -17}
+	assert_eq(BattleZoneRuntime._battle_zone_stats(payload).rank_change, -2)
+	payload.rank_delta = 0
+	assert_eq(BattleZoneRuntime._battle_zone_stats(payload).rank_change, 0)
+	payload.erase("rank_delta")
+	assert_eq(BattleZoneRuntime._battle_zone_stats(payload).rank_change, -17)
+
+
 func test_battle_zone_home_panel_and_record_units() -> void:
 	var view = BattleZoneScene.instantiate()
 	add_child_autofree(view)

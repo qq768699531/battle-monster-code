@@ -459,7 +459,7 @@ static func _battle_integer(value: Variant) -> Variant:
 
 static func _battle_zone_stats(payload: Dictionary) -> Dictionary:
 	var stats := {"rank": _battle_integer(payload.get("rank")),
-		"rank_change": _battle_integer(payload.get("rank_change"))}
+		"rank_change": _battle_integer(payload.get("rank_delta", payload.get("rank_change")))}
 	for mode in ["ranked", "friendly", "offline"]:
 		for result in ["wins", "losses"]:
 			stats[mode + "_" + result] = null
