@@ -56,13 +56,9 @@ func _check() -> void:
 	_expect(guild.view.present(AssetCatalog, table, log, 0, QuestLog.CONTEXT_GUILD, {}, progress),
 		"公会任务组件无法显示")
 	_expect(guild.view.guild_quest_type.visible, "公会任务类型图标未显示")
-	for footer in [
-		[WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK],
-		[WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK],
-		[WindowTransition.FooterSlot.MIDDLE, Footer.Glyph.MIX],
-	]:
-		var slot: int = footer[0]
-		_expect(guild.view.window.configure_footer(AssetCatalog, slot, footer[1]), "页脚图标无法加载")
+	_expect(guild.view.window.configure_footer_options(AssetCatalog,
+		[Footer.Glyph.OK, Footer.Glyph.BACK, Footer.Glyph.MIX]), "页脚图标无法加载")
+	for slot in [WindowTransition.FooterSlot.LEFT, WindowTransition.FooterSlot.RIGHT, WindowTransition.FooterSlot.MIDDLE]:
 		_expect(guild.view.window.footer_rect(slot).size != Vector2i.ZERO, "页脚尺寸丢失")
 	guild.queue_free()
 	await get_tree().process_frame
@@ -89,7 +85,7 @@ func _check() -> void:
 	var transitions: Array[bool] = []
 	prompt.confirmed.connect(func() -> void: confirmed.append(true))
 	prompt.transition_finished.connect(func(opened: bool) -> void: transitions.append(opened))
-	prompt.present("保存完成", Prompt.Form.OK)
+	prompt.present("保存完成", Prompt.Footer.OK)
 	prompt.open_window()
 	prompt.window.advance_transition(1.0)
 	_expect(transitions == [true], "确认框开窗信号丢失")

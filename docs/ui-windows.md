@@ -81,10 +81,15 @@
 - 启动场景静态持有等待提示，动态野外、战斗和演出置于其前面的内容宿主。等待提示的模态命中区
   遮挡下层输入，视觉遮罩在操作按钮之下；提示关闭后随启动场景一起释放。
 
-- 标题由 `WindowTransition.set_title()` 设置，统一使用窗口自身的标题样式。左、中、右页脚通过
-  `FooterSlot` 枚举交给 `configure_footer()`、`set_footer_visible()` 和 `footer_rect()` 管理；
-  图标使用 `WindowFooter.Glyph`，正文通过 `set_content()` / `set_body_content()` 交给窗口。
-  需要窗口直接接收页脚输入时，用 `set_footer_interactive()` 和 `footer_input` 信号。
+- 标题由 `WindowTransition.set_title()` 设置。正文通过 `set_content()` 或 `set_body_content()` 交给窗口。
+- Box4 用 `window.configure_footer_options(assets, [Footer.Glyph.OK, Footer.Glyph.BACK], handle_key)`
+  声明图标和按键回调。用 `set_footer_options([...])` 替换整组，空数组清空。OK 和发送占左侧，
+  BACK 在右侧，其余图标居中。相同位置只能选一项。仅稳态显示，点击分别走 Enter、Escape、0。
+  已有统一触控路由的页面省略回调。测试用 `footer_rect()` 点击实际位置，不在正文另放透明按钮。
+- Box2 用 `present_dialog(text, ConfirmBox.Footer.YES_NO, selected)` 配置自身底部一排。
+  `NONE` 无按钮，`OK` 单键，`YES_NO` 双选。双选默认选“否”，数量调整时传 -1 暂不选中。
+  每次切换时正文和按钮一起入队。确认框不另绘 Box4 图标。露出的外层图标按当前页面状态处理，
+  被遮挡处由最上层控件接收输入。
   仅 BOX4 完全展开（相位 4）且未等待时显示页面请求的按键。打开和关闭期间，按键和
   `set_footer_content()` 注册的自定义热区一起隐藏。复用窗口时应按当前入口重新设置各键。
 

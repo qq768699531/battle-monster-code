@@ -2,7 +2,7 @@ id	模块	优先级	场景	前置与输入	操作	预期结果	原版依据	证�
 U001	窗口交互	P1	通用窗口	BOX4开合和复用	逐阶段检查按钮与自定义热区	仅完全展开时启用已请求按键，切换BOX2后隐藏	Menu_win_Box4_DrawWindow:27-77	已核实
 U002	窗口交互	P1	普通地图	野外直接打开地图	展开窗口	展开后可确认和返回	EFC_mainTouchSTYLE:58-75	已核实
 U003	窗口交互	P1	任务地图	从公会任务进入地图	返回详情	地图仅BACK，详情恢复双键	EFC_mainTouchSTYLE:58-75	已核实
-U004	窗口交互	P1	任务详情	公会或支线任务	查看及进入接受确认	保留OK和BACK，热区与按键一致	EFC_mainTouchSTYLE:68-75	已核实
+U004	窗口交互	P1	任务详情	公会或支线任务	查看及进入接受确认	详情双键可点击，接受确认时露出的返回键取消本次确认	EFC_mainTouchSTYLE:68-75；Menu_win_Box2_DrawSelect:34-36	已核实
 U005	窗口交互	P1	结算	战斗或任务完成	从打开推进到关闭	仅可确认阶段有OK，无BACK	EFC_mainTouchSTYLE:78-82；EFC_mainTouchSTYLE:189-196	已核实
 U006	窗口交互	P1	合成	已选材料	点击确认页双键	OK执行选项，BACK退回选择，运行时撤销热区	EFC_mainTouchSTYLE:214-236	已核实
 U007	窗口交互	P1	强化	已选对象	点击确认页双键	OK执行选项，BACK退回选择，运行时撤销热区	EFC_mainTouchSTYLE:214-236	已核实
@@ -12,3 +12,10 @@ U010	窗口交互	P1	邮箱	空收件箱、表单及选球	切换焦点和编辑
 U011	窗口交互	P1	市场买入	打开买入详情	切换装备	窗外方向与返回可用，无窗内双键	EFC_mainTouchSTYLE:302-322	已核实
 U012	窗口交互	P1	市场卖出	打开卖出详情	切换装备	窗内仅BACK	EFC_mainTouchSTYLE:302-322	已核实
 U013	窗口交互	P1	商店切换分类	装备和技能书各六列，出售背包容量72	来回切换并向下移动到第13格	装备显示三行，技能书显示两行且滚动一行，背包容量不变	Field_Item_DrawList:274-290；Menu_Item_DrawList:58-79	已核实
+U014	窗口交互	P1	通用页脚	多种按钮组合	切换、清空及传入同槽冲突项	OK与发送共用左键，返回固定右侧，其余动作居中，旧按键不再响应	Menu_win_Box_DrawKeyInfo:12-122	已核实
+U015	窗口交互	P1	通用确认框	纯提示、单键、双选	分别确认与取消	自身底部按配置显示无按钮、确定、是与否，只有可见键可点，不叠加图标	Menu_win_Box2_DrawMessage:28；Menu_win_Box2_DrawOk:44-80；Menu_win_Box2_DrawSelect:36-106	已核实
+U016	窗口交互	P1	商店列表	三行道具店和两行装备店	鼠标或触摸点击页脚，买卖页返回后再点BACK	OK打开所选买卖页，返回列表后BACK关闭一次	EFC_mainTouchSTYLE:62-65；Menu_win_Box_DrawKeyInfo:12-122	已核实
+U017	窗口交互	P1	公会列表	关闭后重新打开	点击BACK再触摸OK	关闭和选择各执行一次	EFC_mainTouchSTYLE:62-65；Menu_win_Box_DrawKeyInfo:12-122	已核实
+U018	窗口交互	P1	公会挑战	挑战主窗口	点击可见OK和BACK	OK打开确认框，BACK先取消确认，再点才退出挑战	EFC_mainTouchSTYLE:66-67；EFC_mainTouchSTYLE:332-333	已核实
+U019	窗口交互	P1	飞艇地图	选择目的地	点击底部按键并打开确认框	确认时露出的地图双键处理本次确认或取消，取消后再点返回才关闭地图	Field_Warp2_mPaint:8-19；Menu_win_Box2_DrawSelect:34-36；EFC_mainTouchSTYLE:62-65	已核实
+U020	窗口交互	P1	买卖数量框	商品列表选中商品	打开数量框并点击底层页脚再取消	数量框自身配置是与否，露出的商品页按键按当前步骤确认或返回	EFC_mainTouchSTYLE:83-87；Field_Item_Buy_mPaint:4-20；Field_Item_DrawSelect:57-64	已核实
