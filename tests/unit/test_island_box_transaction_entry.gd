@@ -98,11 +98,6 @@ func _prepared() -> Dictionary:
 	return prepared.progress
 
 
-func _health(entry: Node, service: String = "b".repeat(32)) -> void:
-	entry._on_service_response("island-box-health", 200,
-		{"island_box_transactions": true, "service_id": service})
-
-
 func test_live_existing_journal_stops_without_reset_or_replay() -> void:
 	var store: FixtureStore = FixtureStore.new()
 	store.progress = _prepared()
@@ -111,15 +106,17 @@ func test_live_existing_journal_stops_without_reset_or_replay() -> void:
 	var field: FixtureField = FixtureField.new()
 	field.focused = false
 	entry._field = field
-	entry._island_box_live = true
-	entry._pending_service_action = {"slot": 0}
+	entry._current_island_id = "01123456789"
+	entry._current_island_day = 10
+	entry._current_island_service_id = "b".repeat(32)
+	entry._current_island_username = "01123456789"
 	var original: Dictionary = store.progress.duplicate(true)
-	entry._send_island_box_transaction()
+	entry._on_island_box_requested(97, Vector2i(1, 2), false)
 	assert_push_error("存档已有待确认的宝箱事务")
-	assert_true(entry._island_box_live)
+	assert_true(entry._box.live)
 	assert_false(field.focused)
 	assert_false(entry.returned_to_title)
-	assert_eq(entry._pending_service_action, {"slot": 0})
+	assert_eq(entry._pending_service_action, {"action": "island-box-transaction", "slot": 0})
 	assert_eq(store.progress, original)
 	assert_eq(store.saves, 0)
 	assert_eq(client.requests.size(), 0)
@@ -203,7 +200,7 @@ func test_live_unconfirmed_responses_keep_journal_for_recovery() -> void:
 		entry._on_service_response("island-box-transaction", response[0], {"error": response[1]})
 		assert_push_error("未知岛宝箱回执无法确认")
 		assert_false(entry.returned_to_title, str(response))
-		assert_true(entry._island_box_inflight, str(response))
+		assert_true(entry._box.inflight, str(response))
 		assert_eq(entry._runtime.warning_kind, 0)
 		assert_true(store.progress.has(Transaction.KEY), str(response))
 		assert_eq(field.completed, 0, str(response))

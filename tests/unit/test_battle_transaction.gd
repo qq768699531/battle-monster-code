@@ -102,7 +102,7 @@ func test_authentication_failure_never_retries_or_changes_transaction() -> void:
 	entry._mail.inflight = true
 	entry._market.inflight = true
 	entry._battle_request_inflight = true
-	entry._island_box_inflight = true
+	entry._box.inflight = true
 	for operation: String in ["save-id", "mail-claim", "market-create", "battle-create-team",
 			"battle-recovery", "island-box-transaction", "network-time"]:
 		entry._on_service_response(operation, 401, {"error": "unauthorized"})
@@ -111,7 +111,7 @@ func test_authentication_failure_never_retries_or_changes_transaction() -> void:
 	assert_eq(client.token, "token")
 	assert_eq(entry._pending_service_action, {"action": "mail-claim", "slot": 0})
 	assert_true(entry._mail.inflight and entry._market.inflight and \
-		entry._battle_request_inflight and entry._island_box_inflight)
+		entry._battle_request_inflight and entry._box.inflight)
 	assert_eq(entry._runtime.warning_kind, 0)
 	entry.free()
 	client.free()

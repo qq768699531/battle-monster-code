@@ -35,7 +35,7 @@ const BattleTransactionRuntime = preload("res://game/prime/network/battle_transa
 const BattleSession = preload("res://game/prime/network/battle_session/battle_session.gd")
 const BattleTransition = preload("res://game/battle/presentation/battle_transition/encounter_transition.tscn")
 const BattleChallenge = preload("res://game/save/battle_challenge/battle_challenge.gd")
-const IslandBoxRuntime = preload("res://game/prime/network/island_box_transaction_runtime/island_box_transaction_runtime.gd")
+const IslandBoxSession = preload("res://game/prime/network/island_box_transaction_runtime/island_box_session.gd")
 const MarketTransactionRuntime = preload("res://game/prime/network/market_transaction_runtime/market_transaction_runtime.gd")
 ## 发布版 `user://` 走产品自己的目录（`use_custom_user_dir`），老玩家的档在默认布局里，首次启动搬一次。
 const UserDirMigration = preload("res://engine/data/user_dir_migration/user_dir_migration.gd")
@@ -133,15 +133,9 @@ var _evolution_message_visible := false
 var _evolution_hints_visible := false
 var _field_slot := -1
 var _evolution_blocked := false
-var _island_box_recovering := false
-var _island_box_inflight := false
-var _island_box_service_id := ""
-var _island_box_live := false
-var _island_box_journal_saved := false
-var _island_box_tile := Vector2i.ZERO
-var _island_box_map := -1
-var _island_box_interior := false
+var _box := IslandBoxSession.new()
 var _service_configuration_error := ""
+
 var _field: Node2D
 ## 当前进的未知岛（岛主编号）：开箱要按它上报（原生包 293 的第一个参数）。
 var _current_island_id := ""
@@ -724,7 +718,6 @@ func _begin_service_action(action: Dictionary) -> void:
 	_pending_service_action = action.duplicate(true)
 	_mail = MailSession.new()
 	_market = MarketSession.new()
-	_island_box_recovering = false
 	_battle_recovering = false
 	_battle_request_inflight = false
 	_battle_starting = false
@@ -916,7 +909,7 @@ func _send_service_action() -> void:
 		"market-create", "market-buy", "market-cancel", "market-collect":
 			_market.send(_service_island_id, _service_client, _runtime)
 		"island-box-transaction":
-			_send_island_box_transaction()
+			_box.send(_save_store, _slot_progress, _service_island_id, _service_client)
 		"island-random":
 			_service_client.request_json("island-random-list", HTTPClient.METHOD_GET,
 				"/islands")
@@ -1104,74 +1097,14 @@ func _on_service_response(operation: String, status: int, payload: Variant) -> v
 		_pending_service_action = {"action": "network-time", "slot": slot}
 		_send_service_action()
 		return
-	if operation == "island-box-health":
-		if not _island_box_recovering:
-			return
-		var saved: Dictionary = _save_store.load_slot(int(_pending_service_action.get("slot", -1)))
-		var progress: Variant = saved.get("progress")
-		if status != 200 or not payload is Dictionary or payload.get("island_box_transactions") != true or \
-				not IslandBoxTransaction._hex(payload.get("service_id"), 32) or \
-				saved.get("status") != "ready" or not progress is Dictionary:
-			push_error("无法确认宝箱事务所属的服务，存档未更改。")
-			return
-		if not IslandBoxTransaction.valid(
-				progress.get(IslandBoxTransaction.KEY)) or \
-				progress[IslandBoxTransaction.KEY].service_id != payload.service_id:
-			push_error("宝箱事务所属服务不匹配。")
-			return
-		_island_box_service_id = payload.service_id
-		_begin_service_auth()
-		return
 	if operation == "island-box-transaction":
-		if not _island_box_inflight:
-			return
-		var slot := int(_pending_service_action.get("slot", -1))
-		var saved: Dictionary = _save_store.load_slot(slot)
-		if saved.get("status") != "ready":
-			push_error("无法读取待确认的宝箱事务存档。")
-			return
-		var pending: Dictionary = saved.progress.get(IslandBoxTransaction.KEY, {})
-		var box_resources: Object = null
-		if status == 200 and pending.get("deferred_grant", false):
-			box_resources = WorldResources.new()
-			if not box_resources.initialize(AssetCatalog, event_scripts):
-				return
-		if not payload is Dictionary:
-			push_error("宝箱事务回执不是对象。")
-			return
-		var settled: TransactionSettlement = IslandBoxRuntime.settle(saved.progress, status,
-			payload, box_resources)
-		if not _settlement_confirmed(settled):
-			return
-		var save_error: int = _save_store.save(slot, settled.progress)
-		if save_error != OK:
-			push_error("宝箱回执已确认，但存档写入失败：%s。" % error_string(save_error))
-			return
-		_island_box_inflight = false
-		if slot >= 0 and slot < _slot_progress.size():
-			_slot_progress[slot] = settled.progress
-		if _island_box_live:
-			_island_box_live = false
-			_island_box_journal_saved = false
+		var warning: Variant = _box.receive(status, payload, _save_store, _slot_progress,
+			event_scripts, _settlement_confirmed)
+		if warning != null:
 			_pending_service_action.clear()
-			if status == 200 and not _field.finish_island_box(
-					_island_box_map, _island_box_tile, pending.item, pending.added):
+			if not warning.is_empty():
 				_return_to_title()
-				_runtime.set_warning(1, "宝箱奖励已保存，但野外状态不一致；已返回标题。")
-				return
-			if status >= 400:
-				_return_to_title()
-				_runtime.set_warning(1, "宝箱未领取：%s。请重新进入未知岛。" %
-					str(settled.result.get("message", "")))
-				return
-			_field.set_island_box_pending(false)
-			return
-		RewardGrant.present_effects(settled.gain_effects)
-		_island_box_recovering = false
-		_pending_service_action = {"action": "network-time", "slot": slot}
-		if status >= 400:
-			_runtime.set_warning(1, "宝箱事务已恢复：%s" % str(settled.result.get("message", "")))
-		_send_service_action()
+				_runtime.set_warning(1, warning)
 		return
 	if operation == "market-service-health":
 		if _market.check_health(status, payload):
@@ -1193,7 +1126,7 @@ func _on_service_response(operation: String, status: int, payload: Variant) -> v
 			_authenticated_service = _service_client.base_url
 			_send_service_action()
 			return
-		if _island_box_recovering or _island_box_live:
+		if _box.live:
 			push_error("宝箱事务账户认证失败，未创建新账户。")
 			return
 		if _battle_recovering:
@@ -1553,57 +1486,6 @@ func _on_island_progress_requested(map_id: int) -> void:
 	_service_client.request_json("island-progress", HTTPClient.METHOD_POST,
 		"/island/progress", {"island_id": _current_island_id, "map": map_id},
 		request.id, "", _current_island_service_id, true)
-
-
-func _send_island_box_transaction() -> void:
-	var slot := int(_pending_service_action.get("slot", -1))
-	var saved: Dictionary = _save_store.load_slot(slot)
-	var progress: Variant = saved.get("progress")
-	if saved.get("status") != "ready" or not progress is Dictionary:
-		push_error("无法读取待确认的宝箱事务。")
-		return
-	if _island_box_live and not _island_box_journal_saved and progress.has(IslandBoxTransaction.KEY):
-		push_error("存档已有待确认的宝箱事务；未发送请求或修改事务。")
-		return
-	if _island_box_live and not progress.has(IslandBoxTransaction.KEY):
-		if _current_island_username.is_empty() or \
-				_current_island_username != _service_island_id:
-			push_error("当前账户与访问未知岛的账户不匹配。")
-			return
-		var preview: Dictionary = _field.prepare_island_box(progress, _island_box_map,
-			_island_box_tile, _island_box_interior)
-		if not preview.get("ok", false):
-			push_error(str(preview.error))
-			return
-		var details := {"id": Crypto.new().generate_random_bytes(16).hex_encode(),
-			"service_id": _island_box_service_id,
-			"username": _service_island_id,
-			"island_id": _current_island_id, "map": _island_box_map, "day": _current_island_day,
-			"item": preview.item, "added": preview.added, "deferred_grant": true}
-		var prepared: TransactionPreparation = IslandBoxRuntime.prepare(preview.base, preview.rewarded,
-			details)
-		if prepared.status != TransactionPreparation.Status.PREPARED:
-			return
-		var save_error: int = _save_store.save(slot, prepared.progress)
-		if save_error != OK:
-			push_error("无法保存宝箱事务：%s；未发送领取请求。" % error_string(save_error))
-			return
-		_island_box_journal_saved = true
-		progress = prepared.progress
-		if slot >= 0 and slot < _slot_progress.size():
-			_slot_progress[slot] = progress
-	if not IslandBoxTransaction.valid(progress.get(IslandBoxTransaction.KEY)):
-		push_error("无法读取待确认的宝箱事务。")
-		return
-	var pending: Dictionary = progress[IslandBoxTransaction.KEY]
-	if pending.service_id != _island_box_service_id or \
-			pending.username != _service_island_id:
-		push_error("宝箱事务的账户或服务身份不匹配。")
-		return
-	_island_box_inflight = true
-	_service_client.request_json("island-box-transaction", HTTPClient.METHOD_POST,
-		"/islands/%s/box-claim" % pending.island_id.uri_encode(),
-		{"map": pending.map, "day": pending.day}, pending.id, "", pending.service_id)
 
 
 func _send_battle_recovery() -> void:
@@ -2058,23 +1940,13 @@ func _field_audio_stop_requested() -> void:
 
 ## 岛上宝箱只在开箱时请求；服务身份来自进岛回包，不额外探测或轮询。
 func _on_island_box_requested(map_id: int, tile: Vector2i, interior: bool) -> void:
-	if _field == null or _island_box_live:
+	if not _box.begin(_field, map_id, tile, interior, _current_island_id, _current_island_day,
+			_current_island_service_id, _current_island_username):
 		return
-	_field.set_island_box_pending(true)
-	_island_box_live = true
-	_island_box_journal_saved = false
-	_island_box_map = map_id
-	_island_box_tile = tile
-	_island_box_interior = interior
-	_pending_service_action = {"action": "island-box-transaction", "slot": _field.story.progress.slot}
-	if _current_island_id.is_empty() or _current_island_day < 0 or \
-			not IslandBoxTransaction._hex(_current_island_service_id, 32):
-		push_error("缺少未知岛的身份、访问日期或服务标识，未领取宝箱。")
-		return
+	_pending_service_action = {"action": "island-box-transaction", "slot": _box.slot}
 	if not _service_configuration_error.is_empty():
 		push_error(_service_configuration_error)
 		return
-	_island_box_service_id = _current_island_service_id
 	_begin_service_auth()
 
 
