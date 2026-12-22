@@ -64,9 +64,16 @@
 | 窗类 | 接入方式 |
 | --- | --- |
 | `WindowTransition` 及其子类 | 可见且相位不是 0／-4 就算开窗：`_ready`、可见性变化与 `phase` 赋值都会自己同步，开着的入栈、关掉的出栈；占哪个槽看 `kind`，旧窗去向看 `keep_previous`。 |
-| `confirm_box`（Box2 确认框族） | 组合页面：根是普通 `Control`，窗框是 `WindowFrame` 子实例（`window_transition`），正文与是／否在 `ConfirmBody`（`confirm_body.tscn`）里；`confirm_box.gd` 把窗口接口（`open_window`／`close_window`／`is_transitioning`／`window_size`／`phase`／`kind`／`transition_finished`／`set_content`）转发一次，宿主仍按窗口用。子类（`flee`／`defeat`／`inn`／`warp_confirm`／`status_confirmation`）直接继承该脚本，场景各自是同样的组合页面。 |
+| 六列物品列表 | 获得物品、商店买卖、料理、队伍装备和战斗物品继承 `game/field/runtime/item_grid_window/item_grid_page.tscn`。窗口和正文只在这里装配一次。 |
+| `confirm_box`（Box2 确认框族） | 逃跑、战败、旅店、传送和属性分配继承 `engine/ui/confirm_box/confirm_box.tscn`，只在根节点设置脚本和初始显隐。存档和捕获提示由 `box2_prompt` 调用同一组件。 |
 | 自绘全屏页（如菜单 `menu_view`）| 继承 `engine/ui/self_drawn_window/self_drawn_window.gd`：可见即开窗、隐藏即关窗，`window_kind_slot`／`keep_previous` 在场景里声明。 |
 | 主菜单子页（环境设定／帮助／支持／网络连接…）| 由页里的窗框（`settings_view` 本身、各页的 `Frame`）自己入栈，宿主 `PrimeView` 只管分发 `paint`；存档槽页的窗框（`background.tscn` 的 `Box`）同理。 |
+
+### 选择布局
+
+- 六列物品列表用 `item_grid_body.tscn`。普通物品三行，技能书和料理两行。页面选择行数、分类和余额显隐，传入计数、价格与详情，不设置节点坐标。料理材料通过 `set_custom_detail()` 放入同一详情区域。
+- 纯提示用 `present_status()`，单键提示用 `present_message()`，双选用 `present_select()`。通用确认框负责折行、尺寸、选项和按键，业务脚本负责默认选择与完成回调。数量与单价联动由已有的 `quantity_dialog` 管理。
+- 导出时避免修改继承场景的内部节点属性。新增状态通过组件接口传入，在源码和导出包中分别检查点击、开关和复用。
 
 窗口只实现三个契约方法：`window_open()`（现在算不算开着）、`window_kind()`（窗口还是确认框）、
 `window_previous()`（旧窗出栈还是收起）。管理器 `sync()` 只调这三个方法，不认具体窗类。
