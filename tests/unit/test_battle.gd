@@ -1690,6 +1690,76 @@ func test_awakened_profile_changes_skill_targets_and_segments() -> void:
 	BattleActionProfile.has(0)
 
 
+## C001 · Battle_Target_Next:3–25 → Battle_Delay_init:17 → Battle_Delay_Proc:36–44。
+## 不带先手与免延迟，确认目标后扣 200，命中记录区分普攻和技能。
+func test_native_attack_and_skill_start_delay_on_target_selection() -> void:
+	for action in ["attack", "skill"]:
+		var battle := Battle.new(_battle_enemies(), _battle_party(), func(limit: int) -> int: return limit - 1)
+		battle.actor = 3
+		battle.balls[3].species = 1
+		battle.balls[3].speed = 250
+		var hit := {"percent": 100, "all": false, "behind": false, "sound": 129}
+		assert_true(battle.act(action, 0, {}, {}, true, [hit]).ok)
+		assert_eq(battle.balls[3].speed, 50)
+		var hits := battle.resolve_action_step({"pending_hits": [hit], "sounds": []})
+		assert_eq(hits[0].skill, action == "skill")
+
+
+## C006 · Battle_Target_Next:20–22、Battle_Delay_Proc:36–44。
+func test_native_capture_starts_with_hide_and_delay() -> void:
+	var battle := Battle.new(_battle_enemies(), _battle_party(), func(limit: int) -> int: return limit - 1)
+	battle.actor = 3
+	battle.allow_flee = true
+	battle.balls[3].speed = 250
+	var consume := func(id: int, count: int) -> bool: return id == 5000 and count == 1
+	var result := battle.capture({"id": 5000, "type": 5, "index": 0}, 0, consume)
+	assert_true(result.ok)
+	assert_eq(result.steps[0].capture.stage, Battle.CaptureStage.HIDE)
+	assert_eq(battle.balls[3].speed, 50)
+
+
+## C012 · Battle_Menu_Auto:50–64。手动队伍无强制行动时，三个槽位都应等待指令。
+func test_native_manual_party_waits_for_command() -> void:
+	var battle := Battle.new(_battle_enemies(), _battle_party(), func(limit: int) -> int: return limit - 1)
+	for slot in [3, 4, 5]:
+		battle.actor = slot
+		assert_true(battle.get_manual() and not battle.forced_auto())
+
+
+## C015 · Battle_Ready_Set:20–74。两队共用上一名命中者，只有最后通过的成员取得先手。
+func test_native_priority_collision_across_both_teams() -> void:
+	var enemies := _battle_enemies()
+	var party := _battle_party()
+	for team in [enemies, party]:
+		for slot in range(3):
+			team[slot].passives[59] = int(slot < 2) * 100
+	var battle := Battle.new(enemies, party, func(_limit: int) -> int: return 0)
+	assert_eq(battle.balls.map(func(ball: Dictionary) -> int: return ball.priority), [0, 0, 0, 0, 100, 0])
+	assert_eq([battle.actor, battle.opening_passive_owner], [4, 4])
+
+
+## C016–C019 · Param_dmgIsRATE:8–32。石化让每次命中固定扣 1 HP，
+## 排除防御抵消、伤害浮动和属性相克对命中边界的干扰（Param_dmg1BASIC:61–102）。
+func test_native_physical_hit_level_boundaries() -> void:
+	for sample in [[-20, 849, 1], [-20, 850, 0], [-19, 899, 1], [-19, 900, 0],
+			[-10, 899, 1], [-10, 900, 0], [-9, 949, 1], [-9, 950, 0],
+			[0, 949, 1], [0, 950, 0], [10, 949, 1], [10, 950, 0], [11, 999, 1]]:
+		var random := func(limit: int) -> int:
+			if limit == 1000:
+				return sample[1]
+			return limit - 1
+		var battle := Battle.new(_battle_enemies(), _battle_party(), random)
+		battle.actor = 3
+		battle.balls[3].level = battle.balls[0].level + sample[0]
+		battle.balls[0].statuses[StatusEffect.Code.PETRIFY] = {"stacks": 1, "remaining": 3}
+		var hp_before := int(battle.balls[0].hp)
+		var hit := {"percent": 100, "all": false, "behind": false, "sound": 129}
+		assert_true(battle.act("attack", 0, {}, {}, true, [hit]).ok)
+		battle.resolve_action_step({"pending_hits": [hit], "sounds": []})
+		assert_eq(hp_before - int(battle.balls[0].hp), sample[2],
+			"等级差 %d，千分随机值 %d" % [sample[0], sample[1]])
+
+
 func _ball(species: int, level: int, equipment: int = -1) -> Dictionary:
 	return Battle.make_ball(CATALOG, [species, level, -1, 0, 0, 0, 0, 0, equipment, -1], 0)
 
@@ -1702,7 +1772,24 @@ func _battle_enemies() -> Array:
 func _battle_party() -> Array:
 	return [_ball(49, 66), _ball(62, 60), _ball(86, 62)]
 
-## 石化（槽 6）：`Param_dmg1BASIC`／`dmg2BASIC` 的 +132 非 0 时把伤害强制成 1。
+## C130 · Param_dmg1BASIC:91–93、Param_dmgBASIC:13–20。
+## 石化物理命中只提供一点伤害；先截断份额再算暴击，下一段仍可消费余下的一点。
+func test_petrified_physical_damage_is_shared_between_hits() -> void:
+	var battle := Battle.new(_battle_enemies(), _battle_party(), func(_limit: int) -> int: return 0)
+	battle.actor = 3
+	battle.balls[0].hp = 500
+	battle.balls[0].statuses[StatusEffect.Code.PETRIFY] = {"stacks": 1, "remaining": 3}
+	var first := {"percent": 99, "all": false, "behind": false, "sound": 129}
+	var last := first.duplicate()
+	last.percent = 100
+	assert_true(battle.act("attack", 0, {}, {}, true, [first, last]).ok)
+	battle.resolve_action_step({"pending_hits": [first], "sounds": []})
+	assert_eq(battle.balls[0].hp, 500)
+	battle.resolve_action_step({"pending_hits": [last], "sounds": []})
+	assert_eq(battle.balls[0].hp, 499)
+
+
+## 石化（槽 6）：命中时将基础伤害池设为 1。
 func test_petrify_caps_damage_at_one() -> void:
 	var battle = Battle.new(_battle_enemies(), _battle_party(),
 		func(_limit: int) -> int: return 0)

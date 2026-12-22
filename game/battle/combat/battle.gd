@@ -1088,9 +1088,8 @@ func _attack_hit(attacker_index: int, target_index: int, percent: int,
 		if int(attacker_passives[60]) > 0:
 			_notice_passive(attacker, 60)
 		damage += int(portion * (critical_percent + int(attacker_passives[60])) / 100)
-	# 原生 `Param_dmg1BASIC`／`Param_dmg2BASIC` 的 `+132`（槽 6 = 石化）非 0 时把伤害强制成 1。
-	if defender.get("statuses", {}).has(StatusEffect.Code.PETRIFY):
-		damage = 1
+	# Param_dmg1BASIC:61–102 在通过命中判定后才把石化目标的伤害池设为 1。
+	# 此处只消费本段份额，未命中或已耗尽的伤害池不能再次扣血。
 	var previous := int(MemberState.value(defender, "hp"))
 	MemberState.set_value(defender, "hp", maxi(0, previous - damage))
 	_feel_on_death(defender, previous)
