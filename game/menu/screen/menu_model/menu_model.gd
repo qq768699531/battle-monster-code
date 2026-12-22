@@ -593,15 +593,13 @@ static func use_item(progress: Dictionary, catalog: GameplayData,
 	var inventory: Variant = progress.get("inventory")
 	if not inventory is Dictionary:
 		return {"ok": false, "error": "背包数据不可用"}
-	var inventory_key := ""
-	for key: Variant in inventory:
-		if not key is String or not key.is_valid_int() or int(key) != item_id:
-			continue
-		if not inventory[key] is int or inventory[key] <= 0 or not inventory_key.is_empty():
-			return {"ok": false, "error": "道具数量不可用"}
-		inventory_key = key
+	var inventory_key: Variant = ItemInventoryRules.inventory_key(inventory, item_id)
+	if inventory_key == null:
+		return {"ok": false, "error": "道具数量不可用"}
 	if inventory_key.is_empty():
 		return {"ok": false, "error": "背包中没有该道具"}
+	if not inventory[inventory_key] is int or inventory[inventory_key] <= 0:
+		return {"ok": false, "error": "道具数量不可用"}
 	var parameter: Variant = progress.get("parameter", {})
 	var standard := standard_level(progress)
 	var level := 1

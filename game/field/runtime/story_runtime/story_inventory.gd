@@ -117,13 +117,10 @@ func _delete_inventory_item(item_id: int, quantity: int) -> bool:
 		return false
 
 	var inventory: Dictionary = _story.progress["inventory"]
-	var existing_key := ""
-	for key: Variant in inventory:
-		if ItemInventoryRules.canonical_numeric_key(str(key)) == str(item_id):
-			if not existing_key.is_empty():
-				push_error("原物品背包存在重复数值键")
-				return false
-			existing_key = str(key)
+	var existing_key: Variant = ItemInventoryRules.inventory_key(inventory, item_id)
+	if existing_key == null:
+		push_error("原物品背包存在重复数值键")
+		return false
 	var held := 0
 	if not existing_key.is_empty():
 		held = int(inventory[existing_key])
@@ -213,11 +210,9 @@ func consume_items(items: Dictionary[int, int]) -> bool:
 func consume_from(inventory: Dictionary, item_id: int, quantity: int) -> bool:
 	if item_id < 0 or quantity <= 0 or _story.progress.is_empty():
 		return false
-	var existing_key := ""
-	for key: Variant in inventory:
-		if ItemInventoryRules.canonical_numeric_key(str(key)) == str(item_id):
-			existing_key = str(key)
-			break
+	var existing_key: Variant = ItemInventoryRules.inventory_key(inventory, item_id)
+	if existing_key == null:
+		return false
 	if existing_key.is_empty() or not inventory[existing_key] is int or \
 			int(inventory[existing_key]) < quantity:
 		return false

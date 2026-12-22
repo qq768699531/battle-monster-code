@@ -48,20 +48,12 @@ func _monster_present() -> bool:
 
 func _item_condition(p: Array) -> bool:
 	var required: int = p[1]
-	var count := _item_count(p[0])
+	var count := SaveData.item_count(_story.progress, p[0])
 	_story.quest_progress = count
 	if count < required:
 		return false
 	_story.quest_progress = required
 	return true
-
-
-func _item_count(item_id: int) -> int:
-	var inventory: Dictionary = _story.progress["inventory"]
-	for key: Variant in inventory:
-		if ItemInventoryRules.canonical_numeric_key(str(key)) == str(item_id):
-			return int(inventory[key])
-	return 0
 
 
 ## 区域触发使用主角脚点，而不是只在跨格时更新的存档坐标。
@@ -420,7 +412,7 @@ func event_drop_for(species: int) -> int:
 	var p: Array = trigger["arguments"]
 	if int(p[2]) != species:
 		return -1
-	if _item_count(p[0]) >= p[1]:
+	if SaveData.item_count(_story.progress, p[0]) >= p[1]:
 		return -1
 	if _story._roll(100) >= p[3]:
 		return -1

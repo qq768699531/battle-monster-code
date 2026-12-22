@@ -1079,13 +1079,7 @@ func _item_target_quantity(item: Dictionary) -> int:
 	var inventory: Variant = story_runtime.progress.get("inventory")
 	if not inventory is Dictionary or not item.has("id"):
 		return 0
-	for key: Variant in inventory:
-		if key is String and key.is_valid_int() and int(key) == int(item["id"]):
-			var count: Variant = inventory[key]
-			if count is int:
-				return int(count)
-			return 0
-	return 0
+	return SaveData.item_count(story_runtime.progress, int(item.id))
 
 
 func use_selected_item_on_target() -> bool:

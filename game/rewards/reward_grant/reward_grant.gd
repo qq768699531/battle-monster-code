@@ -63,12 +63,9 @@ static func item_result(progress: Dictionary, item_id: int, quantity: int,
 	if bag < 0 or not progress.get("inventory") is Dictionary:
 		return {"status": ItemStatus.ERROR, "message": "原物品类型 %d 没有可用背包" % type}
 	var inventory: Dictionary = progress.inventory
-	var existing_key := ""
-	for key: Variant in inventory:
-		if InventoryRules.canonical_numeric_key(str(key)) == str(item_id):
-			if not existing_key.is_empty():
-				return {"status": ItemStatus.ERROR, "message": "原物品背包存在重复数值键"}
-			existing_key = str(key)
+	var existing_key: Variant = InventoryRules.inventory_key(inventory, item_id)
+	if existing_key == null:
+		return {"status": ItemStatus.ERROR, "message": "原物品背包存在重复数值键"}
 	var previous := 0
 	if not existing_key.is_empty():
 		previous = inventory[existing_key]

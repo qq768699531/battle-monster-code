@@ -6,6 +6,8 @@ extends RefCounted
 ## 不各自写 72／20，也不在读取时补默认数组；**缺键或类型不对就是存档数据错误**。
 ## 静态的种族／图鉴数值不属于存档，仍走 `content/` 与 `AssetCatalog`。
 
+const InventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
+
 ## 原生 `ItemData.bags` 的袋数（0 道具、1 装备、2 素材、3 技能书、4 精灵球、5 特殊球）。
 const BAG_COUNT := 6
 ## 新建角色时写入的初值（原生 `ParamData.itemCapacity` 初值）。
@@ -141,4 +143,10 @@ static func inventory(progress: Dictionary) -> Dictionary:
 
 
 static func item_count(progress: Dictionary, item_id: int) -> int:
-	return int(inventory(progress).get(str(item_id), 0))
+	var items := inventory(progress)
+	var key: Variant = InventoryRules.inventory_key(items, item_id)
+	if key == null:
+		push_error("原物品背包存在重复数值键")
+		return 0
+	var quantity: Variant = items.get(key, 0)
+	return quantity if quantity is int else 0

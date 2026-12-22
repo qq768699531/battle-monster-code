@@ -77,6 +77,19 @@ static func canonical_numeric_key(value: String) -> String:
 	return stripped
 
 
+## 存档允许前导零。返回实际键名供原位更新；空串表示未持有，null 表示重复编号，
+## 调用方必须拒绝写入，不能任选一格扣除或发放。
+static func inventory_key(inventory: Dictionary, item_id: int) -> Variant:
+	var wanted := str(item_id)
+	var found := ""
+	for key: Variant in inventory:
+		if key is String and canonical_numeric_key(key) == wanted:
+			if not found.is_empty():
+				return null
+			found = key
+	return found
+
+
 static func item_row(entry: ItemDefinition) -> Dictionary:
 	var row := {"id": entry.id, "type": entry.type, "index": entry.index,
 		"name": "原道具 %d:%d" % [entry.type, entry.index],

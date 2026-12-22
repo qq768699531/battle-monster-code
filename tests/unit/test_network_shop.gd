@@ -181,7 +181,9 @@ func test_story_reads_and_deletes_padded_inventory_keys() -> void:
 	var progress: Dictionary = Story.initial_progress(0, 0)
 	progress.inventory = {"0007000": 2}
 	var story := Story.new(FixtureWorld.new(), progress, StoryBattle)
-	assert_eq(story._events._item_count(7000), 2)
+	assert_eq(Story.SaveData.item_count(story.progress, 7000), 2)
+	assert_null(InventoryRules.inventory_key({"7000": 1, "0007000": 2}, 7000))
+	assert_false(story.consume_item(7000, 3))
 	assert_true(story._delete_inventory_item(7000, 1))
 	assert_eq(story.progress.inventory, {"0007000": 1})
 	assert_true(story._delete_inventory_item(7000, 2))
