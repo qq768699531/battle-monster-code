@@ -234,7 +234,7 @@ func test_item_and_monster_claim_use_local_grants_after_receipt() -> void:
 	messages.free()
 
 
-func test_real_service_send_recovery_and_claim() -> void:
+func test_real_service_send_late_receipt_and_claim() -> void:
 	if not OS.has_environment("BM_TEST_SERVICE_URL"):
 		pending("此集成用例需要独立的临时服务")
 		return
@@ -280,15 +280,13 @@ func test_real_service_send_recovery_and_claim() -> void:
 	sender._on_service_response("mail-send", 0, {"error": "request_timeout"})
 	assert_push_error("邮箱事务回执无法确认")
 	assert_true(sender_store.progress.has(Transaction.KEY))
+	# 待确认时禁止新请求。模拟原请求的真实回执迟到，使用相同事务完成结算。
 	sender._begin_service_action({"action": "network-time", "slot": 0})
-	response = await _next(queues[0])
-	sender._on_service_response(response[0], response[1], response[2])
-	response = await _next(queues[0])
+	assert_push_error("待确认的邮箱交易")
 	assert_eq(response[2].transaction_id, pending.id)
 	sender._on_service_response(response[0], response[1], response[2])
 	assert_eq(sender_store.progress.parameter.moneyBalance, 70)
 	assert_false(sender_store.progress.has(Transaction.KEY))
-	await _next(queues[0])
 	clients[1].request_json("mail-list", HTTPClient.METHOD_GET, "/mailbox")
 	response = await _next(queues[1])
 	assert_eq(response[2].messages.size(), 1)
@@ -341,14 +339,12 @@ func test_real_service_send_recovery_and_claim() -> void:
 		receiver._on_service_response("mail-claim", 0, {"error": "request_timeout"})
 		assert_push_error("邮箱事务回执无法确认")
 		assert_true(recipient_store.progress.has(Transaction.KEY))
+		# 待确认时禁止新请求。模拟原请求的真实回执迟到，使用相同事务完成结算。
 		receiver._begin_service_action({"action": "network-time", "slot": 0})
-		response = await _next(queues[1])
-		receiver._on_service_response(response[0], response[1], response[2])
-		response = await _next(queues[1])
+		assert_push_error("待确认的邮箱交易")
 		receiver._on_service_response(response[0], response[1], response[2])
 		assert_eq(recipient_store.progress.monsters.size(), 1)
 		assert_eq(recipient_store.progress.parameter.moneyBalance, 10)
-		await _next(queues[1])
 		clients[0].request_json("mail-list", HTTPClient.METHOD_GET, "/mailbox")
 		response = await _next(queues[0])
 		assert_eq(response[2].messages.size(), 1)
