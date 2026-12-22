@@ -98,6 +98,10 @@ func test_the_open_window_remains_visible_during_capture() -> void:
 
 
 func test_capture_excludes_windows_and_overlay_canvases() -> void:
+	# 需要捕获本例的场景，先让上一个用例的背景复用期结束。
+	for _frame in Manager.SESSION_GRACE_FRAMES + 1:
+		await get_tree().process_frame
+	assert_null(UiWindows.background())
 	var effect := ColorRect.new()
 	effect.color = Color.BLUE
 	effect.position = Vector2(8, 8)

@@ -17,8 +17,11 @@ var _window: Control
 
 func before_each() -> void:
 	super()
+	# 背景层与窗口同级，使用独立宿主让两者随本用例一起释放。
+	var host := Control.new()
+	add_child_autofree(host)
 	_window = WindowScene.instantiate()
-	add_child_autofree(_window)
+	host.add_child(_window)
 	# 可见即开窗（窗口自己同步入栈），用例里默认收起，需要开窗的用例自己 show()。
 	_window.hide()
 
@@ -160,7 +163,7 @@ func test_common_footer_slots_track_window_bounds() -> void:
 	_player().advance(0.075)
 	var frame: Rect2 = _window.window_rect()
 	assert_eq(_window.footer_rect(WindowScript.FooterSlot.LEFT).position.x, int(frame.position.x) + 4)
-	assert_almost_eq(_window.footer_rect(WindowScript.FooterSlot.MIDDLE).get_center().x,
+	assert_almost_eq(float(_window.footer_rect(WindowScript.FooterSlot.MIDDLE).get_center().x),
 		frame.get_center().x, 1.0)
 	assert_eq(_window.footer_rect(WindowScript.FooterSlot.RIGHT).end.x, int(frame.end.x) - 4)
 	_window.window_size = Vector2i(200, 100)
@@ -447,19 +450,20 @@ func test_discard_window_keeps_its_buttons_in_the_clipped_content() -> void:
 
 func test_save_view_keeps_its_confirm_button_under_the_tracked_content() -> void:
 	var page := _page("res://game/field/runtime/save_view/save_view.tscn")
-	var content := page.get_node("Window/Window/Bounds/Content") as Control
-	var confirm := page.get_node("Window/Window/Bounds/Content/Layout/Body/Confirm") as Button
+	var window: Control = page.get_node("Window").window
+	var content := window.get_node("Bounds/Content") as Control
+	var confirm := content.get_node("Layout/ConfirmBody/Confirm") as Button
 	assert_true(content.is_ancestor_of(confirm), "the confirm button must ride `Window/Content`")
 	page.get_node("Window").open_window()
-	page.get_node("Window/Window/AnimationPlayer").advance(BAR_PHASE_TIME / 2.0)
+	window.advance_transition(BAR_PHASE_TIME / 2.0)
 	assert_true(content.is_visible_in_tree(), "save content is clipped to the frame")
-	var frame: Control = page.get_node("Window/Window/Bounds")
+	var frame: Control = window.get_node("Bounds")
 	assert_true(content.clip_contents)
 	assert_eq(content.get_global_rect(), frame.get_global_rect().grow(-3.0),
 		"提示框的裁剪边界是三层边框的内侧")
-	page.get_node("Window/Window/AnimationPlayer").advance(BAR_PHASE_TIME / 2.0)
+	window.advance_transition(BAR_PHASE_TIME / 2.0)
 	assert_true(content.is_visible_in_tree())
-	page.get_node("Window/Window/AnimationPlayer").advance(BAR_PHASE_TIME / 2.0)
+	window.advance_transition(BAR_PHASE_TIME / 2.0)
 	assert_true(content.is_visible_in_tree(), "save view content appears after opening")
 
 

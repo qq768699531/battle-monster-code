@@ -1,12 +1,8 @@
 extends Control
 ## Box2 提示框：共用原生 DrawSelect（是／否）、DrawOk（确定）与 DrawMessage（无按钮）的正文及窗框。
 ##
-## **组合，不继承窗口**：本页根是普通 `Control`，窗框是子实例 `WindowFrame`（`window_transition.tscn`），
-## 正文、点线与按键由场景声明，通过窗口内容接口挂载并随窗口裁切。
-## 场景根是实例的「继承场景」在导出转二进制时会把继承来的子节点属性压回
-## 默认值（见 `docs/PROGRESS.md` 的导出一节），所以本族不再用继承场景；窗口接口
-## （`open_window`／`close_window`／`window_size`／`phase`／`transition_finished`…）由本页转发一次，
-## 宿主仍把本页当窗口用。
+## 标准场景持有 WindowFrame 和 ConfirmBody。业务场景只替换根脚本和初始显隐，
+## 不覆盖实例内部属性，避免导出时丢失。窗口开合与布局接口由本组件转发。
 ##
 ## 页脚本继承本件，只传正文与形态；窗框开合、正文折行、点线与按键摆位、光标与落键都在这里：
 ## - 窗高：按绘制入口与折行数交给 `ConfirmLayout`，纯消息不留点线与按键区；

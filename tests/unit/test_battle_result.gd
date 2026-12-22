@@ -693,6 +693,23 @@ func test_native_info_skips_delay() -> void:
 	view.free()
 
 
+func test_defeat_dialog_routes_choice_and_single_confirmation() -> void:
+	var prompt := preload("res://game/battle/presentation/defeat/defeat.tscn").instantiate()
+	add_child_autofree(prompt)
+	watch_signals(prompt)
+	assert_false(prompt.visible)
+	prompt.present_select("继续？", 0)
+	prompt.window.advance_transition(0.3)
+	prompt.cancel()
+	assert_signal_emitted_with_parameters(prompt, "chosen", [false])
+	prompt.present_message("已恢复")
+	prompt.window.advance_transition(0.3)
+	prompt.window.advance_transition(0.3)
+	prompt.accept()
+	assert_signal_emit_count(prompt, "confirmed", 1)
+	assert_signal_emit_count(prompt, "chosen", 1)
+
+
 func test_native_defeat_confirmation() -> void:
 	for decision in ["exit", "revive"]:
 		var view := _wild_defeat_view()

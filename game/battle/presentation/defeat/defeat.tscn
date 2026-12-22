@@ -1,20 +1,8 @@
 [gd_scene format=3 uid="uid://vwpm71knqu5n"]
 
-[ext_resource type="PackedScene" uid="uid://56mqnwhha3d8" path="res://engine/ui/confirm_box/confirm_body.tscn" id="body"]
+[ext_resource type="PackedScene" uid="uid://b1651su83r0d2" path="res://engine/ui/confirm_box/confirm_box.tscn" id="confirm_box"]
 [ext_resource type="Script" uid="uid://libuxlbsd6f" path="res://game/battle/presentation/defeat/defeat.gd" id="script"]
-[ext_resource type="PackedScene" uid="uid://c7f2aowxfsohv" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 
-[node name="Defeat" type="Control" unique_id=368889988]
+[node name="Defeat" unique_id=368889988 instance=ExtResource("confirm_box")]
 visible = false
-layout_mode = 3
-anchors_preset = 0
-offset_right = 400.0
-offset_bottom = 240.0
-mouse_filter = 2
 script = ExtResource("script")
-
-[node name="WindowFrame" parent="." unique_id=1916386566 instance=ExtResource("window")]
-layout_mode = 0
-
-[node name="ConfirmBody" parent="." unique_id=1777695912 instance=ExtResource("body")]
-layout_mode = 1

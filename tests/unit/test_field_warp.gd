@@ -269,6 +269,25 @@ func test_world_only_idle_confirmation_prefers_actor() -> void:
 
 
 ## W086–087。状态25、26对应进岛请求，终章同图但无访问请求。
+func test_warp_prompt_routes_board_and_back_once() -> void:
+	var prompt := preload("res://game/field/map/warp_confirm/warp_confirm.tscn").instantiate()
+	add_child_autofree(prompt)
+	watch_signals(prompt)
+	assert_false(prompt.visible)
+	for key in ["Enter", "Escape"]:
+		assert_true(prompt.open(AssetCatalog))
+		assert_false(prompt.open(AssetCatalog))
+		prompt.window.advance_transition(0.3)
+		assert_true(prompt.handle_key(key))
+		assert_true(prompt.closing())
+		prompt.handle_key(key)
+		prompt.window.advance_transition(0.3)
+		assert_false(prompt.visible)
+	assert_signal_emit_count(prompt, "board_requested", 1)
+	assert_signal_emit_count(prompt, "close_requested", 1)
+	assert_signal_emit_count(prompt, "closed", 2)
+
+
 func test_world_airship_entry_modes() -> void:
 	for sample in [[0, false], [1, false], [3, false], [5, false], [6, false], [0, true]]:
 		var field := WarpField.new()
@@ -276,8 +295,10 @@ func test_world_airship_entry_modes() -> void:
 		field.story.map = {"id": 97, "info": {"map_group": sample[0]}}
 		field._assets = AssetCatalog
 		field._windows = Node2D.new()
-		add_child_autofree(field._windows)
+		add_child(field._windows)
 		field._visiting_island = sample[1]
 		assert_eq(field._open_warp_confirm(), sample[0] < 6 and not sample[1], str(sample))
+		# 每个样本独立拥有弹窗，不能把前一个样本的确认框留在全局窗口队列。
+		field._windows.free()
 		field.story.dispose()
 		field.free()

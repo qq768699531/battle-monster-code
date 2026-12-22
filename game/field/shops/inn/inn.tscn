@@ -1,20 +1,8 @@
 [gd_scene format=3 uid="uid://d77lrev56nc0"]
 
-[ext_resource type="PackedScene" uid="uid://56mqnwhha3d8" path="res://engine/ui/confirm_box/confirm_body.tscn" id="body"]
+[ext_resource type="PackedScene" uid="uid://b1651su83r0d2" path="res://engine/ui/confirm_box/confirm_box.tscn" id="confirm_box"]
 [ext_resource type="Script" uid="uid://bjli8ove8xed0" path="res://game/field/shops/inn/inn.gd" id="script"]
-[ext_resource type="PackedScene" uid="uid://c7f2aowxfsohv" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 
-[node name="Inn" type="Control" unique_id=1241673492]
+[node name="Inn" unique_id=1241673492 instance=ExtResource("confirm_box")]
 visible = false
-layout_mode = 3
-anchors_preset = 0
-offset_right = 400.0
-offset_bottom = 240.0
-mouse_filter = 2
 script = ExtResource("script")
-
-[node name="WindowFrame" parent="." unique_id=685370806 instance=ExtResource("window")]
-layout_mode = 0
-
-[node name="ConfirmBody" parent="." unique_id=1466766187 instance=ExtResource("body")]
-layout_mode = 1

@@ -1,20 +1,8 @@
 [gd_scene format=3 uid="uid://mf33j2fv3y6m"]
 
-[ext_resource type="PackedScene" uid="uid://56mqnwhha3d8" path="res://engine/ui/confirm_box/confirm_body.tscn" id="body"]
+[ext_resource type="PackedScene" uid="uid://b1651su83r0d2" path="res://engine/ui/confirm_box/confirm_box.tscn" id="confirm_box"]
 [ext_resource type="Script" uid="uid://4hufc5mynpdq" path="res://game/menu/status/status_confirmation/status_confirmation.gd" id="script"]
-[ext_resource type="PackedScene" uid="uid://c7f2aowxfsohv" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
 
-[node name="status_confirmation" type="Control" unique_id=913099378]
+[node name="status_confirmation" unique_id=913099378 instance=ExtResource("confirm_box")]
 visible = false
-layout_mode = 3
-anchors_preset = 0
-offset_right = 400.0
-offset_bottom = 240.0
-mouse_filter = 2
 script = ExtResource("script")
-
-[node name="WindowFrame" parent="." unique_id=514450078 instance=ExtResource("window")]
-layout_mode = 0
-
-[node name="ConfirmBody" parent="." unique_id=1764116906 instance=ExtResource("body")]
-layout_mode = 1
