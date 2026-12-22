@@ -1,5 +1,7 @@
 extends RefCounted
 
+const TransactionSlot = preload("res://game/save/transaction_slot/transaction_slot.gd")
+
 ## 单次邮箱交易。入口处理账户认证和页面切换，邮箱负责先落盘再发请求、
 ## 确认回执后再发布奖励。超时保留日志，由入口的槽位检查阻止重发。
 const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
@@ -11,16 +13,14 @@ const WorldResources = preload("res://game/field/world_resources/world_resources
 var inflight := false
 var _service_id := ""
 var _action: Dictionary
-var store: Object
-var slots: Array[Dictionary]
+var _slot: TransactionSlot
 var event_scripts: EventScripts
 
 
-func begin(action: Dictionary, storage: Object, cache: Array[Dictionary], scripts: EventScripts,
+func begin(action: Dictionary, target: TransactionSlot, scripts: EventScripts,
 		client: Node) -> void:
 	_action = action
-	store = storage
-	slots = cache
+	_slot = target
 	event_scripts = scripts
 	client.request_json("mail-service-health", HTTPClient.METHOD_GET, "/health")
 
@@ -41,8 +41,7 @@ func check_health(status: int, payload: Variant) -> bool:
 
 
 func send(username: String, client: Node, runtime: Object) -> void:
-	var slot := int(_action.get("slot", -1))
-	var saved: Dictionary = store.load_slot(slot)
+	var saved: Dictionary = _slot.read()
 	if saved.get("status") != "ready":
 		push_error("无法读取邮箱事务的存档。")
 		return
@@ -67,23 +66,16 @@ func send(username: String, client: Node, runtime: Object) -> void:
 			runtime.set_warning(1, prepared.rejection)
 			_action.clear()
 			return
-		var error: int = store.save(slot, prepared.progress)
-		if error != OK:
-			push_error("无法保存邮箱事务：%s；未发送请求。" % error_string(error))
+		progress = _slot.write_journal(prepared.progress, "邮箱")
+		if progress.is_empty():
 			return
-		saved = store.load_slot(slot)
-		if saved.get("status") != "ready":
-			push_error("邮箱事务已写入，但无法重新读取。")
-			return
-		progress = saved.progress
 		pending = progress.get(MailTransaction.KEY)
 	if not MailTransaction.valid(pending) or pending.action != action or \
 			pending.service_id != _service_id or \
 			pending.username != username:
 		push_error("邮箱事务的账户或服务身份不匹配，未发送请求。")
 		return
-	if slot >= 0 and slot < slots.size():
-		slots[slot] = progress
+	_slot.publish(progress)
 	var path := "/mailbox"
 	if action != "mail-send":
 		var endpoint := "delete"
@@ -98,8 +90,7 @@ func send(username: String, client: Node, runtime: Object) -> void:
 func receive(operation: String, status: int, payload: Variant, confirmed: Callable) -> Variant:
 	if not inflight or operation != _action.get("action"):
 		return null
-	var slot := int(_action.get("slot", -1))
-	var saved: Dictionary = store.load_slot(slot)
+	var saved: Dictionary = _slot.read()
 	if saved.get("status") != "ready":
 		push_error("无法读取邮箱事务存档。")
 		return null
@@ -114,15 +105,9 @@ func receive(operation: String, status: int, payload: Variant, confirmed: Callab
 		return null
 	var settled: TransactionSettlement = MailTransactionRuntime.settle(saved.progress, status,
 		payload, claim_resources)
-	if not confirmed.call(settled):
-		return null
-	var save_error: int = store.save(slot, settled.progress)
-	if save_error != OK:
-		push_error("邮箱回执已确认，但存档写入失败：%s。" % error_string(save_error))
+	if not _slot.commit_receipt(settled, confirmed, "邮箱"):
 		return null
 	inflight = false
-	if slot >= 0 and slot < slots.size():
-		slots[slot] = settled.progress
 	RewardGrant.present_effects(settled.gain_effects)
 	return settled.result
 

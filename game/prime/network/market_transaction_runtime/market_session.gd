@@ -1,5 +1,7 @@
 extends RefCounted
 
+const TransactionSlot = preload("res://game/save/transaction_slot/transaction_slot.gd")
+
 ## 市场查询不动存档。写交易先核实服务能力、保存并回读日志，再发送原始请求。
 ## 只有已确认且成功写盘的回执能刷新槽位和发出获得提示。超时不自动重发。
 const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
@@ -9,14 +11,12 @@ const MarketTransactionRuntime = preload("res://game/prime/network/market_transa
 var inflight := false
 var _service_id := ""
 var _request: Dictionary
-var _store: RefCounted
-var _slots: Array[Dictionary]
+var _slot: TransactionSlot
 
 
-func begin(request: Dictionary, store: RefCounted, slots: Array[Dictionary], client: Node) -> void:
+func begin(request: Dictionary, target: TransactionSlot, client: Node) -> void:
 	_request = request
-	_store = store
-	_slots = slots
+	_slot = target
 	client.request_json("market-service-health", HTTPClient.METHOD_GET, "/health")
 
 
@@ -59,8 +59,7 @@ static func _query_string(request: Dictionary) -> String:
 func send(username: String, client: Node, runtime: Object) -> void:
 	if inflight or _service_id.is_empty():
 		return
-	var slot := int(_request.get("slot", -1))
-	var saved: Dictionary = _store.load_slot(slot)
+	var saved: Dictionary = _slot.read()
 	if saved.get("status") != "ready":
 		push_error("无法读取市场交易的存档。")
 		return
@@ -79,23 +78,16 @@ func send(username: String, client: Node, runtime: Object) -> void:
 			runtime.set_warning(1, prepared.rejection)
 			_request.clear()
 			return
-		var error: int = _store.save(slot, prepared.progress)
-		if error != OK:
-			push_error("无法保存市场事务：%s；未发送请求。" % error_string(error))
+		progress = _slot.write_journal(prepared.progress, "市场")
+		if progress.is_empty():
 			return
-		saved = _store.load_slot(slot)
-		if saved.get("status") != "ready":
-			push_error("市场事务已写入，但无法重新读取。")
-			return
-		progress = saved.progress
 		pending = progress.get(MarketTransaction.KEY)
 	if not MarketTransaction.valid(pending) or pending.action != action or \
 			pending.service_id != _service_id or \
 			pending.username != username:
 		push_error("市场事务的账户或服务身份不匹配，未发送请求。")
 		return
-	if slot >= 0 and slot < _slots.size():
-		_slots[slot] = progress
+	_slot.publish(progress)
 	var identifier: String = pending.listing_id
 	var method := HTTPClient.METHOD_POST
 	var path := "/market"
@@ -115,8 +107,7 @@ func send(username: String, client: Node, runtime: Object) -> void:
 func receive(operation: String, status: int, payload: Variant, confirmed: Callable) -> Variant:
 	if not inflight or operation != _request.get("action"):
 		return null
-	var slot := int(_request.get("slot", -1))
-	var saved: Dictionary = _store.load_slot(slot)
+	var saved: Dictionary = _slot.read()
 	if saved.get("status") != "ready":
 		push_error("无法读取待确认交易。")
 		return null
@@ -125,14 +116,8 @@ func receive(operation: String, status: int, payload: Variant, confirmed: Callab
 		return null
 	var settled: TransactionSettlement = MarketTransactionRuntime.settle(saved.progress, status,
 		payload)
-	if not confirmed.call(settled):
-		return null
-	var save_error: int = _store.save(slot, settled.progress)
-	if save_error != OK:
-		push_error("市场回执已确认，但存档写入失败：%s。" % error_string(save_error))
+	if not _slot.commit_receipt(settled, confirmed, "市场"):
 		return null
 	inflight = false
-	if slot >= 0 and slot < _slots.size():
-		_slots[slot] = settled.progress
 	RewardGrant.present_effects(settled.gain_effects)
 	return settled.result

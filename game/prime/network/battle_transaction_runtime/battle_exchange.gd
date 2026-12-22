@@ -1,5 +1,7 @@
 extends RefCounted
 
+const TransactionSlot = preload("res://game/save/transaction_slot/transaction_slot.gd")
+
 ## 联网对局的请求顺序与存档日志。开始对局和上报战果都先确认服务，
 ## 挑战赛还须校时。只接受当前步骤对应的回执，重复登记不能再创建一次对局。
 ## 画面交接与场内战斗由入口和 BattleSession 负责。
@@ -16,18 +18,16 @@ enum Next { WAIT, AUTHENTICATE, OPEN, RECORDS }
 var phase := Phase.IDLE
 var slot := -1
 var _request: Dictionary
-var _store: RefCounted
-var _slots: Array[Dictionary]
+var _slot: TransactionSlot
 var _client: Node
 var _service_id := ""
 var _username := ""
 
 
-func begin(request: Dictionary, store: RefCounted, slots: Array[Dictionary], client: Node) -> void:
+func begin(request: Dictionary, target: TransactionSlot, client: Node) -> void:
 	_request = request.duplicate(true)
-	slot = int(request.get("slot", -1))
-	_store = store
-	_slots = slots
+	slot = target.index
+	_slot = target
 	_client = client
 	phase = Phase.HEALTH
 	_client.request_json("battle-service-health", HTTPClient.METHOD_GET, "/health")
@@ -62,7 +62,7 @@ func receive(operation: String, status: int, payload: Variant, runtime: PrimeTit
 
 
 func _check_health(status: int, payload: Variant) -> Next:
-	var saved: Dictionary = _store.load_slot(slot)
+	var saved: Dictionary = _slot.read()
 	var progress: Variant = saved.get("progress")
 	if status != 200 or not payload is Dictionary or payload.get("battle_encounters") != true or \
 			not MarketTransaction._hex(payload.get("service_id"), 32) or \
@@ -102,7 +102,7 @@ func send(username: String, time_delta: int) -> void:
 	if phase != Phase.AUTH:
 		return
 	_username = username
-	var saved: Dictionary = _store.load_slot(slot)
+	var saved: Dictionary = _slot.read()
 	var progress: Variant = saved.get("progress")
 	if saved.get("status") != "ready" or not progress is Dictionary:
 		push_error("无法读取待确认的对局。")
@@ -116,13 +116,11 @@ func send(username: String, time_delta: int) -> void:
 		if not prepared.ok:
 			push_error(str(prepared.error))
 			return
-		var error: int = _store.save(slot, prepared.progress)
+		var error: int = _slot.commit(prepared.progress)
 		if error != OK:
 			push_error("无法保存对局日志：%s；未发送对局请求。" % error_string(error))
 			return
 		progress = prepared.progress
-		if slot >= 0 and slot < _slots.size():
-			_slots[slot] = progress
 	if not BattleTransaction.valid(progress.get(BattleTransaction.KEY)):
 		push_error("无法读取待确认的对局。")
 		return
@@ -148,7 +146,7 @@ func send(username: String, time_delta: int) -> void:
 
 
 func _send_create() -> void:
-	var saved: Dictionary = _store.load_slot(slot)
+	var saved: Dictionary = _slot.read()
 	var progress: Variant = saved.get("progress")
 	if saved.get("status") != "ready" or not progress is Dictionary or \
 			not BattleTransaction.valid(progress.get(BattleTransaction.KEY)):
@@ -167,7 +165,7 @@ func _send_create() -> void:
 
 
 func _settle(status: int, payload: Variant) -> Next:
-	var saved: Dictionary = _store.load_slot(slot)
+	var saved: Dictionary = _slot.read()
 	if saved.get("status") != "ready":
 		push_error("无法读取待确认的对局。")
 		return Next.WAIT
@@ -189,12 +187,10 @@ func _settle(status: int, payload: Variant) -> Next:
 	if not confirmed.ok:
 		push_error(str(confirmed.error))
 		return Next.WAIT
-	var save_error: int = _store.save(slot, confirmed.progress)
+	var save_error: int = _slot.commit(confirmed.progress)
 	if save_error != OK:
 		push_error("对局回执已确认，但存档写入失败：%s。" % error_string(save_error))
 		return Next.WAIT
-	if slot >= 0 and slot < _slots.size():
-		_slots[slot] = confirmed.progress
 	if pending.phase == "create":
 		phase = Phase.OPENING
 		return Next.OPEN

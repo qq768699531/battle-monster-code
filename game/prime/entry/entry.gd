@@ -24,6 +24,7 @@ const SERVICE_CONFIG_PATH := "res://server-config.tres"
 const DEFAULT_SERVICE_CONFIG_PATH := "res://game/prime/entry/default_service_config.tres"
 const SaveStore = preload("res://engine/data/save_store/save_store.gd")
 
+const TransactionSlot = preload("res://game/save/transaction_slot/transaction_slot.gd")
 const MarketSession = preload("res://game/prime/network/market_transaction_runtime/market_session.gd")
 const MarketTransaction = preload("res://game/save/market_transaction/market_transaction.gd")
 const MailTransaction = preload("res://game/save/mail_transaction/mail_transaction.gd")
@@ -707,6 +708,10 @@ func _on_network_timeout_confirmed(task: int) -> void:
 			_present_state(_runtime._paint(0.0))
 
 
+func _transaction_slot(slot: int) -> TransactionSlot:
+	return TransactionSlot.new(_save_store, _slot_progress, slot)
+
+
 func _begin_service_action(action: Dictionary) -> void:
 	if action.has("slot"):
 		if _slot_network_blocked(int(action.slot)):
@@ -725,13 +730,13 @@ func _begin_service_action(action: Dictionary) -> void:
 			if _handle_existing_challenge(action, progress):
 				return
 	if action.get("action") == "battle-start":
-		_exchange.begin(_pending_service_action, _save_store, _slot_progress, _service_client)
+		_exchange.begin(_pending_service_action, _transaction_slot(int(action.get("slot", -1))), _service_client)
 		return
 	if str(action.get("action", "")) in MarketTransaction.ACTIONS:
-		_market.begin(_pending_service_action, _save_store, _slot_progress, _service_client)
+		_market.begin(_pending_service_action, _transaction_slot(int(action.get("slot", -1))), _service_client)
 		return
 	if str(action.get("action", "")) in MailTransaction.ACTIONS:
-		_mail.begin(_pending_service_action, _save_store, _slot_progress, event_scripts, _service_client)
+		_mail.begin(_pending_service_action, _transaction_slot(int(action.get("slot", -1))), event_scripts, _service_client)
 		return
 	# 不探 /health、也不尝试拉起服务：直接发请求，连不上就由客户端的看门狗回错误。
 	_begin_service_auth()
@@ -886,7 +891,7 @@ func _send_service_action() -> void:
 		"market-create", "market-buy", "market-cancel", "market-collect":
 			_market.send(_service_island_id, _service_client, _runtime)
 		"island-box-transaction":
-			_box.send(_save_store, _slot_progress, _service_island_id, _service_client)
+			_box.send(_transaction_slot(_box.slot), _service_island_id, _service_client)
 		"island-random":
 			_service_client.request_json("island-random-list", HTTPClient.METHOD_GET,
 				"/islands")
@@ -981,8 +986,7 @@ func _on_service_response(operation: String, status: int, payload: Variant) -> v
 				BattleExchange.request_records(_service_client)
 		return
 	if operation == "island-box-transaction":
-		var warning: Variant = _box.receive(status, payload, _save_store, _slot_progress,
-			event_scripts, _settlement_confirmed)
+		var warning: Variant = _box.receive(status, payload, event_scripts, _settlement_confirmed)
 		if warning != null:
 			_pending_service_action.clear()
 			if not warning.is_empty():
@@ -1449,7 +1453,7 @@ func _close_network_battle(_result: String, error: String, slot: int) -> void:
 func _report_battle_result(slot: int) -> void:
 	_pending_service_action = {"action": "battle-recovery", "slot": slot}
 	_runtime.network_request_pending = true
-	_exchange.begin(_pending_service_action, _save_store, _slot_progress, _service_client)
+	_exchange.begin(_pending_service_action, _transaction_slot(slot), _service_client)
 
 
 ## 市场修改的那份 progress：当前选中槽的内存副本（`_refresh_slots` 填的）。

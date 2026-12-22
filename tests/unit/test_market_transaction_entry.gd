@@ -450,6 +450,7 @@ func test_buy_notice_is_not_shown_or_replayed_after_save_failure() -> void:
 	entry._on_service_response("market-buy", 200, _receipt(pending, {"listing": listing}))
 	assert_push_error("市场回执已确认，但存档写入失败")
 	assert_eq(messages.pushed.size(), 0, "存档失败不提示获得")
+	assert_eq(entry._slot_progress[0], store.progress, "写盘失败时缓存仍指向待确认进度")
 	assert_true(store.progress.has(Transaction.KEY))
 	store.save_error = OK
 	var request_count: int = client.requests.size()

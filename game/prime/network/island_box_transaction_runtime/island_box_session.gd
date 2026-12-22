@@ -1,5 +1,7 @@
 extends RefCounted
 
+const TransactionSlot = preload("res://game/save/transaction_slot/transaction_slot.gd")
+
 ## 一次野外开箱。锁定触发时的地图、格位、访问日期与账户，认证返回后不能
 ## 换岛或换槽。已有日志一律保留，不以新的开箱请求覆盖或重发。
 const IslandBoxTransaction = preload("res://game/save/island_box_transaction/island_box_transaction.gd")
@@ -9,6 +11,7 @@ const WorldResources = preload("res://game/field/world_resources/world_resources
 var live := false
 var inflight := false
 var slot := -1
+var _slot: TransactionSlot
 var _field: Node2D
 var _map_id: int
 var _tile: Vector2i
@@ -40,10 +43,11 @@ func begin(field: Node2D, map_id: int, tile: Vector2i, interior: bool,
 	return true
 
 
-func send(store: RefCounted, slots: Array[Dictionary], username: String, client: Node) -> void:
-	if not live or inflight:
+func send(target: TransactionSlot, username: String, client: Node) -> void:
+	if not live or inflight or target.index != slot:
 		return
-	var saved: Dictionary = store.load_slot(slot)
+	_slot = target
+	var saved: Dictionary = _slot.read()
 	var progress: Variant = saved.get("progress")
 	if saved.get("status") != "ready" or not progress is Dictionary:
 		push_error("无法读取待确认的宝箱事务。")
@@ -69,13 +73,11 @@ func send(store: RefCounted, slots: Array[Dictionary], username: String, client:
 		details)
 	if prepared.status != TransactionPreparation.Status.PREPARED:
 		return
-	var save_error: int = store.save(slot, prepared.progress)
+	var save_error: int = _slot.commit(prepared.progress)
 	if save_error != OK:
 		push_error("无法保存宝箱事务：%s；未发送领取请求。" % error_string(save_error))
 		return
 	progress = prepared.progress
-	if slot >= 0 and slot < slots.size():
-		slots[slot] = progress
 	if not IslandBoxTransaction.valid(progress.get(IslandBoxTransaction.KEY)):
 		push_error("无法读取待确认的宝箱事务。")
 		return
@@ -91,11 +93,11 @@ func send(store: RefCounted, slots: Array[Dictionary], username: String, client:
 
 
 ## null 表示没有可提交的回执。结算完成后返回空串，或需返回标题显示的原因。
-func receive(status: int, payload: Variant, store: RefCounted, slots: Array[Dictionary],
+func receive(status: int, payload: Variant,
 		event_scripts: EventScripts, confirmed: Callable) -> Variant:
 	if not inflight:
 		return null
-	var saved: Dictionary = store.load_slot(slot)
+	var saved: Dictionary = _slot.read()
 	if saved.get("status") != "ready":
 		push_error("无法读取待确认的宝箱事务存档。")
 		return null
@@ -110,15 +112,9 @@ func receive(status: int, payload: Variant, store: RefCounted, slots: Array[Dict
 		return null
 	var settled: TransactionSettlement = IslandBoxRuntime.settle(saved.progress, status,
 		payload, box_resources)
-	if not confirmed.call(settled):
-		return null
-	var save_error: int = store.save(slot, settled.progress)
-	if save_error != OK:
-		push_error("宝箱回执已确认，但存档写入失败：%s。" % error_string(save_error))
+	if not _slot.commit_receipt(settled, confirmed, "宝箱"):
 		return null
 	inflight = false
-	if slot >= 0 and slot < slots.size():
-		slots[slot] = settled.progress
 	live = false
 	var field := _field
 	_field = null
