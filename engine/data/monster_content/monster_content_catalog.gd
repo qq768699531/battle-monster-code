@@ -14,17 +14,24 @@ func load_manifest() -> bool:
 			if not _load_script(entry, found):
 				return false
 		elif entry is MonsterDefinition:
-			if entry.id < 0:
-				push_error("Invalid monster id: %d" % entry.id)
+			if not _register(entry, found):
 				return false
-			if found.has(entry.id):
-				push_error("Duplicate monster id in manifest: %d" % entry.id)
-				return false
-			found[entry.id] = entry
 		else:
 			push_error("Invalid monster manifest entry")
 			return false
 	monsters = found
+	return true
+
+
+## 旧记录与脚本定义共用存档物种号。只写临时索引，全表通过后才替换当前目录。
+func _register(monster: Resource, found: Dictionary[int, Resource]) -> bool:
+	if monster.id < 0:
+		push_error("Invalid monster id: %d" % monster.id)
+		return false
+	if found.has(monster.id):
+		push_error("Duplicate monster id in manifest: %d" % monster.id)
+		return false
+	found[monster.id] = monster
 	return true
 
 
@@ -37,12 +44,9 @@ func _load_script(script: Script, found: Dictionary[int, Resource]) -> bool:
 	if not monster is MonsterContent:
 		push_error("Monster content script has the wrong type: %s" % script_path)
 		return false
-	if monster.id < 0 or not monster.text_keys.has("name") or \
+	if not monster.text_keys.has("name") or \
 			not ResourceLoader.exists(monster.scene_path, "PackedScene"):
-		push_error("Monster content requires an id, name translation key and scene: %s" % script_path)
-		return false
-	if found.has(monster.id):
-		push_error("Duplicate monster id in manifest: %d" % monster.id)
+		push_error("Monster content requires a name translation key and scene: %s" % script_path)
 		return false
 	for key: String in monster.text_keys:
 		if key.is_empty() or monster.text_keys[key].is_empty():
@@ -55,5 +59,4 @@ func _load_script(script: Script, found: Dictionary[int, Resource]) -> bool:
 	if not action_error.is_empty():
 		push_error("%s: %s" % [monster.id, action_error])
 		return false
-	found[monster.id] = monster
-	return true
+	return _register(monster, found)

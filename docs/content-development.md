@@ -13,8 +13,11 @@
 1. 在 `content/monsters/` 下为精灵建立一个目录，放一张贴图、一个场景和一个以
    `.monster.gd` 结尾的定义脚本。只有登记到 `content/monsters/monster_manifest.tres`
    的内容才会加载，不扫描目录。`id` 使用存档中的整数物种号；新增时选择与清单中现有
-   物种不冲突的编号，不建立另一套 ID。
-2. 在脚本中独立填写数据、翻译键和 `scene_path` 场景路径，不要 `preload` 动画场景；参考
+   物种不冲突的非负编号。旧版 `MonsterDefinition` 资源和定义脚本共用同一组编号。
+   清单内有负数或重复编号时，加载失败并保留上次成功加载的目录。
+2. 定义脚本继承 `MonsterContent`，只在 `_init()` 中填写数据、翻译键和 `scene_path`。
+   不在初始化时执行玩法、读写存档或连接信号。玩法规则放在 `game/`。
+   不要 `preload` 动画场景，参考
    `content/monsters/species/monster_000/monster_000.monster.gd`。
    `data` 必须包含 `attribute_group`、六项整数 `ability_inputs`、六项整数
    `attribute_inputs`、`prime_portrait_position`、`idle_frames` 和 `battle_profile`；

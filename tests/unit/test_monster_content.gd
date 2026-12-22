@@ -15,6 +15,21 @@ func test_converted_species_from_explicit_manifest_load() -> void:
 	assert_eq(catalog.monsters.size(), MANIFEST.entries.size())
 
 
+func test_species_scripts_only_initialize_content() -> void:
+	# 反射方法表包含基类与生成的属性访问器。这里只检查定义脚本实际声明的方法。
+	var declarations := RegEx.create_from_string(r"(?m)^[ \t]*(?:static[ \t]+)?func[ \t]+(\w+)")
+	var unexpected: Array[String] = []
+	for entry: Resource in MANIFEST.entries:
+		if entry is Script:
+			var script: Script = entry
+			while script != null and script != Catalog.MonsterContent:
+				for declaration in declarations.search_all(script.source_code):
+					if declaration.get_string(1) != "_init":
+						unexpected.append("%s / %s" % [script.resource_path, declaration.get_string(1)])
+				script = script.get_base_script()
+	assert_eq(unexpected, [])
+
+
 func test_awakened_battle_profile_is_converted_with_gameplay_data() -> void:
 	var monster := preload("res://content/monsters/species/monster_000/monster_000.monster.gd").new()
 	var awakened_profile: Dictionary = monster.data.battle_profile.duplicate(true)
@@ -81,6 +96,10 @@ func test_duplicate_content_id_is_rejected() -> void:
 func test_manifest_ignores_unlisted_content_and_rejects_mixed_duplicate_ids() -> void:
 	var catalog := Catalog.new()
 	var legacy := MonsterDefinition.new()
+	legacy.id = -1
+	catalog.entries = [legacy]
+	assert_false(catalog.load_manifest())
+	assert_push_error("Invalid monster id: -1")
 	legacy.id = 42
 	catalog.entries = [legacy]
 	assert_true(catalog.load_manifest())
