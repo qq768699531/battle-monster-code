@@ -63,14 +63,14 @@ var stone_index := -1
 
 var _outcome_record: Dictionary = {}
 var _check_marker: Texture2D
-## 主动取消掉全部选中后，底部不再把光标精灵当成“已选预览”继续画。
-var _preview_suppressed := false
 var _primary_home := 0.0
 var _secondary_home := 0.0
 var _result_anim_started := false
 var _effect_finished := false
 
 @onready var stone_cell: ItemCell = $Body/StoneCell
+@onready var primary_portrait: Node2D = %Portraits/Primary
+@onready var secondary_portrait: Node2D = %Portraits/Secondary
 @onready var _mix_button: Button = $Body/MixButton
 
 
@@ -93,8 +93,8 @@ func _ready() -> void:
 	%MixButton.pressed.connect(_press_mix)
 	%Items/Grid.focused.connect(_on_item_focused)
 	%Items/Grid.activated.connect(_select_stone)
-	_primary_home = %Portraits/Primary.position.x
-	_secondary_home = %Portraits/Secondary.position.x
+	_primary_home = primary_portrait.position.x
+	_secondary_home = secondary_portrait.position.x
 
 
 func present(story: Object, assets: Node) -> void:
@@ -109,7 +109,6 @@ func present(story: Object, assets: Node) -> void:
 	primary_index = -1
 	secondary_index = -1
 	stone_index = -1
-	_preview_suppressed = false
 	_result_anim_started = false
 	_effect_finished = false
 	_outcome_record = {}
@@ -234,17 +233,14 @@ func _press_ok() -> void:
 	if index == primary_index:
 		primary_index = secondary_index
 		secondary_index = -1
-		_preview_suppressed = primary_index < 0
 	elif index == secondary_index:
 		secondary_index = -1
 	elif primary_index < 0:
 		primary_index = index
-		_preview_suppressed = false
 		if _has_equipment(entry):
 			MessageStack.say_record(Msg.Id.MONSTER_MIX_EQUIPMENT)
 	elif secondary_index < 0:
 		secondary_index = index
-		_preview_suppressed = false
 	_refresh()
 
 
@@ -439,7 +435,6 @@ func _mix_check_marker() -> Texture2D:
 
 func _monster_focused(_index: int) -> void:
 	if sub_state == Phase.MONSTER:
-		_preview_suppressed = false
 		_refresh_info()
 
 
@@ -605,16 +600,10 @@ func _refresh_portraits() -> void:
 	var result := sub_state == Phase.FAILED or sub_state == Phase.SUCCEEDED
 	var primary := _monster_record(primary_index)
 	var secondary := _monster_record(secondary_index)
-	# 原生主位为空时，左位画当前观察（光标）的精灵；取消全部选中后不再画预览。
-	if primary.is_empty() and not _preview_suppressed and sub_state == Phase.MONSTER and \
-			cursor < _monsters.size():
-		primary = _monster_record(int(_monsters[cursor]["index"]))
 	var primary_visible := not result and not primary.is_empty()
 	var secondary_visible := not result and not secondary.is_empty()
-	var primary_node: Node2D = %Portraits/Primary
-	var secondary_node: Node2D = %Portraits/Secondary
-	primary_node.visible = primary_visible
-	secondary_node.visible = secondary_visible
+	primary_portrait.visible = primary_visible
+	secondary_portrait.visible = secondary_visible
 	var circle := %Ring/Circle as Sprite2D
 	circle.texture = _assets.load_sprite("obj/ui_eff/frame-000")
 	circle.visible = true
@@ -624,16 +613,16 @@ func _refresh_portraits() -> void:
 	elif sub_state != Phase.RUNNING:
 		circle.position.x = 200.0
 	if not merging:
-		primary_node.position.x = _primary_home
-		secondary_node.position.x = _secondary_home
-		primary_node.modulate.a = 1.0
-		secondary_node.modulate.a = 1.0
+		primary_portrait.position.x = _primary_home
+		secondary_portrait.position.x = _secondary_home
+		primary_portrait.modulate.a = 1.0
+		secondary_portrait.modulate.a = 1.0
 	if primary_visible:
-		primary_node.present(MonsterAnimation.battle_identity_for(
+		primary_portrait.present(MonsterAnimation.battle_identity_for(
 			int(primary["species"]), Battle.record_awakened(primary)),
 			AniAction.Clip.IDLE, PRIMARY_DIRECTION)
 	if secondary_visible:
-		secondary_node.present(MonsterAnimation.battle_identity_for(
+		secondary_portrait.present(MonsterAnimation.battle_identity_for(
 			int(secondary["species"]), Battle.record_awakened(secondary)),
 			AniAction.Clip.IDLE, SECONDARY_DIRECTION)
 	%Portraits/Merged.visible = result

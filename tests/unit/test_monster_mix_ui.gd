@@ -193,7 +193,9 @@ func test_resolve_rejects_undiscardable_parent_before_consuming_stone() -> void:
 func test_first_click_moves_cursor_second_click_selects() -> void:
 	var view := _view()
 	var grid: Control = view.get_node("Window/Bounds/Content/Layout/MonsterGrid")
+	assert_eq([view.primary_portrait.visible, view.secondary_portrait.visible], [false, false])
 	grid._on_cell_pressed(2)
+	assert_eq([view.primary_portrait.visible, view.secondary_portrait.visible], [false, false])
 	assert_true(view.primary_index == -1 and view.cursor == 2,
 		"第一次点击只把光标移到该格")
 	grid._on_cell_pressed(2)
@@ -207,13 +209,13 @@ func test_each_monster_can_be_selected_or_cancelled_independently() -> void:
 	view._select_monster(0)
 	assert_true(view.primary_index == 1 and view.secondary_index == -1,
 		"取消主位时副位提升为主位")
-	assert_true(view.get_node("Window/Bounds/Content/Layout/Portraits/Primary").visible,
+	assert_true(view.primary_portrait.visible,
 		"还剩一只时继续预览")
 	assert_false(view._mix_button.visible, "只剩一只时 MIX 收起")
 	view._select_monster(1)
 	assert_true(view.primary_index == -1 and view.secondary_index == -1,
 		"再取消最后一只")
-	assert_false(view.get_node("Window/Bounds/Content/Layout/Portraits/Primary").visible,
+	assert_false(view.primary_portrait.visible,
 		"两只都取消后不再预览")
 
 
@@ -290,10 +292,12 @@ func test_process_effect_changes_and_result_info_is_visible() -> void:
 func test_selection_toggles_and_mix_button_needs_two() -> void:
 	var view := _view()
 	view._select_monster(0)
+	assert_eq([view.primary_portrait.visible, view.secondary_portrait.visible], [true, false])
 	assert_true(view.primary_index == 0 and view.secondary_index == -1, "第一次点选主位")
 	assert_false(view._mix_button.visible, "只选一只不出现 MIX")
 	assert_eq(view.sub_state, 0, "选一只不进确认框")
 	view._select_monster(1)
+	assert_eq([view.primary_portrait.visible, view.secondary_portrait.visible], [true, true])
 	assert_true(view.primary_index == 0 and view.secondary_index == 1, "第二只进副位")
 	assert_eq(view.sub_state, 0, "两只选好仍停在列表")
 	assert_true(view._mix_button.visible, "两只都选好才出现 MIX")
