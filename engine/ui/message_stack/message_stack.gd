@@ -2,7 +2,7 @@ extends CanvasLayer
 ## 原生消息提示栈（`Game_infoInit` / `Game_infoDraw`，见 `wiki\ui\message-stack.md`）。
 ##
 ## 8 槽环形缓冲：新消息入栈时旧消息上移一行，每条消息的场景播放器负责移动和生命周期，
-## 生命周期结束信号清槽；新消息不会重置已有消息的生命周期。入场起点受视口底边限制，
+## 生命周期结束信号清槽；新消息不会重置已有消息的生命周期。入场和停靠位置受视口及宿主下边界限制，
 ## 图标、正文和底板作为完整消息一起上移，不通过裁切边界逐步露出。
 ##
 ## 提示位置由宿主配置；
@@ -20,6 +20,7 @@ const SLOT_COUNT := 8
 ## 新消息起始 y 偏移的上限与每次 push 的整列步长。
 const NEW_OFFSET := 15
 const SHIFT_STEP := 15
+var bottom_limit := INF
 ## 野外等未指定位置的宿主使用场景默认值。
 @export var message_position := Vector2.ZERO:
 	set(value):
@@ -140,6 +141,24 @@ func _apply_position() -> void:
 	_entries_layer.position = message_position
 
 
+## 切换场景时保留消息和剩余寿命，同时收回仍在入场的条目。
+func place_at(origin: Vector2, bottom: float = INF) -> void:
+	message_position = origin
+	bottom_limit = bottom
+	for index in SLOT_COUNT:
+		if _slots[index].occupied:
+			_move_entry(index, false)
+
+
+func _move_entry(index: int, entering: bool) -> void:
+	var entry: Entry = _entries[index]
+	var bottom := minf(get_viewport().get_visible_rect().end.y, bottom_limit)
+	var limit := floorf(bottom - message_position.y - entry.bottom_extent())
+	if entering:
+		entry.position = Vector2(0, minf(NEW_OFFSET, limit))
+	else:
+		entry.position.y = minf(entry.position.y, limit)
+	entry.move_to(minf(float(_slots[index].target_y), limit))
 
 
 func push(icon_frame: int, text: String) -> void:
@@ -147,7 +166,7 @@ func push(icon_frame: int, text: String) -> void:
 		var existing: Dictionary = _slots[index]
 		if bool(existing.occupied):
 			existing.target_y = int(existing.target_y) - SHIFT_STEP
-			_entries[index].move_to(float(existing.target_y))
+			_move_entry(index, false)
 	var slot: Dictionary = _slots[_head]
 	slot.target_y = 0
 	slot.occupied = true
@@ -159,10 +178,7 @@ func push(icon_frame: int, text: String) -> void:
 	if icon_frame >= 0:
 		icon = _icon_texture(icon_frame)
 	_entries[_head].present(text, icon, icon_frame >= 0)
-	var available := get_viewport().get_visible_rect().end.y - message_position.y \
-		- _entries[_head].bottom_extent()
-	_entries[_head].position = Vector2(0, clampf(floorf(available), 0.0, float(NEW_OFFSET)))
-	_entries[_head].move_to(0.0)
+	_move_entry(_head, true)
 	_head = (_head + 1) % SLOT_COUNT
 
 

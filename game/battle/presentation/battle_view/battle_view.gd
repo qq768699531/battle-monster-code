@@ -109,6 +109,7 @@ const PASSIVE_NOTICE_ENEMY_COLOR := "#PF00#C0"
 var battle: RefCounted
 @export var message_stack_position: Vector2
 var _previous_message_position: Vector2
+var _previous_message_bottom: float
 var _message_position_applied := false
 var phase := "loading"
 var target := 0
@@ -303,8 +304,11 @@ func start(model: RefCounted, resources: RefCounted = null, assets: Node = null,
 	$Field.configure(_assets)
 	if not _message_position_applied:
 		_previous_message_position = Messages.message_position
+		_previous_message_bottom = Messages.bottom_limit
 		_message_position_applied = true
-	Messages.message_position = message_stack_position
+	# 暴击时 Field 整体向上抖动 3 像素，全局提示层不随之移动。
+	var hud: Control = _field.party_cards[0]
+	Messages.place_at(message_stack_position, hud.get_global_transform_with_canvas().origin.y - 3.0)
 	if battle.kind in [Battle.Kind.QUICK, Battle.Kind.RANKED, Battle.Kind.FRIENDLY,
 			Battle.Kind.CHALLENGE, Battle.Kind.REMATCH]:
 		$Field.present_network_backdrop()
@@ -489,11 +493,15 @@ func _finish_poison() -> void:
 	_next()
 
 
+func _restore_message_position() -> void:
+	if _message_position_applied:
+		Messages.place_at(_previous_message_position, _previous_message_bottom)
+		_message_position_applied = false
+
+
 func _exit_tree() -> void:
 	_closed = true
-	if _message_position_applied:
-		Messages.message_position = _previous_message_position
-		_message_position_applied = false
+	_restore_message_position()
 	$Field.clear_content_sequence()
 	$Field.set_scene_motion_targets({})
 	_action.stop()
@@ -655,8 +663,7 @@ func _result_display_finished() -> void:
 	if _closed or phase != "result" or not _result_opened or settlement == null or _settlement_announced:
 		return
 	_settlement_announced = true
-	if _message_position_applied:
-		Messages.message_position = _previous_message_position
+	_restore_message_position()
 	for notice: Dictionary in settlement.passive_notices:
 		_say_effect_activated(int(notice.owner), int(notice.effect))
 	settlement_ready.emit(settlement)

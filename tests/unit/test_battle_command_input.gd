@@ -410,6 +410,8 @@ func test_opening_passive_notice_uses_first_matching_slot_and_owner_color() -> v
 
 func test_battle_notices_stay_above_party_hud_and_restore_on_exit() -> void:
 	Messages.advance(10.0)
+	Messages.push(0, "existing")
+	var previous_bottom: float = Messages.bottom_limit
 	var previous_position: Vector2 = Messages.message_position
 	var model := Battle.new([_ball(0), _ball(13), _ball(49)],
 		[_ball(49), _ball(62), _ball(86)], func(limit: int) -> int: return limit - 1)
@@ -417,10 +419,15 @@ func test_battle_notices_stay_above_party_hud_and_restore_on_exit() -> void:
 	add_child(page)
 	assert_true(page.start(model, null, AssetCatalog, {"mapId": 0}))
 	var hud: Control = page._field.party_cards[0]
-	Messages.push(-1, "first")
-	Messages.push(-1, "second")
+	_assert_notices_above_hud(hud, 1)
+	Messages.push(0, "second")
 	Messages.push(-1, "third")
 	_assert_notices_above_hud(hud)
+	page._field.position.y = -3.0
+	for step in 5:
+		Messages.advance(0.025)
+		_assert_notices_above_hud(hud)
+	page._field.position.y = 0.0
 	Messages.advance(1.0)
 	var newest: Control = Messages._entries[(Messages._head + MessageStack.SLOT_COUNT - 1) % MessageStack.SLOT_COUNT]
 	var bottom: Vector2 = newest.get_global_transform_with_canvas() * Vector2(0, newest.bottom_extent())
@@ -432,11 +439,12 @@ func test_battle_notices_stay_above_party_hud_and_restore_on_exit() -> void:
 	remove_child(page)
 	page.free()
 	assert_eq(Messages.message_position, previous_position, "离开战斗恢复野外位置")
+	assert_eq(Messages.bottom_limit, previous_bottom, "离开战斗恢复野外提示下边界")
 	assert_eq(Messages.count(), 3, "切场景时不清除尚未结束的消息")
 	Messages.advance(10.0)
 
 
-func _assert_notices_above_hud(hud: Control) -> void:
+func _assert_notices_above_hud(hud: Control, expected_count := 3) -> void:
 	var visible_count := 0
 	for entry in Messages._entries:
 		if not entry.visible:
@@ -445,7 +453,7 @@ func _assert_notices_above_hud(hud: Control) -> void:
 		var bottom: Vector2 = entry.get_global_transform_with_canvas() * Vector2(0, entry.bottom_extent())
 		assert_lte(bottom.y, hud.get_global_transform_with_canvas().origin.y,
 			"入场、叠放和画面震动时提示均不遮挡信息框")
-	assert_eq(visible_count, 3)
+	assert_eq(visible_count, expected_count)
 
 
 func test_passive_return_revival_uses_scene_event_and_reports_each_side_once() -> void:

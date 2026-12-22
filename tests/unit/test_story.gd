@@ -1949,6 +1949,7 @@ func test_battle_rewards_are_granted_when_result_window_opens() -> void:
 		int(granted.inventory.get("1000", 0)) == 3,
 		"窗口打开后立即发放经验、金币和道具")
 	assert_eq(Messages.message_position, previous_position, "发奖前恢复底部位置")
+	assert_eq(Messages.bottom_limit, INF, "发奖提示不再受战斗信息框限制")
 	assert_eq(Messages.slot_at(0).text, "existing", "原有提示保持最先")
 	assert_true(Messages.slot_at(1).text.contains(AssetCatalog.text_message(
 		"common/item_skill.dat", "item_skill.group.70.name")), "被动提示先于奖励提示")
