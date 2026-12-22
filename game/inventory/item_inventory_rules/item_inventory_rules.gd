@@ -77,6 +77,16 @@ static func canonical_numeric_key(value: String) -> String:
 	return stripped
 
 
+## 目录编号只解析九位以内的有效数字，存档原键可以有任意个前导零。
+static func catalog_id(key: Variant) -> int:
+	if not key is String:
+		return -1
+	var numeric := canonical_numeric_key(key)
+	if numeric.length() > 9 or not numeric.is_valid_int() or numeric.begins_with("+") or numeric.begins_with("-"):
+		return -1
+	return int(numeric)
+
+
 ## 存档允许前导零。返回实际键名供原位更新；空串表示未持有，null 表示重复编号，
 ## 调用方必须拒绝写入，不能任选一格扣除或发放。
 static func inventory_key(inventory: Dictionary, item_id: int) -> Variant:
@@ -116,12 +126,12 @@ static func rows_for_bag(progress: Dictionary, catalog: GameplayData,
 
 	var quantities := {}
 	for key: Variant in inventory:
-		if not key is String or not key.is_valid_int() or key.length() > 9:
+		var item_id := catalog_id(key)
+		if item_id < 0:
 			continue
 		var quantity: Variant = inventory[key]
 		if not quantity is int or quantity <= 0:
 			continue
-		var item_id := int(key)
 		quantities[item_id] = quantities.get(item_id, 0) + quantity
 
 	var rows: Array[Dictionary] = []

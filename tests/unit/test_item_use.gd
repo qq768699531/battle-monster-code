@@ -653,7 +653,7 @@ func test_skill_book_mix_selects_owned_monster() -> void:
 		var recipe: int = book.detail_slots[slot]
 		if recipe != 0:
 			progress.inventory[str(ItemKind.id_of(ItemKind.Kind.MATERIAL,
-				recipe & Menu.MIX_RECIPE_INDEX_MASK))] = \
+				recipe & Menu.MIX_RECIPE_INDEX_MASK)).pad_zeros(10)] = \
 				(recipe >> Menu.MIX_RECIPE_COUNT_SHIFT) & Menu.MIX_RECIPE_COUNT_MASK
 	progress.parameter.moneyBalance = 500
 	progress.monsters = [{"species": 49, "level": 5,
@@ -697,7 +697,7 @@ func test_skill_book_mix_selects_owned_monster() -> void:
 	assert_eq(detail.monster.get_node("Skills/ActiveClip").line.text, "--", "主动技能缺失时保留占位文字")
 	menu.party_details_open = false
 	assert_eq(progress.parameter.moneyBalance, 300, "合成扣除金币")
-	assert_false(progress.inventory.has("4001"), "成功合成后消耗最后一本技能书")
+	assert_true(progress.inventory.is_empty(), "技能书及带前导零的材料均按原键扣完")
 	assert_true(menu.item_target_open, "合成后保留精灵选择窗")
 	var definition: ItemDefinition = catalog.item(4001)
 	var skill_name := AssetCatalog.text_message("common/item_skill.dat",

@@ -2,6 +2,7 @@ extends RefCounted
 
 ## 技能书合成的材料、金币与被动槽事务。
 const Battle = preload("res://game/battle/combat/battle.gd")
+const InventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 const SaveData = preload("res://game/save/save_data/save_data.gd")
 
 ## 技能书「合成」的固定费用（`Menu_Item_mKeyPressed` 的 `Param_moneySET(-200)`；
@@ -23,26 +24,38 @@ const MIX_UNSUPPORTED := "该道具的合成效果尚未接通；未扣除金币
 ## 核材料——每槽用 `Item_fndCount(IK_METERIAL = 3, 低字节索引)` 比高字节数量，整槽为 0（或数量为 0）
 ## 就算这一味不需要。原生日志解析不出来时返回 0，这里按「配方不可用」处理。
 static func material_recipe_possible(progress: Dictionary, item: Dictionary) -> bool:
+	return _material_cost(progress, item) != null
+
+
+## 按背包中的原键记录扣料计划，同一材料出现在两个槽时校验合计用量。
+static func _material_cost(progress: Dictionary, item: Dictionary) -> Variant:
+	var cost := {}
 	var slots: Variant = item.get("detail_slots")
 	if not slots is Array or slots.size() <= MIX_RECIPE_SLOTS.back():
-		return false
+		return null
 	var inventory: Variant = progress.get("inventory", {})
 	if not inventory is Dictionary:
-		return false
+		return null
 	for slot: int in MIX_RECIPE_SLOTS:
 		var encoded: Variant = slots[slot]
 		if not encoded is int or encoded < 0:
-			return false
+			return null
 		var recipe: int = encoded
 		if recipe == 0:
 			continue
 		var required := (recipe >> MIX_RECIPE_COUNT_SHIFT) & MIX_RECIPE_COUNT_MASK
 		var material_id := ItemKind.id_of(ItemKind.Kind.MATERIAL,
 			recipe & MIX_RECIPE_INDEX_MASK)
-		var owned: Variant = inventory.get(str(material_id), 0)
-		if not owned is int or owned < required:
-			return false
-	return true
+		if required == 0:
+			continue
+		var key: Variant = InventoryRules.inventory_key(inventory, material_id)
+		if key == null or key.is_empty():
+			return null
+		var owned: Variant = inventory[key]
+		cost[key] = cost.get(key, 0) + required
+		if not owned is int or owned < cost[key]:
+			return null
+	return cost
 
 
 ## 技能书「合成」的成员确认（`Menu_Item_mKeyPressed` 的 `quest_layer == 10` 分支）：
@@ -59,13 +72,9 @@ static func mix_item(progress: Dictionary, item: Dictionary, member_index: int,
 	var inventory: Variant = progress.get("inventory")
 	if not inventory is Dictionary:
 		return {"ok": false, "error": "背包数据不可用"}
-	var inventory_key := ""
-	for key: Variant in inventory:
-		if not key is String or not key.is_valid_int() or int(key) != int(item["id"]):
-			continue
-		if not inventory[key] is int or inventory[key] <= 0 or not inventory_key.is_empty():
-			return {"ok": false, "error": "道具数量不可用"}
-		inventory_key = key
+	var inventory_key: Variant = InventoryRules.inventory_key(inventory, int(item.id))
+	if inventory_key == null or (not inventory_key.is_empty() and (not inventory[inventory_key] is int or inventory[inventory_key] <= 0)):
+		return {"ok": false, "error": "道具数量不可用"}
 	var parameter: Variant = progress.get("parameter")
 	var balance: Variant = null
 	if parameter is Dictionary:
@@ -92,32 +101,17 @@ static func mix_item(progress: Dictionary, item: Dictionary, member_index: int,
 		return result
 	parameter["moneyBalance"] = balance - MIX_FEE
 	if int(result["code"]) == ItemEffect.Code.MIX_DONE:
-		if not material_recipe_possible(progress, item):
+		var cost: Variant = _material_cost(progress, item)
+		if cost == null:
 			return {"ok": true, "code": ItemEffect.Code.MIX_NO_MATERIAL,
 				"message_id": ItemEffect.message_id(ItemEffect.Code.MIX_NO_MATERIAL)}
 		member["passiveSlots"] = passive_slots
-		_deduct_mix_materials(progress, item)
+		for key: String in cost:
+			inventory[key] -= cost[key]
+			if inventory[key] == 0:
+				inventory.erase(key)
 		inventory[inventory_key] -= 1
 		if inventory[inventory_key] == 0:
 			inventory.erase(inventory_key)
 	return {"ok": true, "code": int(result["code"]), "slot": int(result.get("slot", -1)),
 		"message_id": ItemEffect.message_id(int(result["code"]))}
-
-
-## `Ball_stdUse:176-181`：合成成功时按 `detail_values[1]`／`[2]` 各扣一次材料。
-static func _deduct_mix_materials(progress: Dictionary, item: Dictionary) -> void:
-	var slots: Variant = item.get("detail_slots")
-	var inventory: Variant = progress.get("inventory")
-	if not slots is Array or not inventory is Dictionary:
-		return
-	for slot: int in MIX_RECIPE_SLOTS:
-		var recipe: int = int(slots[slot])
-		if recipe == 0:
-			continue
-		var required := (recipe >> MIX_RECIPE_COUNT_SHIFT) & MIX_RECIPE_COUNT_MASK
-		var key := str(ItemKind.id_of(ItemKind.Kind.MATERIAL, recipe & MIX_RECIPE_INDEX_MASK))
-		var left := int(inventory.get(key, 0)) - required
-		if left > 0:
-			inventory[key] = left
-		else:
-			inventory.erase(key)

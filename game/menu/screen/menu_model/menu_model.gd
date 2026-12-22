@@ -416,13 +416,8 @@ static func equip_party_member(progress: Dictionary, catalog: GameplayData,
 	var inventory: Variant = progress.get("inventory", {})
 	if not inventory is Dictionary:
 		return _equipment_error("背包数据不可用")
-	var inventory_key := ""
-	for key: Variant in inventory:
-		if key is String and key.is_valid_int() and key.length() <= 9 and \
-				int(key) == item_id and inventory[key] is int and inventory[key] > 0:
-			inventory_key = key
-			break
-	if inventory_key.is_empty():
+	var inventory_key: Variant = ItemInventoryRules.inventory_key(inventory, item_id)
+	if inventory_key == null or inventory_key.is_empty() or not inventory[inventory_key] is int or inventory[inventory_key] <= 0:
 		return _equipment_error("装备数量不可用")
 	var entry: ItemDefinition = catalog.item(item_id)
 	var item_index := -1
@@ -459,17 +454,15 @@ static func unequip_party_member(progress: Dictionary, catalog: GameplayData,
 	if not inventory is Dictionary:
 		return _equipment_error("背包数据不可用")
 	var occupied := 0
-	var inventory_key := ""
 	var item_id := 2000 + equipment
+	var inventory_key: Variant = ItemInventoryRules.inventory_key(inventory, item_id)
+	if inventory_key == null or (not inventory_key.is_empty() and not inventory[inventory_key] is int):
+		return _equipment_error("装备数量不可用")
 	for key: Variant in inventory:
-		if not key is String or not key.is_valid_int() or key.length() > 9:
-			continue
-		var id := int(key)
+		var id := ItemInventoryRules.catalog_id(key)
 		var quantity: Variant = inventory[key]
 		if id >= 2000 and id < 3000 and quantity is int and quantity > 0:
 			occupied += quantity
-			if id == item_id and inventory_key.is_empty():
-				inventory_key = key
 	if occupied >= SaveData.item_capacity(progress, SaveData.EQUIPMENT_BAG):
 		return {"status": PartyChange.EQUIPMENT_BAG_FULL}
 	var next_args: Array = args.duplicate()

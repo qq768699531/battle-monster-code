@@ -20,7 +20,7 @@ func test_equipment_cancel_reopen_and_confirm() -> void:
 	for entry: ItemDefinition in catalog.items:
 		if entry.type == ItemKind.Kind.EQUIPMENT:
 			equipment.append(entry)
-			progress.inventory[str(entry.id)] = 1
+			progress.inventory[str(entry.id).pad_zeros(10)] = 1
 		if equipment.size() == 19:
 			break
 	var expected: Dictionary = progress.inventory.duplicate()
@@ -43,7 +43,7 @@ func test_equipment_cancel_reopen_and_confirm() -> void:
 	menu.press("Enter")
 	menu.press("Enter")
 	window.advance_transition(0.5)
-	expected.erase(str(equipment[18].id))
+	expected.erase(str(equipment[18].id).pad_zeros(10))
 	assert_eq([progress.monsters[0].nativeArguments[3], progress.inventory], [equipment[18].index, expected],
 		"重开从首格向上绕回第四行，只扣除所选装备")
 	assert_signal_emit_count(menu, "progress_changed", 1)
