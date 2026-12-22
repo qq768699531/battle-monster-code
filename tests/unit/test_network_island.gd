@@ -43,7 +43,10 @@ class IslandEntry extends "res://game/prime/entry/entry.gd":
 	var prime_closed := false
 	var field_returned := false
 
-	func _start_field(_slot: int, _start: Dictionary = {}) -> bool:
+	func _render(_paint: Dictionary) -> void:
+		pass
+
+	func _mount_field(_slot: int, _start: Dictionary) -> bool:
 		field_started = true
 		return true
 
@@ -77,6 +80,190 @@ class ProgressClient extends Node:
 		requests.append({"operation": operation, "path": path, "body": body,
 			"key": key, "service_id": service_id, "send_only": send_only})
 		return true
+
+
+func test_native_island_exit_restores_list_selection() -> void:
+	for origin in [IslandRuntime.Origin.SELF, IslandRuntime.Origin.RANDOM, IslandRuntime.Origin.FAVORITE]:
+		var context := Context.new()
+		var island: Object = context.island_runtime
+		island.resume_visit(context, {"id": MY_ID}, origin)
+		assert_eq(context.scene, Context.NETWORK)
+		assert_true(context.network_menu_open and island.is_open())
+		assert_eq([island.page, island.selected], [IslandRuntime.Page.LIST, int(origin)])
+		assert_eq(island.my.id, MY_ID)
+		assert_true(island.enter_request.is_empty())
+		assert_false(context.network_request_pending)
+
+
+func test_native_island_listing_requests_and_self_log() -> void:
+	for index in [1, 2, 3]:
+		var context := Context.new()
+		var island: Object = context.island_runtime
+		island.complete(context, "island-entry", 200, {"id": MY_ID,
+			"snapshot": {"level": 2, "experience": [1, 40]}, "visits": 0, "my_visits": 0})
+		island.selected = index
+		island.dispatch(context, TouchCode.Key.OK)
+		assert_eq(context._pending_effects.back().action,
+			["island-random", "island-favorites", "island-logs"][index - 1])
+	var context := Context.new()
+	var island: Object = context.island_runtime
+	island.complete(context, "island-entry", 200, {"id": MY_ID,
+		"snapshot": {"level": 2, "experience": [1, 40]}, "visits": 0, "my_visits": 0})
+	island.complete(context, "island-logs", 200, {"logs": [
+		{"id": MY_ID, "display_name": "A", "level": 2, "visits": 1, "at": 1700000000}]})
+	assert_eq(island.page, island.Page.LOG)
+	island.dispatch(context, UI_PANEL_KEY)
+	if context.modal_state == 1:
+		context.advance_phases(0.2)
+		island.dispatch_modal(context, TouchCode.Key.OK)
+		context.advance_phases(0.2)
+		island.run(context)
+	assert_false(context.network_request_pending)
+	assert_true(context._pending_effects.is_empty())
+	assert_true(island.take_notices().has(Msg.Id.ISLAND_FAVORITE_SELF))
+
+
+func test_native_island_sync_rejects_another_owner_before_saving() -> void:
+	var store := IslandStore.new()
+	store.progress.networkId = MY_ID
+	store.progress.parameter.standardProgressPoints = 100
+	store.progress.parameter.islandLocalWins = 12
+	var entry: IslandEntry = autofree(IslandEntry.new())
+	entry._save_store = store
+	entry._service_island_id = MY_ID
+	entry._runtime = Context.new()
+	entry._runtime.scene = entry._runtime.NETWORK
+	entry._prime_view = entry._runtime.view
+	var before := store.progress.duplicate(true)
+	for status in [503, 200]:
+		entry._runtime.network_request_pending = true
+		entry._pending_service_action = {"action": "island-entry", "slot": 0}
+		entry._on_service_response("island-entry", status, {"id": THEIR_ID,
+			"standard_points": 112, "local_wins": 12, "snapshot": {"level": 3}})
+		if status == 200:
+			assert_push_error("未知岛入口回执与当前存档身份不符")
+		else:
+			assert_push_error("未知岛请求失败")
+		assert_eq(store.saves, 0)
+		assert_eq(store.progress, before)
+		assert_false(entry._runtime.island_runtime.open)
+	entry._on_service_response("island-entry", 200, {"id": MY_ID,
+		"standard_points": 112, "local_wins": 12,
+		"snapshot": {"level": 3, "experience": [52, 60]}})
+	assert_eq(store.saves, 1)
+	assert_eq(store.progress.parameter.standardProgressPoints, 112)
+	assert_eq(store.progress.parameter.islandLocalWins, 12)
+	assert_true(entry._runtime.island_runtime.open)
+	assert_false(entry._runtime.network_request_pending)
+
+
+func test_native_island_sync_requires_confirmation() -> void:
+	var store := IslandStore.new()
+	store.progress.networkId = MY_ID
+	store.progress.parameter.standardProgressPoints = 105
+	store.progress.parameter.islandLocalWins = 1
+	var entry := IslandEntry.new()
+	entry._save_store = store
+	entry._service_island_id = MY_ID
+	var before := store.progress.duplicate(true)
+	assert_eq(entry._store_island_entry_points(0, {"standard_points": 112, "local_wins": 0}), ERR_INVALID_DATA)
+	assert_push_error("服务器未确认未知岛本地胜场")
+	assert_eq(store.progress, before)
+	assert_eq(store.saves, 0)
+	assert_eq(entry._store_island_entry_points(0, {"standard_points": 112, "local_wins": 1}), OK)
+	assert_eq(store.saves, 1)
+	assert_eq(Story.standard_progress(store.progress.parameter.standardProgressPoints),
+		{"level": 3, "point_remainder": 52, "next_level_threshold": 60})
+	entry.free()
+
+
+func test_native_island_win_boundaries_ignore_historical_visit() -> void:
+	var entry := IslandEntry.new()
+	var store := IslandStore.new()
+	var field := ProgressField.new()
+	var client := ProgressClient.new()
+	entry._save_store = store
+	entry._field = field
+	entry._field_slot = 0
+	entry._service_client = client
+	store.progress.networkId = MY_ID
+	for owner in ["", MY_ID, THEIR_ID]:
+		entry._current_island_id = owner
+		for map_id in [96, 122]:
+			entry._on_island_progress_requested(map_id)
+	assert_eq(store.saves, 0)
+	assert_true(client.requests.is_empty())
+	entry._current_island_id = ""
+	for map_id in [97, 109, 121]:
+		field.story.progress = store.progress.duplicate(true)
+		field.story.progress.parameter.standardProgressPoints = 0
+		entry._on_island_progress_requested(map_id)
+		assert_eq(store.progress.parameter.standardProgressPoints, 5)
+	store.progress["islandVisit"] = {"island_id": THEIR_ID, "service_id": "a".repeat(32)}
+	field.story.progress = store.load_slot(0).progress
+	for points in [10, 15]:
+		entry._on_island_progress_requested(109)
+		assert_eq(store.progress.parameter.standardProgressPoints, points)
+	assert_true(client.requests.is_empty())
+	entry.free()
+	field.free()
+	client.free()
+
+
+class EmptyIslandStore extends IslandStore:
+	func load_slot(_slot: int) -> Dictionary:
+		return {"status": "empty", "occupied": false, "progress": progress.duplicate(true)}
+
+
+func test_native_continue_refreshes_an_occupied_slot_only_once() -> void:
+	var entry := IslandEntry.new()
+	var store := IslandStore.new()
+	entry._save_store = store
+	entry._runtime = Context.new()
+	entry._runtime.scene = Context.SAVE_SELECT
+	store.progress.networkId = MY_ID
+	store.progress.islandDay = 1
+	store.progress.openedBoxes = [38, 97, 109, 121]
+	var effect := {"slot": 0, "target": 13}
+	assert_true(entry._enter_field(effect))
+	assert_eq(store.saves, 1)
+	assert_eq(store.progress.openedBoxes, [38])
+	var stock: Dictionary = store.progress.islandStock.duplicate(true)
+	assert_true(entry._enter_field(effect))
+	assert_eq(store.saves, 1)
+	assert_eq(store.progress.islandStock, stock)
+	entry._save_store = EmptyIslandStore.new()
+	assert_true(entry._enter_field({"slot": 0, "target": 12}))
+	assert_eq(entry._save_store.saves, 0)
+	entry.free()
+
+
+func test_native_island_refresh_on_entry_is_saved_once() -> void:
+	var entry := IslandEntry.new()
+	var client := ProgressClient.new()
+	entry._service_client = client
+	entry._runtime = Context.new()
+	var empty := EmptyIslandStore.new()
+	entry._save_store = empty
+	entry._send_island_entry(0)
+	assert_eq(empty.saves, 0)
+	assert_true(client.requests.is_empty())
+	var store := IslandStore.new()
+	entry._save_store = store
+	store.progress.openedBoxes = range(96, 123)
+	store.progress.islandDay = 1
+	store.progress.parameter.standardProgressPoints = 24
+	entry._send_island_entry(0)
+	assert_eq(store.saves, 1)
+	assert_eq(store.progress.openedBoxes, [96, 122])
+	var stock: Dictionary = store.progress.islandStock.duplicate(true)
+	entry._send_island_entry(0)
+	assert_eq(store.saves, 1)
+	assert_eq(store.progress.islandStock, stock)
+	assert_eq(client.requests.back().body.snapshot.level, 2)
+	assert_eq(client.requests.back().body.snapshot.experience, [4, 40])
+	entry.free()
+	client.free()
 
 
 func test_story_island_wins_accumulate_without_a_visit_or_network() -> void:
@@ -170,7 +357,11 @@ func test_enter_island_requires_saved_state_and_no_pending_market_transaction() 
 	assert_eq(store.saves, saves)
 	assert_false(entry.field_started)
 	store.progress.erase("pendingMarketTransaction")
+	store.progress.openedBoxes = [38, 121]
+	store.progress.warpEnabled = {"38": true}
 	entry._enter_island(request)
+	assert_eq(store.progress.openedBoxes, [38, 121], "P021 客岛宝箱不能写入本岛")
+	assert_eq(store.progress.warpEnabled, {"38": true})
 	assert_true(entry.field_started)
 	assert_true(entry.prime_closed)
 	assert_eq(entry._current_island_id, THEIR_ID)
@@ -210,10 +401,14 @@ func test_island_id_formatting_matches_the_native_helpers() -> void:
 		IslandId.input_text("0121234567"), IslandId.input_text(MY_ID)],
 		["012", "012-1", "012-123-4567", "011-2345-6789"], "编辑中按原生规则分组")
 	assert_true(IslandId.is_valid(MY_ID), "11 位、01 开头、两组四位非 0")
+	for invalid in ["011234567", "00123456789", "11123456789", "0100001234", "0112340000", "0100010001"]:
+		assert_false(IslandId.is_valid(invalid), invalid)
 	assert_false(IslandId.is_valid("0112345678"), "10 位不算")
 	assert_false(IslandId.is_valid("02123456789"), "不是 01 开头不算")
 	assert_false(IslandId.is_valid("01100006789"), "中间四位全 0 不算")
 	assert_false(IslandId.is_valid("01123450000"), "末四位全 0 不算")
+	assert_false(IslandId.is_valid("02123456789"), "兼容服务不按后九位合并不同身份")
+	assert_true(IslandId.is_valid("01123456788"))
 
 
 ## 进未知岛菜单：`PUT/GET /island` 的回执直接就是信息卡数据，光标从 0 起。
@@ -295,6 +490,43 @@ func test_invalid_lists_do_not_replace_existing_state_or_report_success() -> voi
 			assert_eq(island.log_entries, [{"id": THEIR_ID}])
 			assert_true(island.take_notices().is_empty())
 	assert_true(context._pending_effects.is_empty(), "坏随机列表不能发访问请求")
+
+
+func test_native_island_identity_uses_service_ids() -> void:
+	var context: RefCounted = Context.new()
+	var island: Object = context.island_runtime
+	island.complete(context, "island-entry", 200, {"id": MY_ID,
+		"snapshot": {"level": 2, "experience": [1, 40]}, "visits": 0, "my_visits": 0})
+	for invalid in [null, "", "02123456789"]:
+		assert_eq(island.complete(context, "island-target", 200,
+			{"island": {"id": invalid}}), ERR_INVALID_DATA)
+		assert_push_error("未知岛目标身份无效")
+		assert_true(island.target.is_empty())
+	for id in [MY_ID, "01123456788"]:
+		assert_eq(island.complete(context, "island-target", 200,
+			{"island": {"id": id}, "snapshot": {"level": 2, "experience": [1, 40]}}), OK)
+		assert_eq(island._is_self(), id == MY_ID)
+
+
+func test_native_favorite_visit_keeps_the_selected_target() -> void:
+	var context: RefCounted = Context.new()
+	var island: Object = context.island_runtime
+	island.complete(context, "island-favorites", 200, {"favorites": [
+		{"id": THEIR_ID, "display_name": "C", "level": 6, "visits": 3, "my_visits": 2}]})
+	island.dispatch(context, TouchCode.Key.OK)
+	var lookup: Dictionary = context._pending_effects.back().action
+	assert_eq([lookup.kind, lookup.id], ["island-target", THEIR_ID])
+	island.complete(context, "island-target", 200, {"island": {"id": THEIR_ID,
+		"display_name": "C", "visits": 3, "my_visits": 2},
+		"snapshot": {"level": 6, "experience": [0, 120]}})
+	island.dispatch(context, TouchCode.Key.OK)
+	assert_eq(int(island.modal_id), Msg.Id.ISLAND_ENTER_CONFIRM)
+	context.advance_phases(0.2)
+	island.dispatch_modal(context, TouchCode.Key.OK)
+	context.advance_phases(0.2)
+	island.run(context)
+	var visit: Dictionary = context._pending_effects.back().action
+	assert_eq([visit.kind, visit.id], ["island-visit", THEIR_ID])
 
 
 func test_invalid_island_identity_never_opens_or_enters_a_page() -> void:
@@ -385,7 +617,9 @@ func test_visit_result_requests_the_island_map() -> void:
 		"snapshot": {"level": 2, "experience": [1, 40]}, "visits": 0, "my_visits": 0})
 	island.complete(context, "island-visit", 200, {
 		"island": {"id": THEIR_ID, "display_name": "B", "visits": 4, "my_visits": 6},
-		"snapshot": {"level": 9, "experience": [3, 360], "day": 12.0},
+		"snapshot": {"level": 3, "experience": [0, 60], "day": 12.0,
+			"stock": {"equipment": [2000.0], "books": [4000.0]}},
+		"boxes": 1,
 		"service_id": "b".repeat(32),
 	})
 	assert_eq(int(island.enter_request.map_id), 97, "目的地图是未知岛 m97")
@@ -394,8 +628,12 @@ func test_visit_result_requests_the_island_map() -> void:
 	assert_eq(int(island.page), island.Page.LIST, "回包后回主页")
 	assert_eq(int(island.my.level), 2, "进岛回包不能把自己的等级冲成对方的")
 	assert_eq(int(island.my.visits), 0, "进岛回包不能把自己的计数冲成未知")
-	assert_eq(int(island.target.level), 9, "资料页数据来自对方快照")
+	assert_eq(int(island.target.level), 3, "资料页数据来自对方快照")
+	assert_eq(island.enter_request.host_progress,
+		{"level": 3, "point_remainder": 0, "next_level_threshold": 60})
 	assert_eq(island.enter_request.island_day, 12)
+	assert_eq(island.enter_request.get("stock"), {"equipment": [2000.0], "books": [4000.0]})
+	assert_eq(island.enter_request.boxes, 1)
 	assert_eq(island.enter_request.service_id, "b".repeat(32))
 
 
@@ -664,8 +902,7 @@ func test_island_daily_refresh_uses_the_native_day_and_boxes() -> void:
 	assert_false(progress["islandStock"].books.has(4007), "两档有品级的书都不进")
 	assert_false(Story.refresh_island(progress, 1, items, roll), "同一天不再刷新")
 	var bits: int = Story.island_box_bitmap({"openedBoxes": [97, 121]})
-	assert_eq(bits, 1 | (1 << 24) | (1 << 3) | (1 << 4) | (1 << 5),
-		"m97／m121 已开，m100/101/102 强制缺失")
+	assert_eq(bits, 1 | (1 << 24), "导出仅记录已开的 m97／m121")
 
 
 ## 进岛同时开放岛群与民居25，不开放其他民居，也不扩大每日宝箱范围。
@@ -683,7 +920,7 @@ func test_island_entry_enables_the_cluster() -> void:
 func test_apply_island_boxes_replaces_only_the_island_cluster() -> void:
 	var progress := {"openedBoxes": [5, 97, 120]}
 	Story.apply_island_boxes(progress, 1 | (1 << 13))
-	assert_eq(progress["openedBoxes"], [5, 97, 110],
+	assert_eq(progress["openedBoxes"], [5, 97, 100, 101, 102, 110],
 		"城镇 5 保留；岛群的 120 被位图覆盖（m97 与 m110 已取走）")
 
 
@@ -748,12 +985,14 @@ func test_island_rules_are_loaded_from_content() -> void:
 		Story.island_box_bitmap({}),
 	]
 	var progress := {"warpEnabled": {}}
+	Story.apply_island_boxes(progress, 0)
+	actual.append(Story.island_box_bitmap(progress))
 	Story.enable_island_cluster(progress)
 	actual.append(progress.warpEnabled)
 	AssetCatalog.island_rules = original
 	assert_eq(actual, [
 		1, true, false, {"equipment": [8001], "books": [9001]},
-		[8001], [9001], 1, {"200": true, "201": true, "202": true},
+		[8001], [9001], 0, 1, {"200": true, "201": true, "202": true},
 	], "未知岛范围、日界、货架和宝箱参数均由内容资源驱动")
 
 

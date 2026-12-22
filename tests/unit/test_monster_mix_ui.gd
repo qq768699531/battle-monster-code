@@ -103,6 +103,23 @@ func test_mix_rechecks_money_after_animation() -> void:
 	assert_signal_not_emitted(view, "completed")
 
 
+func test_native_zero_stone_quantity_restores_base_chance() -> void:
+	var view := _view()
+	var grade_two := -1
+	for definition: MonsterDefinition in view._catalog().monsters:
+		if definition.attribute_entry == 2:
+			grade_two = definition.id
+			break
+	assert_gte(grade_two, 0)
+	view.primary_index = 0
+	view._story.progress.monsters[0].species = grade_two
+	view._story.progress.monsters[0].nativeArguments[0] = grade_two
+	view.stone_index = 5
+	for sample in [[1, 88], [0, 40]]:
+		view._story.progress.inventory = {"7005": sample[0], "6005": 1}
+		assert_eq(view._percent(), sample[1])
+
+
 func test_missing_stone_does_not_commit_candidate() -> void:
 	var view := _view()
 	view._select_monster(0)
@@ -415,3 +432,53 @@ func test_monster_list_pages_share_the_scrollbar() -> void:
 		"第二页第一格画第 7 只")
 	view._move_cursor(-1)
 	assert_eq(view.get_node("Window/Bounds/Content/Layout/MonsterGrid").cursor, 11, "左移回同一行最后一格（空位也可选）")
+
+
+func test_m104_m105_selection_and_equipment_warning() -> void:
+	var view := _view()
+	var previous: Node = MessageStack.active
+	var stack := FakeStack.new()
+	add_child_autofree(stack)
+	MessageStack.active = stack
+	view._story.progress.monsters[0].nativeArguments[3] = 0
+	view.handle_key("Enter")
+	assert_eq(stack.messages, [MessageStack.resolve(Msg.SOURCE, 118)])
+	view.handle_key("ArrowRight")
+	view.handle_key("Enter")
+	assert_eq([view.primary_index, view.secondary_index], [0,1])
+	view.handle_key("ArrowLeft")
+	view.handle_key("Enter")
+	assert_eq([view.primary_index, view.secondary_index], [1,-1])
+	MessageStack.active = previous
+
+
+## 项目提交 d3a606de9 明确允许原版 Game_Monster_Mix_mKeyPressed:108 所拒绝的品级 5。
+func test_m103_project_permits_highest_grade_parent() -> void:
+	var view := _view()
+	var story: Story = view._story
+	var primary: Dictionary = story.progress.monsters[0]
+	primary.species = 20
+	primary.nativeArguments[0] = 20
+	assert_eq(AssetCatalog.load_gameplay_catalog().monster(20).attribute_entry, 5)
+	view.present(story, AssetCatalog)
+	view.stop_transition()
+	for key in ["Enter", "ArrowRight", "Enter", "Space"]:
+		view.handle_key(key)
+	assert_eq([view.primary_index, view.secondary_index], [0,1])
+	assert_eq(view.sub_state, view.Phase.CONFIRM)
+
+
+func test_m106_confirmation_checks_fee_before_mixing() -> void:
+	var previous: Node = MessageStack.active
+	var stack := FakeStack.new()
+	add_child_autofree(stack)
+	MessageStack.active = stack
+	for money in [199,200]:
+		stack.messages.clear()
+		var view := _view()
+		view._story.progress.parameter.moneyBalance = money
+		for key in ["Enter","ArrowRight","Enter","Space","ArrowDown","Enter"]:
+			view.handle_key(key)
+		assert_eq(view.sub_state, view.Phase.CONFIRM if money == 199 else view.Phase.RUNNING)
+		assert_eq(stack.messages, [MessageStack.resolve(Msg.SOURCE, 79)] if money == 199 else [])
+	MessageStack.active = previous

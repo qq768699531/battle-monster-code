@@ -26,6 +26,84 @@ class FailingProbeStore extends "res://engine/data/save_store/save_store.gd":
 
 ## 启动页的「(空间不足) 无法启动游戏」(原生 `Prime_NotSpace`) 就看这一句：写完探测块要返回 OK。
 ## 目录不存在时要先建出来（不能把「还没建目录」当成空间不足）。
+func test_native_slot_isolation_and_empty_reset() -> void:
+	var directory := "user://slots-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
+	var store := Store.new(directory, Callable(Story, "initial_progress"),
+		Callable(Story, "validate_progress"), Callable(Story, "save_summary"))
+	assert_eq(store.check_storage(), OK)
+	var expected := []
+	for slot in [0, 1]:
+		var state := Story.initial_progress(slot, 5)
+		assert_eq(Story.preferred_mastery(state), 5)
+		var parameter: Dictionary = state.parameter
+		var dev: Dictionary = parameter.development
+		assert_eq([parameter.level, dev.experience, parameter.standardProgressPoints], [1, 0, 0])
+		assert_eq(dev.growth, [1, 1, 1, 1, 1, 1])
+		assert_eq(dev.masteryExperience, [0, 0, 0, 0, 0, 0])
+		Story.place_hero(state, 38 + slot, Vector2i(7 + slot, 9))
+		parameter.moneyBalance = 100 + slot
+		state.monsters = [{"species": 49, "level": 10, "nativeArguments": [49, 10, 0, -1, 0],
+			"nickname": 0, "experience": 0, "hp": 1 + slot, "sp": 0}]
+		assert_eq(store.save(slot, state), OK)
+		expected.append(state)
+	for slot in [1, 0, 1]:
+		var loaded := store.load_slot(slot)
+		assert_eq(loaded.progress, expected[slot])
+		loaded.progress.monsters.clear()
+	assert_eq(store.delete_slot(0), OK)
+	var empty := store.load_slot(0)
+	assert_false(empty.occupied)
+	assert_eq([empty.progress.monsters, empty.progress.parameter.moneyBalance], [[], 0])
+	assert_eq(store.load_slot(1).progress, expected[1])
+	assert_eq(DirAccess.make_dir_absolute(ProjectSettings.globalize_path(store.slot_path(0))), OK)
+	var unreadable := store.load_slot(0)
+	assert_eq(unreadable.status, "error")
+	assert_true(unreadable.summary.is_empty() and unreadable.progress.is_empty())
+	assert_true(unreadable.occupied, "损坏槽保留写保护，不能当成新建角色覆盖")
+	_cleanup(directory)
+
+
+func test_network_visit_keeps_home_context_with_live_rewards() -> void:
+	var directory := "user://visit-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
+	var store := Store.new(directory, Callable(Story, "initial_progress"),
+		Callable(Story, "validate_progress"), Callable(Story, "save_summary"))
+	assert_eq(store.check_storage(), OK)
+	var home := Story.initial_progress(0, 0)
+	Story.place_hero(home, 38, Vector2i(7, 9))
+	home.parameter.moneyBalance = 100
+	home.openedBoxes = [38, 121]
+	home.warpEnabled = {"38": true}
+	home.warpPassed = {"38": true}
+	home.islandStock = {"equipment": [2001], "books": [4001]}
+	var items := [{"id": 2000, "type": 2}, {"id": 4000, "type": 4}]
+	for owner in ["01123456789", "01987654321"]:
+		assert_eq(store.save(0, home), OK)
+		var live: Dictionary = store.load_slot(0).progress
+		Story.apply_island_visit(live, {"island_id": owner, "boxes": 1,
+			"stock": {"equipment": [2000.0], "books": [4000.0]}}, items)
+		Story.place_hero(live, 97, Vector2i(15, 13))
+		assert_true(live.openedBoxes.has(97))
+		assert_false(live.openedBoxes.has(121))
+		assert_true(live.warpEnabled["97"])
+		assert_eq(live.islandStock, {"equipment": [2000], "books": [4000]})
+		live.warpPassed["97"] = true
+		live.questProgress = 9
+		for slot in [0, 1, 10]:
+			live.quests.slots[slot] = {"marker": 2 if slot == 0 else 3, "npc": 1, "quest": slot,
+				"goal_kind": 0, "goal_target": 1, "goal_count": 10, "progress": 5}
+		RewardGrant.money(live, 60)
+		var snapshot := Story.with_saved_location(live, home, true)
+		assert_eq(snapshot.quests.slots, home.quests.slots)
+		assert_eq(live.quests.slots[10].progress, 5)
+		assert_eq(store.save(0, snapshot), OK)
+		var expected := home.duplicate(true)
+		expected.parameter.moneyBalance = 160
+		assert_eq(store.load_slot(0).progress, expected)
+		assert_eq(live.mapId, 97)
+		assert_eq(Story.with_saved_location(live, home).questProgress, 9, "终章保留剧情进度")
+	_cleanup(directory)
+
+
 func test_storage_check_creates_the_directory_and_writes_a_save_sized_block() -> void:
 	var directory := "user://storage-check-test-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
 	var store := Store.new(directory, Callable(Story, "initial_progress"),

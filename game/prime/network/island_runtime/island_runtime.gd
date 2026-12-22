@@ -96,6 +96,18 @@ var pending_error: Dictionary = {}
 var error_return_to_list := false
 
 
+## Game_out:31–53 回到未知岛列表，光标停在本人、随机或收藏入口。
+func resume_visit(context: RefCounted, profile: Dictionary, origin: int) -> void:
+	reset()
+	my = profile.duplicate(true)
+	open = true
+	selected = origin
+	context.scene = context.NETWORK
+	context.network_menu_open = true
+	context.network_request_pending = false
+	context.window_state = 1
+
+
 func reset() -> void:
 	open = false
 	page = Page.LIST
@@ -371,7 +383,10 @@ func _execute_modal(context: RefCounted) -> void:
 		Action.VISIT:
 			_request(context, "island-visit", subject)
 		Action.FAVORITE_ADD:
-			_request(context, "island-favorite-add", subject)
+			if subject == str(my.get("id", "")):
+				notices.append(Msg.Id.ISLAND_FAVORITE_SELF)
+			else:
+				_request(context, "island-favorite-add", subject)
 		Action.FAVORITE_DELETE:
 			_request(context, "island-favorite-delete", subject)
 
@@ -475,6 +490,13 @@ func complete(context: RefCounted, operation: String, status: int, payload: Dict
 					"island_id": str(target.get("id", my.get("id", ""))),
 					"service_id": str(payload.get("service_id", ""))}
 				var day: int = _integer(_snapshot(payload).get("day"))
+				if not _is_self() and target.level >= 1 and target.level <= 99 and \
+						target.experience.size() == 2 and target.experience[1] == 20 * target.level and \
+						target.experience[0] <= target.experience[1]:
+					enter_request["host_progress"] = {"level": target.level,
+						"point_remainder": target.experience[0], "next_level_threshold": target.experience[1]}
+				if _snapshot(payload).has("stock"):
+					enter_request["stock"] = _snapshot(payload).stock
 				if day >= 0:
 					enter_request["island_day"] = day
 			else:

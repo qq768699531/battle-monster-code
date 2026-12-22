@@ -61,6 +61,14 @@ func test_m004_awakening_clears_four_passives() -> void:
 ## M005 · Ball_stdFeel:32–36。战斗经验不足以升级，恢复只可能由觉醒触发。
 func test_m005_awakening_refills_new_limits() -> void:
 	var win := _victory(998, 15)
+	var ball := Battle.make_ball(win.catalog, [49,10,-1,0,0,0,0,0,-1,-1], 0)
+	ball.hp = 1
+	ball.sp = 1
+	ball.feel = 998
+	var result := ItemEffect.change_feel(ball, 1, Battle.awaken_ball.bind(win.catalog))
+	assert_true(result.ok)
+	assert_eq(int(result.evolved), 1)
+	assert_eq([ball.hp, ball.sp], [ball.max_hp, ball.max_sp])
 	win.settlement.apply(win.progress)
 	var member: Dictionary = win.progress.monsters[0]
 	var details := Menu.native_member_details(win.progress, win.catalog, 0)
@@ -132,3 +140,126 @@ func test_failed_enchant_locks_current_brain_and_success_increases_it() -> void:
 	var other := {"brainCurrent": 7, "brainLimit": 99}
 	Growth.apply_brain(other, true)
 	assert_eq(other["brainCurrent"], 8)
+
+
+func test_m013_experience_after_cap() -> void:
+	var row := BattleSettlement.make_row("member", 0, 49, 0, 99, 0)
+	assert_false(BattleSettlement.grant(row, 1000))
+	assert_eq([row.level, row.experience], [99, 0])
+
+
+func test_m088_m089_material_count() -> void:
+	var species := MonsterDefinition.new()
+	species.attribute_group = 1
+	var indexes: Array[int] = [25, 26, 27, 30, 28, 29]
+	var normal := ItemKind.id_of(ItemKind.Kind.CONSUMABLE, 25)
+	assert_false(Growth.is_ready({normal: 4}, species, 4, false, indexes))
+	assert_true(Growth.is_ready({normal: 5}, species, 4, false, indexes))
+	assert_true(Growth.is_ready({7019: 1}, species, 4, true, indexes))
+	assert_eq(Growth.enhancer_requirement(species, 4, true, indexes), {"id": 7019, "count": 1})
+
+
+func test_m091_m093_enchant_probability() -> void:
+	for v in [[0,-1,100], [40,-1,60], [98,-1,2], [40,0,70], [40,1,80], [5,0,100]]:
+		assert_eq(Growth.percent(v[0], v[1]), v[2], str(v))
+
+
+func test_m094_m095_roll_and_lock() -> void:
+	for roll in [95, 96]:
+		var member := {"brainCurrent": 4, "brainLimit": 99}
+		var success := Growth.is_success(Growth.percent(4, -1), roll)
+		Growth.apply_brain(member, success)
+		assert_eq([member.brainCurrent, member.brainLimit], [5, 99] if roll == 95 else [4, 4])
+		if roll == 96:
+			Growth.apply_brain(member, true)
+			assert_eq([member.brainCurrent, member.brainLimit], [4, 4])
+
+
+func test_m096_m097_enchant_ability_threshold() -> void:
+	for v in [[0,10], [1,10], [30,10], [31,20], [240,80]]:
+		assert_eq(Growth.ability_chance(v[0]), v[1])
+		assert_eq(Growth.ability_bonus(v[0], 0, v[1]), 0)
+		assert_gt(Growth.ability_bonus(v[0], 0, v[1] - 1), 0)
+	for roll in [9, 10]:
+		var chance := Growth.percent(10, -1) + Growth.ability_bonus(1, 0, roll)
+		assert_eq(chance, 95 if roll == 9 else 90)
+		assert_eq(Growth.is_success(chance, 92), roll == 9)
+
+
+## Ball_stdBasic:130–164。在公开建球入口，HP 基值 3*n/2 不会产生 101，
+## 取相邻的 100，并用 1% 增益验证非整数截断方向。速度基值取 110。
+func _growth_catalog() -> GameplayData:
+	var catalog := GameplayData.new()
+	var species := MonsterDefinition.new()
+	species.id = 49
+	species.attribute_group = 1
+	species.attribute_inputs = [0,0,0,0,0,0]
+	species.ability_inputs = [0,0,0,0,118,20]
+	catalog.monsters = [species]
+	var equipment := ItemDefinition.new()
+	equipment.type = 2
+	equipment.index = 0
+	equipment.id = 2000
+	equipment.detail_slots = [0,0,0,0,0,1,0,0,1,0,0,0,0,0]
+	catalog.items = [equipment]
+	var passive := PassiveDefinition.new()
+	passive.id = 3
+	passive.effect = 22
+	passive.base = 3
+	catalog.passives = [passive]
+	return catalog
+
+
+func test_m078_m079_m082_nickname_and_equipment_rounding() -> void:
+	var catalog := _growth_catalog()
+	for v in [[0,100,130], [5,94,120], [6,106,141]]:
+		var ball := Battle.make_ball(catalog, [49,1,1,0,0,0,0,0,-1,-1], v[0])
+		assert_eq([ball.stats[4], ball.max_hp], [v[1], v[2]])
+	var equipped := Battle.make_ball(catalog, [49,1,1,0,0,0,0,0,0,-1], 0)
+	assert_eq(equipped.max_hp, 132)
+	assert_eq(equipped.speed, 112)
+
+
+func test_m080_awakened_sp_uses_ten_instead_of_five() -> void:
+	var catalog := _growth_catalog()
+	for awakened in [0,1]:
+		var ball := Battle.make_ball(catalog, [49,1,1,0,0,awakened,0,0,-1,-1], 0,
+			[[3,1],[0,0],[0,0],[0,0],[0,0],[0,0]])
+		assert_eq(ball.passives[22], 3)
+		assert_eq(ball.max_sp, 8 if awakened == 0 else 13)
+
+
+func test_m001_defeat_feel_floor() -> void:
+	for change in [[-4,0], [-3,0], [-2,1]]:
+		var subject := {"feel":3, "feel_state":0}
+		assert_false(ItemEffect.change_feel(subject, change[0]).evolved)
+		assert_eq(subject.feel, change[1])
+	var catalog := Fixtures.battle_catalog()
+	for v in [[19,0], [20,0], [21,1]]:
+		var enemy := Battle.make_ball(catalog, [49,10,-1,0,0,0,0,0,-1,-1], 0)
+		var member := enemy.duplicate(true)
+		member.feel = v[0]
+		member.hp = 10
+		member.statuses[27] = {"value":100, "stacks":1, "remaining":1}
+		var battle := Battle.new([enemy,{},{}], [member,{},{}])
+		battle.settle_poison(3)
+		assert_eq([battle.balls[3].hp, battle.balls[3].feel, battle.balls[3].feel_state], [0,v[1],0])
+
+
+func test_m008_m009_food_bounds() -> void:
+	for v in [[1,0], [2,0], [3,1]]:
+		var win := _victory(10, 15)
+		win.progress.monsters[0].food = v[0]
+		win.settlement.apply(win.progress)
+		assert_eq(win.progress.monsters[0].food, v[1])
+	for initial in [99,100]:
+		var subject := {"hp":1, "food":initial}
+		ItemEffect.apply(subject, {"id":1037})
+		assert_eq(subject.food, 100)
+
+
+func test_m086_missing_enchant_target_even_with_materials() -> void:
+	var indexes: Array[int] = [25,26,27,30,28,29]
+	var inventory := {1025: 99, 7019: 1}
+	assert_false(Growth.is_ready(inventory, null, 0, false, indexes))
+	assert_false(Growth.is_ready(inventory, null, 0, true, indexes))

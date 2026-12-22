@@ -130,6 +130,8 @@ var quest_progress: int:
 var encounter_pool: Array = []
 
 var encounter_level := 0
+## 仅本次访问使用，绝不写入角色存档或捕获率。
+var host_progress: Dictionary = {}
 
 
 # ---- 功能模块（构造见 _init，断开见 dispose） ----
@@ -365,7 +367,7 @@ func _after_move(destination_map: Dictionary, position: Dictionary, through_warp
 		if population.is_empty():
 			return false
 	if mark_warp_passed:
-		progress["warpPassed"][str(destination_map["id"])] = true
+		set_warp_passed(progress, destination_map["id"], 1)
 	var hero: Dictionary = _actor_pool._actor(0)
 	if settle_hero:
 		hero["action"] = FieldActorState.Action.IDLE
@@ -400,6 +402,13 @@ func save_admitted() -> bool:
 
 
 ## 当前是否在岛群地图；不作为存档门槛，原生 `Game_saveSAVE` 不判地图。
+## GameCanvas_mapLOAD:5–9，客岛用岛主标准进度，本岛和终章用本人已合并的点数。
+func map_standard_progress() -> Dictionary:
+	if not host_progress.is_empty():
+		return host_progress.duplicate()
+	return standard_progress(int(progress.parameter.get("standardProgressPoints", 0)))
+
+
 func on_island_map() -> bool:
 	return is_island_map(int(progress["mapId"]))
 

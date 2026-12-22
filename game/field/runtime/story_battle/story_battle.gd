@@ -131,7 +131,6 @@ func _start_battle(id: int) -> bool:
 			return false
 		if index >= 3:
 			var member: Dictionary = _story.progress["monsters"][_story._battle_order[index - 3]]
-			_restore_member_vitals(ball, member)
 			ball["feel"] = int(member.get("feel", 0))
 			ball["food"] = int(member.get("food", ItemEffect.FOOD_MAX))
 		for effect in range(ball["passives"].size()):
@@ -145,8 +144,11 @@ func _start_battle(id: int) -> bool:
 	while balls.size() < 6:
 		balls.append({})
 	_story.combat = Battle.new(balls.slice(0, 3), balls.slice(3, 6), _story._random)
+	# Game_Ready_Battle_mRun:20–22，事件指令 33 以类型 4 开战，双方满血满 SP。
+	_story.combat.kind = Battle.Kind.GUILD_EVENT
 	_story.combat.catalog = catalog
 	_story.combat.bind_party(_story.progress, _story._battle_order)
+	_story.combat.commit_party_vitals(true)
 	_story._events._gate("battle")
 	var battle_gate: Dictionary = _story._pending.duplicate()
 	_story.progress["cursor"] += 1
@@ -159,12 +161,6 @@ func _start_battle(id: int) -> bool:
 	_story._battle_effect = _story._emit("battle", {"scriptId": id})
 	_story._pending["id"] = _story._battle_effect
 	return true
-
-
-func _restore_member_vitals(ball: Dictionary, member: Dictionary) -> void:
-	for stat: String in ["hp", "sp"]:
-		if member.has(stat):
-			ball[stat] = mini(int(member[stat]), int(ball["max_" + stat]))
 
 
 ## 战后触发器的数值：原生 `Battle_Win_mKeyPressed`／`Battle_Position_mRun` 读的

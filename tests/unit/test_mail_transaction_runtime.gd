@@ -102,6 +102,48 @@ func test_claim_does_not_consume_money_that_would_exceed_capacity() -> void:
 	assert_eq(original.parameter.moneyBalance, Story.MONEY_MAX - 1)
 
 
+func test_native_rejected_monster_mail_preserves_each_grade() -> void:
+	var folder := "user://mail-grade-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
+	assert_eq(DirAccess.make_dir_recursive_absolute(folder), OK)
+	var store := SaveStore.new(folder, Callable(Story, "initial_progress"),
+		Callable(Story, "validate_progress"), Callable(Story, "save_summary"))
+	var resources := WorldResources.new()
+	assert_true(resources.initialize(AssetCatalog))
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	for grade in [3, 4]:
+		var species := -1
+		for definition: MonsterDefinition in catalog.monsters:
+			if definition.attribute_entry == grade:
+				species = definition.id
+				break
+		assert_gte(species, 0)
+		var original: Dictionary = Story.initial_progress(0, 2)
+		var monster := {"species": species, "level": 5, "nativeArguments": [species, 5, 0, 0, 0]}
+		original.monsters = [monster]
+		original.inventory["7022"] = 2
+		var before := original.duplicate(true)
+		var prepared := Runtime.prepare(original, "mail-send", {"recipient_id": RECIPIENT,
+			"gift": {"kind": "monster", "monster": monster}, "index": 0}, SERVICE, "sender", ID, resources)
+		assert_eq(prepared.status, PREPARED)
+		if prepared.status != PREPARED:
+			continue
+		var committed: Dictionary = prepared.progress[Transaction.KEY].success_progress
+		assert_true(committed.monsters.is_empty())
+		assert_eq(committed.inventory["7022"], 1 if grade == 4 else 2)
+		assert_eq(store.save(0, prepared.progress), OK)
+		var rejected := Runtime.settle(store.load_slot(0).progress, 404,
+			_receipt({"error": "recipient_missing", "message": "missing"}))
+		assert_eq(rejected.status, SETTLED)
+		assert_eq(rejected.http_status, 404)
+		assert_eq(store.save(0, rejected.progress), OK)
+		var restored: Dictionary = store.load_slot(0).progress
+		assert_eq(restored.monsters, before.monsters)
+		assert_eq(restored.inventory, before.inventory)
+		assert_false(restored.has(Transaction.KEY))
+		assert_eq(store.delete_slot(0), OK)
+	assert_eq(DirAccess.remove_absolute(folder), OK)
+
+
 func test_high_grade_monster_gift_requires_and_consumes_item() -> void:
 	var resources: WorldResources = WorldResources.new()
 	assert_true(resources.initialize(AssetCatalog))

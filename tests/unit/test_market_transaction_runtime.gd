@@ -91,6 +91,12 @@ func test_missing_bought_species_reports_error_and_keeps_transaction() -> void:
 
 func test_full_monster_bag_remains_a_business_rejection() -> void:
 	var original: Dictionary = _progress()
+	original.monsterCapacity = original.monsters.size()
+	var full := Runtime.prepare(original, "market-buy",
+		{"id": LISTING, "price": 25}, SERVICE, USER, ID)
+	assert_eq(full.status, TransactionPreparation.Status.REJECTED)
+	assert_false(original.has(Transaction.KEY))
+	assert_eq(original.monsters.size(), 3)
 	original.monsterCapacity = original.monsters.size() + 1
 	var prepared: TransactionPreparation = Runtime.prepare(original, "market-buy",
 		{"id": LISTING, "price": 25}, SERVICE, USER, ID)
@@ -145,7 +151,10 @@ func test_cancel_collect_and_invalid_success() -> void:
 		{"id": LISTING}, SERVICE, USER, ID)
 	var listing: Dictionary = {"id": LISTING, "status": "cancelled", "seller": USER,
 		"price": 25, "monster": _monster(4)}
-	assert_eq(Runtime.settle(cancelled.progress, 200, _receipt({"listing": listing})).status, SETTLED)
+	var restored := Runtime.settle(cancelled.progress, 200, _receipt({"listing": listing}))
+	assert_eq(restored.status, SETTLED)
+	assert_eq(restored.progress.monsters.size(), 4)
+	assert_eq(restored.progress.monsters.back().species, 4)
 	listing.seller = "other"
 	assert_eq(Runtime.settle(cancelled.progress, 200, _receipt({"listing": listing})).status, TECHNICAL)
 	assert_push_error("市场事务结果无效")

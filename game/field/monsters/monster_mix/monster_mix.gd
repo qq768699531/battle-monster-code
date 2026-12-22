@@ -216,10 +216,11 @@ func _return_to_confirm() -> void:
 
 ## 精灵表按 6 列分页；右例滚动条用同一页号。
 
-## 子状态 0 的 −5：品级 5 弹 `msg 117`；按已选主位再按一次是「主位 ← 副位、副位清空」；
+## 子状态 0 的 −5：本作允许品级 5 参与合成，跳过原生 `msg 117` 限制。
+## 按已选主位再按一次是「主位 ← 副位、副位清空」；
 ## 主位为空时置主位（带装备弹 `msg 118`）；否则置副位。
 ## 原生把 −5（键盘 OK）与 48（触控 OK）分成两条，48 只在两只都选好后才进确认框；
-## 移植侧把两者都映射到 `Enter`：先走 −5，两只齐了再走 48（与强化页合并两键的做法一致）。
+## 移植侧用 Enter 选择亲本，Space 确认合成。
 func _press_ok() -> void:
 	if cursor >= _monsters.size():
 		return
@@ -308,7 +309,7 @@ func _resolve() -> void:
 		_refresh()
 		return
 	var grade := int(primary_species.attribute_entry)
-	var percent := MonsterMixTable.percent(grade, stone_index)
+	var percent := _percent()
 	var bonus := MonsterMix.ability_bonus(_ability(), grade, randi() % MonsterGrowth.ROLL_MODULUS)
 	if bonus > 0:
 		percent += bonus
@@ -316,7 +317,8 @@ func _resolve() -> void:
 	var success: bool = MonsterMix.is_success(percent, randi() % MonsterGrowth.ROLL_MODULUS)
 	var result: Dictionary = MonsterMix.resolve(_catalog(), primary_species, secondary_species,
 		success)
-	var record: Dictionary = _child_record(result, primary, secondary)
+	var record: Dictionary = MonsterMix.child_record(int(result.species), primary, secondary,
+		func(limit: int) -> int: return randi() % limit)
 	var stone_id := ItemKind.id_of(ItemKind.Kind.GROUP_7, stone_index) if stone_index >= 0 else -1
 	if not _story.commit_mix(primary_index, secondary_index, stone_id, record):
 		sub_state = Phase.MONSTER
@@ -336,37 +338,6 @@ func _resolve() -> void:
 	cursor = maxi(0, _position_of(added_index))
 	completed.emit()
 	_refresh()
-
-
-## `Ball_stdSet(&r0_, v15, r2_0, -1, brain, feel, v51, 0, 0, -1, nickname)` 的记录映射：
-## 等级／brain／feel 取两只的平均，觉醒只有两只都觉醒才置 1，昵称按原生取一只或随机掷。
-func _child_record(result: Dictionary, primary: Dictionary, secondary: Dictionary) -> Dictionary:
-	var level := (int(primary.get("level", 0)) + int(secondary.get("level", 0))) / 2
-	var brain := (int(primary.get("brainCurrent", 0)) + int(secondary.get("brainCurrent", 0))) / 2
-	var feel := (int(primary.get("feel", 0)) + int(secondary.get("feel", 0))) / 2
-	var awakened := Battle.record_awakened(primary) and Battle.record_awakened(secondary)
-	var species := int(result["species"])
-	return {"species": species, "level": level,
-		"nativeArguments": [species, level, int(awakened), -1, 0],
-		"nickname": _child_nickname(primary, secondary), "experience": 0,
-		"feel": feel, "food": ItemEffect.FOOD_MAX,
-		"brainCurrent": brain, "brainLimit": Battle.BRAIN_LIMIT}
-
-
-## `_Proc` 第 79–115 行：两只都有昵称时 `rand() % 2` 取一只，否则取非 0 的那只；
-## 都没有时按 `Ball_stdSet` 的缺省规则掷一次（`Battle.roll_nickname`，`EFC_mainGetRAND() % 7`）。
-func _child_nickname(primary: Dictionary, secondary: Dictionary) -> int:
-	var first := int(primary.get("nickname", -1))
-	var second := int(secondary.get("nickname", -1))
-	if first > 0 and second > 0:
-		if randi() % 2 == 0:
-			return first
-		return second
-	if first > 0:
-		return first
-	if second > 0:
-		return second
-	return Battle.roll_nickname(func(limit: int) -> int: return randi() % limit)
 
 
 func _describe_monster(entry: Variant, index: int) -> Dictionary:
@@ -628,7 +599,11 @@ func _percent() -> int:
 		species = _catalog().monster(int(primary.get("species", -1)))
 	if species == null:
 		return 0
-	return MonsterMixTable.percent(int(species.attribute_entry), stone_index)
+	# Game_Monster_Mix_Percent:13–30，确认后若库存变化，空堆不再提供加成。
+	var stone := stone_index
+	if stone >= 0 and _owned(ItemKind.id_of(ItemKind.Kind.GROUP_7, stone)) <= 0:
+		stone = MonsterMixTable.NO_STONE
+	return MonsterMixTable.percent(int(species.attribute_entry), stone)
 
 
 func _monster_record(index: int) -> Dictionary:

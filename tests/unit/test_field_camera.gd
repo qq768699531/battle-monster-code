@@ -252,3 +252,21 @@ func _camera_pan_field() -> FieldRuntime:
 	field._camera.center = Vector2(300, 250)
 	field._camera.initialized = true
 	return field
+
+
+## Map_posCENTER:44–47，原生帧将两轴各移向目标四分之一，整数坐标不变才放行。
+func test_world_camera_mode_four_rounds_each_step() -> void:
+	var field := _camera_pan_field()
+	field.story.progress.cursor = 1
+	assert_true(field.story._instructions._op_camera([2525, Story.CameraMode.HALF_CONVERGE, 0, 0, 0]))
+	assert_true(field._drain_effects())
+	field._position_camera(FieldRuntime.CAMERA_FRAME_SECONDS)
+	assert_eq(field._camera.center, Vector2(327, 289))
+	assert_false(field.story._pending.is_empty())
+	for i in 40:
+		if field._camera_pan_id < 0:
+			break
+		field._position_camera(FieldRuntime.CAMERA_FRAME_SECONDS)
+	assert_eq(field._camera_pan_id, -1)
+	assert_true(field.story._pending.is_empty())
+	assert_eq(field._camera.center, Vector2(405, 405))

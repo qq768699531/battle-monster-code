@@ -11,7 +11,8 @@ const SaveData = preload("res://game/save/save_data/save_data.gd")
 const MONEY_MAX := 999999999
 ## `Item_datBasic` 的 grade_index 与 `Ball_stdGradeINDEX` 使用不同的文字调色板。
 const ITEM_GRADE_COLORS := ["#C6", "#C7", "#C8", "#C9"]
-const MONSTER_GRADE_COLORS := ["#CB", "#CA", "#CC", "#CD", "#CE", "#CF"]
+## Ball_stdGradeINDEX:8–14 先取 0x9C20C 的 #CA，再取 0x9C208 的 #CB。
+const MONSTER_GRADE_COLORS := ["#CA", "#CB", "#CC", "#CD", "#CE", "#CF"]
 
 enum ItemStatus { SUCCESS, FULL, ERROR }
 
@@ -38,7 +39,7 @@ static func experience(progress: Dictionary, amount: int, emit := Callable()) ->
 	announce(_effect(InventoryRules.Pseudo.GROUP_23, amount), emit)
 
 
-## `Item_stdAddEx` 的绿色补充剂入手即永久生效，不占背包，也不触发物品任务清点。
+## `Item_stdAddEx` 的精灵包和绿色补充剂入手即生效，不占背包，也不触发物品任务清点。
 ## 返回空串表示已入账；失败时不修改存档，也不发送提示。
 static func item(progress: Dictionary, item_id: int, quantity: int,
 		record: ItemDefinition, emit := Callable()) -> String:
@@ -52,6 +53,14 @@ static func item_result(progress: Dictionary, item_id: int, quantity: int,
 	if item_id < 0 or quantity <= 0 or record == null or \
 			record.type != type or record.index != index:
 		return {"status": ItemStatus.ERROR, "message": "原物品目录缺少 %d:%d" % [type, index]}
+	# Item_stdAddEx:18–31 只调用一次 Ball_bagPlus(20)，即使已满也不转入物品袋。
+	if type == ItemKind.Kind.GROUP_7 and index == ItemEffect.CAPACITY_INDEX:
+		var capacity := SaveData.monster_capacity(progress)
+		if capacity <= 0:
+			return {"status": ItemStatus.ERROR, "message": "获得精灵包失败：存档容量无效"}
+		progress.monsterCapacity = mini(ItemEffect.CAPACITY_MAX, capacity + ItemEffect.CAPACITY_GAIN)
+		announce({"itemId": item_id, "count": quantity, "iconFrame": record.icon}, emit)
+		return {"status": ItemStatus.SUCCESS, "message": ""}
 	if type == ItemKind.Kind.GROUP_7 and index == ItemEffect.AUTO_EXPERIENCE_INDEX:
 		var parameter: Variant = progress.get("parameter")
 		if not parameter is Dictionary:
@@ -85,11 +94,10 @@ static func item_result(progress: Dictionary, item_id: int, quantity: int,
 		var existing_index := ItemKind.index_of(existing_id)
 		if InventoryRules.bag_of(existing_type, existing_index) == bag:
 			occupied += InventoryRules.stack_slots(existing_type, existing_index, int(inventory[key]))
-	var final_slots := occupied + InventoryRules.stack_slots(type, index, previous + quantity)
 	var capacities: Array[int] = SaveData.item_capacities(progress)
 	if capacities.is_empty():
 		return {"status": ItemStatus.ERROR, "message": "存档道具包容量无效"}
-	if final_slots > capacities[bag]:
+	if not InventoryRules.fits_quantity(item_id, previous, quantity, capacities[bag] - occupied):
 		return {"status": ItemStatus.FULL, "message": "原物品包已满（分类 %d）" % bag}
 	if existing_key.is_empty():
 		existing_key = str(item_id)

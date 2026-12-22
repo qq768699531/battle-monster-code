@@ -1,0 +1,440 @@
+extends "res://tests/unit/gut_case.gd"
+## 经 act 和 resolve_action_step 观察命中结果，固定基础攻防及各档随机值。
+const Battle = preload("res://game/battle/combat/battle.gd")
+const Fixtures = preload("res://tests/unit/gameplay_fixtures.gd")
+
+var _catalog := Fixtures.battle_catalog()
+var _roll := 99
+var _variance := 0
+var _factors := []
+var _three := []
+var _percent_rolls := []
+var _events := []
+
+
+func _random(limit: int) -> int:
+	if limit == 100:
+		return _roll if _percent_rolls.is_empty() else _percent_rolls.pop_front()
+	if limit == 3:
+		return _variance if _three.is_empty() else _three.pop_front()
+	if limit == 2 and not _factors.is_empty():
+		return _factors.pop_front()
+	return 0
+
+
+func _setup(attack := 100, defense := 0) -> Battle:
+	var balls := []
+	for species in [93, 99, 13, 49, 62, 86]:
+		var ball := Battle.make_ball(_catalog, [species, 41, -1, 0, 0, 0, 0, 0, -1, -1], 0)
+		ball.passives.fill(0)
+		ball.attribute = 0
+		ball.kind = 0
+		ball.max_hp = 500
+		ball.hp = 500
+		for index in 4:
+			ball.stats[index] = attack if index % 2 == 0 else defense
+		balls.append(ball)
+	var battle := Battle.new(balls.slice(0, 3), balls.slice(3), _random)
+	battle.actor = 3
+	battle.balls[3].species = 1
+	_roll = 99
+	_variance = 0
+	_factors = []
+	_three = []
+	_percent_rolls = []
+	_events = []
+	battle.passive_activated.connect(func(owner: int, effect: int): _events.append([owner, effect]))
+	return battle
+
+
+func _hit(battle: Battle, action := "attack", percent := 100, first := true) -> Dictionary:
+	var hit := {"percent": percent, "all": false, "behind": false, "sound": 129}
+	if first:
+		assert_true(battle.act(action, 0, {}, {}, true, [hit]).ok)
+	return battle.resolve_action_step({"pending_hits": [hit], "sounds": []})[0]
+
+
+func _slot(ball: Dictionary, code: int, strength := 1, count := 1) -> void:
+	# 抢先行动跳过 Battle_Delay_Proc，保证计算时的槽强度恰好等于用例输入。
+	ball.priority = 100
+	ball.designated_target = 0
+	ball.statuses[code] = {"remaining": strength, "stacks": count}
+
+
+## Param_def1ACTIVE、Param_def2ACTIVE：原版立即数按小端拆分，强度为下标。
+func test_native_defense_tables() -> void:
+	for action in ["attack", "skill"]:
+		for sample in [[18, 130, 160, 200], [19, 130, 160, 200], [20, 130, 160, 200],
+				[24, 90, 80, 70], [25, 80, 70, 60], [26, 70, 60, 50]]:
+			for strength in [1, 2, 3]:
+				var battle := _setup(300, 100)
+				_slot(battle.balls[0], sample[0], strength)
+				assert_eq(_hit(battle, action).damage, 300 - sample[strength],
+					"%s 槽 %d 强度 %d" % [action, sample[0], strength])
+
+
+func test_native_defense_stacking() -> void:
+	for action in ["attack", "skill"]:
+		for sample in [[[9], 50], [[10], 40], [[11], 30], [[9, 10, 11], 0], [[30, 31, 32, 33], 20]]:
+			var battle := _setup(300, 100)
+			for code in sample[0]:
+				_slot(battle.balls[0], code)
+			assert_eq(_hit(battle, action).damage, 300 - sample[1])
+
+
+func test_native_freeze_pool() -> void:
+	for code in [2, 3, 4, 5]:
+		var battle := _setup(101)
+		_slot(battle.balls[0], code)
+		assert_eq(_hit(battle).damage, [151, 202, 252, 303][code - 2])
+		assert_true(battle.balls[0].statuses.is_empty())
+	var mixed := _setup()
+	for code in [2, 4, 9, 10, 11]:
+		_slot(mixed.balls[0], code, 1, 2 if code == 2 else 1)
+	assert_eq(_hit(mixed).damage, 350)
+	assert_true(mixed.balls[0].statuses.is_empty())
+	var zero := _setup(100, 100)
+	_slot(zero.balls[0], 33)
+	_slot(zero.balls[0], 2)
+	assert_eq(_hit(zero).damage, 0)
+	assert_eq(zero.balls[0].statuses.keys(), [2])
+
+
+func test_native_attack_rounding() -> void:
+	for action in ["attack", "skill"]:
+		var battle := _setup(101)
+		_variance = 1
+		battle.balls[3].percentages.fill(1)
+		assert_eq(_hit(battle, action).damage, 104)
+
+
+func test_native_attribute_ring() -> void:
+	for attacker in 6:
+		for offset in 6:
+			var battle := _setup()
+			battle.balls[3].attribute = attacker
+			battle.balls[0].attribute = (attacker + offset) % 6
+			assert_eq(_hit(battle).strength, [0, 1, 0, 0, 0, -1][offset])
+
+
+func test_native_critical_damage_split() -> void:
+	var battle := _setup(101)
+	_roll = 0
+	assert_eq(_hit(battle, "attack", 50).damage, 75)
+	_roll = 99
+	assert_eq(_hit(battle, "attack", 100, false).damage, 51)
+	assert_eq(battle.balls[0].hp, 374)
+	battle = _setup(109)
+	_roll = 0
+	assert_eq(_hit(battle, "skill").damage, 130)
+	assert_eq(battle.balls[0].hp, 370)
+	assert_eq(_hit(battle, "skill", 100, false).damage, 0)
+
+
+func test_native_attack_modifiers() -> void:
+	for count in [1, 2]:
+		var battle := _setup()
+		_slot(battle.balls[3], 12, 1, count)
+		_factors = [0, 1]
+		assert_eq(_hit(battle).damage, 200 if count == 1 else 600)
+		battle = _setup()
+		_slot(battle.balls[3], 23, 3, count)
+		assert_eq(_hit(battle).damage, 20 if count == 1 else 0)
+	for code in [14, 15, 16, 17]:
+		var battle := _setup()
+		_slot(battle.balls[3], code)
+		assert_eq(_hit(battle, "skill").damage, [200, 250, 300, 350][code - 14])
+	var mixed := _setup()
+	_slot(mixed.balls[3], 12)
+	_slot(mixed.balls[3], 13)
+	_factors = [1]
+	_three = [0, 2]
+	assert_eq(_hit(mixed).damage, 1200)
+	mixed = _setup()
+	_slot(mixed.balls[3], 14, 1, 2)
+	_slot(mixed.balls[3], 17)
+	_slot(mixed.balls[3], 22, 3)
+	assert_eq(_hit(mixed, "skill").damage, 490)
+	for strength in [3, -3, 0]:
+		var battle := _setup()
+		_slot(battle.balls[3], 21, strength)
+		assert_eq(_hit(battle, "skill").damage, 100 if strength == 0 else 50)
+
+
+func test_native_class_passives() -> void:
+	for action in ["attack", "skill"]:
+		var offset := 0 if action == "attack" else 4
+		for kind in [0, 1]:
+			var battle := _setup()
+			battle.balls[0].kind = kind
+			battle.balls[3].passives[offset] = 8
+			battle.balls[3].passives[offset + 1] = 13
+			assert_eq(_hit(battle, action).damage, [108, 113][kind])
+			assert_eq(_events, [[3, offset + kind]])
+			battle = _setup(200, 100)
+			battle.balls[3].kind = kind
+			battle.balls[0].passives[offset + 12] = 8
+			battle.balls[0].passives[offset + 13] = 13
+			assert_eq(_hit(battle, action).damage, [92, 87][kind])
+			assert_eq(_events, [[0, offset + 12 + kind]])
+
+
+func test_native_low_hp_passives() -> void:
+	for action in ["attack", "skill"]:
+		var offset := 0 if action == "attack" else 4
+		for hp in [29, 30]:
+			var battle := _setup()
+			battle.balls[3].max_hp = 103
+			battle.balls[3].hp = hp
+			battle.balls[3].passives[offset + 2] = 15
+			assert_eq(_hit(battle, action).damage, 115 if hp == 29 else 100)
+			for attribute in [5, 0]:
+				battle = _setup(200, 100)
+				battle.balls[0].attribute = attribute
+				battle.balls[0].max_hp = 100
+				battle.balls[0].hp = hp
+				battle.balls[0].passives[offset + 14] = 7
+				battle.balls[0].passives[offset + 15] = 12
+				var damage := 100 - (7 if attribute == 5 else 0) - (12 if hp == 29 else 0)
+				if action == "skill" and attribute == 5:
+					damage -= damage * 60 / 100
+				assert_eq(_hit(battle, action).damage, damage)
+
+
+func test_native_critical_boundaries() -> void:
+	for action in ["attack", "skill"]:
+		for sample in [[-9, 1], [-8, 5], [-3, 5], [5, 20], [6, 30],
+				[-8, 22, 0, 29], [-8, 24, 1, 29], [-8, 12, 0, 30], [-8, 14, 1, 30]]:
+			for roll in [sample[1] - 1, sample[1]]:
+				var battle := _setup()
+				battle.balls[3].level += sample[0]
+				if sample.size() == 4:
+					battle.balls[0].kind = sample[2]
+					battle.balls[3].hp = sample[3]
+					battle.balls[3].max_hp = 100
+					battle.balls[3].passives[8] = 7
+					battle.balls[3].passives[9] = 9
+					battle.balls[3].passives[11] = 10
+				_roll = roll
+				assert_eq(_hit(battle, action).critical, roll < sample[1])
+
+
+func test_native_inflicted_passive_order() -> void:
+	for damage in [99, 100, 101]:
+		var battle := _setup(damage)
+		battle.balls[0].hp = 100
+		battle.balls[3].passives[25] = 100
+		_hit(battle)
+		assert_eq(_events, [[3, 25]] if damage == 99 else [])
+	var battle := _setup()
+	for code in [25, 26, 27]:
+		battle.balls[3].passives[code] = 100
+	_hit(battle)
+	assert_eq(_events, [[3, 25]])
+
+
+func _cast(battle: Battle, code: int, percent := 100) -> Array:
+	var hit := {"percent": percent, "all": false, "behind": false, "sound": 129, "skill_code": code}
+	assert_true(battle.act("skill", 0, {}, {}, true, [hit]).ok)
+	var sounds := []
+	var hits := battle.resolve_content_hit(hit, 0, sounds)
+	if code in [34, 50, 255]:
+		assert_true(sounds.is_empty())
+	else:
+		assert_eq(sounds, [129])
+	return hits
+
+
+func test_native_skill_slot_strength() -> void:
+	for code in [12, 13, 14, 15, 16, 17, 18, 19, 20, 33]:
+		var battle := _setup()
+		_cast(battle, code)
+		var target: Dictionary = battle.balls[0]
+		assert_eq(target.hp, 500)
+		assert_eq(target.statuses.get(code, {}).get("remaining", 0), 3 if code in [18, 19, 20] else 1)
+		assert_eq(target.statuses.get(code, {}).get("stacks", 0), 1)
+
+
+func test_native_skill_rejection() -> void:
+	for code in [34, 50, 255]:
+		var battle := _setup()
+		_cast(battle, code)
+		assert_eq(battle.balls[0].hp, 500)
+		assert_true(battle.balls[0].statuses.is_empty())
+
+
+func test_native_cleanse_and_flip() -> void:
+	var battle := _setup()
+	for code in range(1, 34):
+		_slot(battle.balls[0], code)
+	_cast(battle, 35)
+	assert_eq(battle.balls[0].statuses.keys(), [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 30, 31, 32, 33])
+	for direction in [0, 1]:
+		battle = _setup()
+		battle.balls[0].direction = direction
+		_cast(battle, 49, -50)
+		assert_eq(battle.balls[0].direction, 1 - direction)
+		assert_eq(battle.balls[0].hp, 450)
+
+
+func test_native_skill_reflection() -> void:
+	for sample in [[7, 53], [8, 54], [9, 50], [10, 50], [11, 50], [27, 48], [28, 48], [29, 48]]:
+		for roll in [29, 30]:
+			var battle := _setup()
+			battle.balls[0].passives[sample[1]] = 30
+			_roll = roll
+			var hits := _cast(battle, sample[0])
+			assert_eq(hits[0].target, 3 if roll == 29 else 0)
+			assert_eq(_events, [[0, sample[1]]] if roll == 29 else [])
+			assert_true(battle.balls[hits[0].target].statuses.has(sample[0]))
+
+
+func test_native_slow_uses_maximum_speed() -> void:
+	for code in [38, 39, 40]:
+		for roll in [29, 30]:
+			var battle := _setup()
+			for slot in [0, 3]:
+				battle.balls[slot].stats[5] = 403
+				battle.balls[slot].speed = 350
+			battle.balls[3].priority = 100
+			battle.balls[3].designated_target = 0
+			battle.balls[0].passives[49] = 30
+			_roll = roll
+			var hits := _cast(battle, code)
+			var target := 3 if roll == 29 else 0
+			assert_eq(hits[0].target, target)
+			assert_eq(_events, [[0, 49]] if roll == 29 else [])
+			assert_eq(battle.balls[target].speed, [230, 149, 68][code - 38])
+			assert_eq(battle.balls[3 - target].speed, 350)
+
+
+func test_native_special_mode_death() -> void:
+	for mode in range(4, 10):
+		var battle := _setup(1)
+		battle.kind = mode
+		battle.balls[0].hp = 1
+		battle.balls[0].feel = 100
+		_hit(battle)
+		assert_eq([battle.balls[0].hp, battle.balls[0].feel], [0, 100])
+
+
+func test_native_heal_limit() -> void:
+	var battle := _setup(0)
+	battle.balls[0].max_hp = 100
+	battle.balls[0].hp = 99
+	battle.balls[0].feel = 100
+	battle.balls[0].drain = 5
+	_hit(battle)
+	assert_eq([battle.balls[0].hp, battle.balls[0].feel], [100, 100])
+
+
+func test_native_physical_direction() -> void:
+	for sample in [[0, true, 1], [1, true, 0], [1, false, 1]]:
+		var battle := _setup()
+		battle.balls[0].direction = sample[0]
+		var hit := {"percent": 100, "all": false, "behind": false, "skill_code": 49 if sample[1] else 0}
+		assert_true(battle.act("attack", 0, {}, {}, true, [hit]).ok)
+		battle.resolve_content_hit(hit, 0, [])
+		assert_eq([battle.balls[0].direction, battle.balls[0].hp], [sample[2], 400])
+
+
+func test_native_passive_revival() -> void:
+	var battle := _setup()
+	var ball: Dictionary = battle.balls[3]
+	ball.max_hp = 103
+	ball.max_sp = 100
+	ball.stats[5] = 100
+	ball.hp = 0
+	ball.sp = 1
+	ball.speed = 5
+	ball.ai_target_group = 1
+	ball.passives[58] = 30
+	assert_eq(battle.revive_by_passive(), [3])
+	assert_eq([ball.hp, ball.sp, ball.speed, ball.ai_target_group], [30, 100, 5, 0])
+
+
+func test_native_item_delay() -> void:
+	var battle := _setup()
+	battle.balls[3].speed = 250
+	var item := {"id": 1000, "detail_slots": [0, 0, 0, 0, 0, 0, 0, 0, 30, 0, 0, 0, 0, 0]}
+	assert_false(battle.use_item(item, 4).consumed)
+	assert_eq(battle.balls[3].speed, 250)
+	battle.balls[4].hp = 1
+	assert_true(battle.use_item(item, 4).consumed)
+	assert_eq(battle.balls[3].speed, 50)
+
+
+func test_native_item_revival() -> void:
+	var battle := _setup()
+	var ball: Dictionary = battle.balls[4]
+	ball.max_hp = 100
+	ball.max_sp = 100
+	ball.stats[5] = 100
+	ball.hp = 0
+	ball.sp = 1
+	ball.speed = 1
+	ball.ai_target_group = 1
+	var item := {"id": 1017, "detail_slots": [0, 0, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0]}
+	assert_true(battle.use_item(item, 4).consumed)
+	assert_eq([ball.hp, ball.sp, ball.speed, ball.ai_target_group], [10, 1, 1, 0])
+
+
+func test_native_inflicted_passive_fallthrough() -> void:
+	var battle := _setup()
+	battle.balls[3].passives[25] = 20
+	battle.balls[3].passives[26] = 30
+	battle.balls[0].passives[49] = 100
+	var hit := {"percent": 100, "all": false, "behind": false}
+	assert_true(battle.act("attack", 0, {}, {}, true, [hit]).ok)
+	# 暴击落空，25 的等值落空，26 命中，随后 49 必反制。
+	_percent_rolls = [99, 20, 29, 0]
+	battle.resolve_content_hit(hit, 0, [])
+	assert_eq(_events, [[3, 26], [0, 49]])
+
+
+func test_native_missing_participant_at_hit() -> void:
+	for removed in [0, 3]:
+		var battle := _setup()
+		var hit := {"percent": 100, "all": false, "behind": false}
+		assert_true(battle.act("attack", 0, {}, {}, true, [hit]).ok)
+		var target: Dictionary = battle.balls[0]
+		battle.balls[removed] = {}
+		assert_true(battle.resolve_content_hit(hit, 0, []).is_empty())
+		assert_eq(target.hp, 500)
+
+
+func test_native_invalid_physical_codes() -> void:
+	for code in [1, 48]:
+		var battle := _setup()
+		var hit := {"percent": 100, "all": false, "behind": false, "skill_code": code, "sound": 129}
+		assert_true(battle.act("attack", 0, {}, {}, true, [hit]).ok)
+		var sounds := []
+		assert_true(battle.resolve_content_hit(hit, 0, sounds).is_empty())
+		assert_true(sounds.is_empty())
+		assert_eq(battle.balls[0].hp, 500)
+
+
+func test_native_strongest_poison_value() -> void:
+	for power in [39, 41]:
+		var battle := _setup(power)
+		var target: Dictionary = battle.balls[0]
+		target.statuses[27] = {"remaining": 3, "stacks": 1, "value": 40}
+		_cast(battle, 27)
+		assert_eq(target.statuses[27].stacks, 2)
+		assert_eq(target.statuses[27].value, 40 if power == 39 else 41)
+	# 技能相克加 40%，29 + floor(29 × 40%) = 40，施毒帧立即结算一次。
+	var fresh := _setup(29)
+	fresh.balls[0].attribute = 1
+	var target: Dictionary = fresh.balls[0]
+	_cast(fresh, 27)
+	assert_eq(target.statuses[27].stacks, 1)
+	assert_eq(target.statuses[27].remaining, 2)
+	assert_eq(target.statuses[27].value, 40)
+
+
+func test_native_unwritten_counter() -> void:
+	# Param_atk1PASSIVE、Param_atk2PASSIVE 的计数字节在正常战斗中始终为零。
+	for action in ["attack", "skill"]:
+		var battle := _setup()
+		battle.balls[3].passives[3 if action == "attack" else 7] = 12
+		assert_eq(_hit(battle, action).damage, 100)

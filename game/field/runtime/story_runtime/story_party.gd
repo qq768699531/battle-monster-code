@@ -250,7 +250,15 @@ func commit_mix(first: int, second: int, stone_id: int, child: Dictionary) -> bo
 		return false
 	var effects: Array[Dictionary] = []
 	var collect := func(_kind: String, effect: Dictionary) -> void: effects.append(effect)
-	var outcome := MonsterAcquisition.obtain(candidate, child, _story._gameplay(), collect)
+	var catalog: GameplayData = _story._gameplay()
+	if catalog == null:
+		return false
+	var inherited := MixRules.inherited_passives(catalog, live.monsters[first], live.monsters[second])
+	if inherited.is_empty():
+		return false
+	var offspring := child.duplicate(true)
+	offspring.passiveSlots = inherited
+	var outcome := MonsterAcquisition.obtain(candidate, offspring, catalog, collect)
 	if outcome == MonsterAcquisition.Outcome.BAG_FULL:
 		push_error("合成亲代移出后球袋仍满")
 	if outcome != MonsterAcquisition.Outcome.OBTAINED:

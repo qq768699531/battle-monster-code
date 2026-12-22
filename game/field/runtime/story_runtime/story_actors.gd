@@ -80,11 +80,12 @@ func _prepare_population(target_map: Dictionary) -> Dictionary:
 	if encounter != null:
 		encounter_level = EncounterRules.resolved_world_level(encounter, _player_level())
 		if EncounterRules.is_dynamic(encounter):
-			# `Map_mifLOAD` 的动态分支：权重按玩家等级行取、物种按稀有度现抽。
+			# Map_mifLOAD:196–217 按地图标准等级选稀有度，Map_worldLEVEL 仍取主角等级。
+			var standard: int = _story.map_standard_progress().level
 			encounter_pool = EncounterRules.dynamic_pool(
-				catalog, encounter, _player_level(), _story._roll)
+				catalog, encounter, standard, _story._roll)
 			if encounter_pool.is_empty():
-				push_error("原动态地图怪物池无法生成：入口等级 %d 没有可用物种" % _player_level())
+				push_error("原动态地图怪物池无法生成：入口等级 %d 没有可用物种" % standard)
 				return {}
 		else:
 			encounter_pool = encounter.pool

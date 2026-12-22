@@ -65,6 +65,8 @@ var choice := Choice.ITEM
 var selected_super := false
 ## `ItemData.selected_enchant_item_1` 的定义号，−1 表示没选。
 var orb_index := -1
+## Game_Monster_Enchant_Proc:38、78 依次为能力和结果掷骰，可注入同一序列重放结算。
+var random_roll: Callable = func() -> int: return randi() % MonsterGrowth.ROLL_MODULUS
 
 ## 整组挂入内框，保留动画关键帧和结果缓动所使用的页面坐标。
 @onready var ring: Sprite2D = $Body/Display/Ring
@@ -281,9 +283,9 @@ func _resolve() -> void:
 		sub_state = Phase.CONFIRM
 		_refresh()
 		return
-	var percent := MonsterGrowth.percent(int(monster["brainCurrent"]), maxi(orb_index, -1))
+	var percent := success_percent()
 	var bonus := MonsterGrowth.ability_bonus(_ability(), MonsterGrowth.grade_of(species),
-		randi() % MonsterGrowth.ROLL_MODULUS)
+		random_roll.call())
 	if bonus > 0:
 		percent += bonus
 		MessageStack.say_record(Msg.Id.MONSTER_ENCHANT_BONUS, [bonus])
@@ -303,8 +305,7 @@ func _resolve() -> void:
 	_story.progress["parameter"]["moneyBalance"] = maxi(0, _money() - MonsterGrowth.FEE)
 	selected_super = false
 	orb_index = -1
-	var success := MonsterGrowth.is_success(percent,
-		randi() % MonsterGrowth.ROLL_MODULUS)
+	var success := MonsterGrowth.is_success(percent, random_roll.call())
 	MonsterGrowth.apply_brain(monster, success)
 	if success:
 		sub_state = Phase.SUCCEEDED
@@ -398,7 +399,7 @@ func _refresh() -> void:
 	%Items.visible = sub_state == Phase.ITEM
 	item_button.present(_text(Msg.Id.MONSTER_ENCHANT_ITEM), choice == Choice.ITEM)
 	run_button.present(_text(Msg.Id.MONSTER_ENCHANT_RUN), choice == Choice.RUN)
-	%Confirm/Percent.present("%d%%" % MonsterGrowth.percent(_brain_current(), maxi(orb_index, -1)))
+	%Confirm/Percent.present("%d%%" % success_percent())
 	%Confirm/Fee.present(MonsterGrowth.FEE)
 	%ListMoney.present(_money())
 	%ListCount.present("%d/%d" % [_monsters.size(),
@@ -551,7 +552,13 @@ func _ability() -> int:
 	return _allocated_value(ABILITY_VALUE_INDEX)
 
 
-func _brain_current() -> int:
-	if cursor < _monsters.size():
-		return int(_monsters[cursor]["brainCurrent"])
-	return 0
+## Game_Monster_Enchant_GetJewel:35–51 按物种生成默认材料记录，
+## 不足量只阻止执行。目标无效时 Percent:11–20 返回 0。
+func success_percent() -> int:
+	if cursor < 0 or cursor >= _monsters.size():
+		return 0
+	var monster: Dictionary = _monsters[cursor]
+	if _catalog().monster(int(monster.get("species", -1))) == null:
+		return 0
+	var orb := orb_index if orb_index >= 0 and _owned(_orb_item_id()) > 0 else -1
+	return MonsterGrowth.percent(int(monster["brainCurrent"]), orb)

@@ -47,6 +47,13 @@ func test_new_slot_starts_at_native_origin() -> void:
 	assert_eq([progress.mapId, progress.player.x, progress.player.y, progress.quest], [0, 8, 8, 0])
 
 
+func test_continue_after_a_visit_uses_the_ordinary_entry() -> void:
+	var context := _occupied_slot()
+	context.view.slot_progress[0]["islandVisit"] = {"island_id": "01987654321", "service_id": "a".repeat(32)}
+	var effects := _press(context, TouchCode.Key.OK)
+	assert_true(effects.has({"kind": "save-slot-selected", "slot": 0, "occupied": true, "target": 13}))
+
+
 func test_delete_prompt_closes_and_the_page_takes_keys_again() -> void:
 	var context := _occupied_slot()
 

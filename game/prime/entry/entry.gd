@@ -135,6 +135,7 @@ var _service_configuration_error := ""
 var _field: Node2D
 ## 当前进的未知岛（岛主编号）：开箱要按它上报（原生包 293 的第一个参数）。
 var _current_island_id := ""
+var _island_return := {}
 var _current_island_day := -1
 var _current_island_service_id := ""
 var _current_island_username := ""
@@ -1024,7 +1025,11 @@ func _on_service_response(operation: String, status: int, payload: Variant) -> v
 		payload = {"slot": slot, "downloaded": true}
 	var response_slot: int = int(_pending_service_action.get("slot", -1))
 	if operation == "island-entry" and status == 200:
-		if not payload is Dictionary or _store_island_entry_points(response_slot, payload) != OK:
+		if not payload is Dictionary or payload.get("id") != _service_island_id or \
+				not IslandId.is_valid(_service_island_id):
+			push_error("未知岛入口回执与当前存档身份不符，未写入进度。")
+			return
+		if _store_island_entry_points(response_slot, payload) != OK:
 			return
 	if _runtime.scene == PrimeTitleRuntime.NETWORK and _runtime.network_request_pending:
 		if not payload is Dictionary:
@@ -1182,10 +1187,16 @@ func _start_field(slot: int, start: Dictionary = {}) -> bool:
 		return false
 	var saved: Dictionary = _save_store.load_slot(slot)
 	if saved.get("status") == "ready":
+		if start.is_empty() and not _refresh_saved_island(slot, saved.progress, _island_day()):
+			return false
 		var id_result := _ensure_save_network_id(slot)
 		if not id_result.ok:
 			_runtime.set_warning(1, id_result.error)
 			return false
+	return _mount_field(slot, start)
+
+
+func _mount_field(slot: int, start: Dictionary) -> bool:
 	var resources := WorldResources.new()
 	if not resources.initialize(AssetCatalog, event_scripts):
 		return false
@@ -1195,6 +1206,7 @@ func _start_field(slot: int, start: Dictionary = {}) -> bool:
 	BigScenes.enter_field(_field)
 	_apply_current_settings()
 	_field.title_requested.connect(_return_to_title)
+	_field.island_battle_exit_requested.connect(_leave_field.bind(true))
 	_field.shared_page_requested.connect(_open_field_page)
 	_field.shared_page_touch_pressed.connect(_on_field_page_touch_pressed)
 	_field.shared_page_touch_released.connect(_on_field_page_touch_released)
@@ -1245,11 +1257,36 @@ func _slot_network_blocked(slot: int) -> bool:
 	return discarded.status != TransactionSettlement.Status.SETTLED
 
 
+func _island_day() -> int:
+	return Story.island_day(Time.get_unix_time_from_system() +
+		float(_runtime.network_server_time_delta_seconds))
+
+
+## Game_saveLOAD → Game_saveNEXT。普通继续和联网入口共用同一刷新日，只处理已占用的槽。
+func _refresh_saved_island(slot: int, progress: Dictionary, day: int) -> bool:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	if catalog == null or catalog.items.is_empty():
+		push_error("未知岛道具数据不可用，无法刷新。")
+		return false
+	var roll := func(limit: int) -> int: return randi() % maxi(limit, 1)
+	if Story.refresh_island(progress, day, catalog.items, roll):
+		var error: int = _save_store.save(slot, progress)
+		if error != OK:
+			push_error("未知岛每日刷新后写盘失败：%s" % error_string(error))
+			return false
+	return true
+
+
 ## 未知岛进模块：把自己的等级进度当快照发上去（`PUT /island`），回执就是信息卡的数据。
 ## 等级／本级剩余点数／阈值由 `StoryRuntime.standard_progress` 从存档的标准进度点数折算
 ## （原生进未知岛菜单时发 `Net_unknown_3REQUEST(nullptr, ParamData.standard_progress+3, 0)`）。
 func _send_island_entry(slot: int) -> void:
 	var saved: Dictionary = _save_store.load_slot(slot)
+	# Game_saveNEXT:3–12 空槽也有默认参数，不能据此刷新并创建存档。
+	if saved.get("status") == "empty":
+		if not _pending_service_action.is_empty():
+			_finish_service_error("empty_slot", "请先创建角色并保存。")
+		return
 	if saved.get("status") == "error":
 		push_error("本地存档无法读取：%s；未上传未知岛资料。" %
 			error_string(int(saved.get("error", ERR_FILE_CANT_READ))))
@@ -1262,21 +1299,9 @@ func _send_island_entry(slot: int) -> void:
 		points = int(parameter.standardProgressPoints)
 		local_wins = int(parameter.get("islandLocalWins", 0))
 	var level_progress: Dictionary = Story.standard_progress(points)
-	# 每日刷新（原生 `Game_saveIsRefresh` → `Game_saveRefresh`）：用同步过的服务器时间算日号，
-	# 跨天则重掷两组货架并让 25 张岛图的宝箱恢复；刷完就写盘（原版刷完也存档）。
-	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
-	if catalog == null or catalog.items.is_empty():
-		push_error("未知岛道具数据不可用；未刷新或上传岛屿资料。")
+	var day := _island_day()
+	if progress.is_empty() or not _refresh_saved_island(slot, progress, day):
 		return
-	var day := Story.island_day(Time.get_unix_time_from_system() +
-		float(_runtime.network_server_time_delta_seconds))
-	var roll := func(limit: int) -> int: return randi() % maxi(limit, 1)
-	var items: Array = catalog.items
-	if not progress.is_empty() and Story.refresh_island(progress, day, items, roll):
-		var save_error: int = _save_store.save(slot, progress)
-		if save_error != OK:
-			push_error("未知岛每日刷新后写盘失败：%s；未上传未知岛资料。" % error_string(save_error))
-			return
 	var snapshot := {"level": int(level_progress.level),
 		"experience": [int(level_progress.point_remainder), int(level_progress.next_level_threshold)],
 		"day": day, "stock": progress.get("islandStock", {}),
@@ -1490,11 +1515,12 @@ func _enter_island(request: Dictionary) -> void:
 	_current_island_day = int(request.get("island_day", -1))
 	_current_island_service_id = str(request.get("service_id", ""))
 	_current_island_username = _service_island_id
+	_island_return = {"profile": _runtime.island_runtime.my.duplicate(true),
+		"origin": int(_runtime.island_runtime.target_origin)}
 	_close_prime_for_field()
 
 
-## 进岛时把「岛的状态」落到存档：先让岛群内部互相可通行（原生 `Map_warpIsEnable` 只拦没开放的
-## 目标图），再按回包那 25 位换上对方的每日宝箱（原生 `Map_boxSetData`）。改完写盘。
+## 仅持久化访问记录。目标岛的地图状态在野外实例上应用，避免改写本岛。
 func _apply_island_state(request: Dictionary) -> int:
 	var slot := int(_runtime.save_slot_selected)
 	if slot not in [0, 1]:
@@ -1511,11 +1537,7 @@ func _apply_island_state(request: Dictionary) -> int:
 			not IslandProgressTransaction._hex(service_id) or \
 			progress.get("networkId") != _service_island_id or _service_island_id.is_empty():
 		return ERR_INVALID_DATA
-	Story.enable_island_cluster(progress)
 	progress["islandVisit"] = {"island_id": island_id, "service_id": service_id}
-	var bits := int(request.get("boxes", -1))
-	if bits >= 0:
-		Story.apply_island_boxes(progress, bits)
 	return _save_store.save(slot, progress)
 
 
@@ -1573,6 +1595,10 @@ func _finish_field_page() -> void:
 
 
 func _return_to_title() -> void:
+	_leave_field(false)
+
+
+func _leave_field(from_island_battle: bool) -> void:
 	if _field == null:
 		return
 	var source := _field.get_instance_id()
@@ -1592,10 +1618,14 @@ func _return_to_title() -> void:
 	BigScenes.enter_menu()
 	Engine.time_scale = _launch_time_scale
 	_runtime.key_up()
-	_runtime.scene = PrimeTitleRuntime.TITLE
-	_runtime.menu_open = true
-	_runtime.selected = 0
-	_runtime.title_runtime.skip_menu_entrance()
+	if from_island_battle and not _island_return.is_empty():
+		_runtime.island_runtime.resume_visit(_runtime, _island_return.profile, _island_return.origin)
+	else:
+		_runtime.scene = PrimeTitleRuntime.TITLE
+		_runtime.menu_open = true
+		_runtime.selected = 0
+		_runtime.title_runtime.skip_menu_entrance()
+	_island_return.clear()
 	_play_title_music()
 	_refresh_slots()
 	_present_state(_runtime._paint(0.0))

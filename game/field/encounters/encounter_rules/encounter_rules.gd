@@ -40,14 +40,23 @@ static func dynamic_pool(catalog: GameplayData, encounter: EncounterDefinition,
 	var row := clampi(resolved_world_level(encounter, player_level) / 10,
 		0, EncounterWeights.LEVEL_ROWS - 1)
 	var weights: Array = table.rows[row]
+	# Map_monGET:9–61 按编号查到 199，首个缺号即停止，资源的排列顺序不影响抽取。
+	var by_id := {}
+	for record: MonsterDefinition in catalog.monsters:
+		by_id[record.id] = record.attribute_entry
+	var by_grade := {}
+	for id in 200:
+		if not by_id.has(id):
+			break
+		var rarity: int = by_id[id]
+		if not by_grade.has(rarity):
+			by_grade[rarity] = []
+		by_grade[rarity].append(id)
 	for grade in weights.size():
 		var weight := int(weights[grade])
 		if weight <= 0:
 			continue
-		var candidates: Array[int] = []
-		for record: MonsterDefinition in catalog.monsters:
-			if int(record.attribute_entry) == grade:
-				candidates.append(int(record.id))
+		var candidates: Array = by_grade.get(grade, [])
 		if candidates.is_empty():
 			continue
 		var entry := EncounterEntry.new()

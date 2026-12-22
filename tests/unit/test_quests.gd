@@ -12,6 +12,68 @@ const UI_THEME = preload("res://engine/ui/native_label/ui_theme.tres")
 const PixelBorder = preload("res://engine/ui/pixel_border/pixel_border.gd")
 
 
+func _native_chain() -> QuestTable:
+	var table := QuestTable.new()
+	for id in [6, 7, 9]:
+		table.entries.append({"id": id, "npc": 3 if id == 9 else 2, "repeatable": 0,
+			"guild_rank": 0, "event_low": 0, "event_high": 0,
+			"prereq_kind": 0, "prereq_quest": 0, "prereq2_kind": 0, "prereq2_quest": 0,
+			"goal_kind": 0, "goal_target": 1, "goal_count": 1})
+	return table
+
+
+func test_native_quest_active_precedes_candidate_and_unknown_npc() -> void:
+	var table := _native_chain()
+	var log := QuestLog.new()
+	var context := {"guild_code": 99, "event_id": 0}
+	assert_eq(log.offered(table, 2, context), 6)
+	assert_true(log.accept(table, 7))
+	assert_eq(log.offered(table, 2, context), 7)
+	assert_eq(log.offered(table, 4, context), -1)
+
+
+func test_native_quest_guild_and_event_boundaries() -> void:
+	var table := _native_chain()
+	var log := QuestLog.new()
+	var first: Dictionary = table.entries[0]
+	for sample in [[40, 39, 6], [40, 40, 6], [40, 41, -1], [0, 1, 6], [0, 99, 6]]:
+		first.guild_rank = sample[0]
+		assert_eq(log.offered(table, 2, {"guild_code": sample[1], "event_id": 0}), sample[2])
+	first.event_low = 10
+	for sample in [[20, 1009, -1], [20, 1010, 6], [20, 1020, 6], [20, 1021, -1],
+			[10, 9, -1], [10, 10, 6], [10, 90, 6], [8, 9, -1], [8, 10, 6], [8, 90, 6]]:
+		first.event_high = sample[0]
+		assert_eq(log.offered(table, 2, {"guild_code": 99, "event_id": sample[1]}), sample[2])
+
+
+func test_native_quest_second_prerequisite() -> void:
+	for kind in [1, 2]:
+		var table := _native_chain()
+		var log := QuestLog.new()
+		var context := {"guild_code": 99, "event_id": 0}
+		table.entries[0].prereq2_kind = kind
+		table.entries[0].prereq2_quest = 9
+		assert_eq(log.offered(table, 2, context), -1)
+		assert_true(log.accept(table, 9))
+		assert_eq(log.offered(table, 2, context), 6 if kind == 1 else -1)
+		assert_true(log.complete(9))
+		assert_eq(log.offered(table, 2, context), 6)
+
+
+func test_native_quest_guild_slot_and_completion_bits() -> void:
+	var table := _native_chain()
+	var log := QuestLog.new()
+	assert_true(log.accept(table, 7, 2))
+	assert_false(log.accept(table, 9, 2))
+	assert_true(log.accept(table, 9, 3))
+	assert_eq([log.slot_of(7), log.slot_of(9)], [0, 1])
+	for id in [7, 9]:
+		assert_true(log.complete(id))
+	var loaded := QuestLog.new(log.to_dict().duplicate(true))
+	assert_eq([loaded.is_completed(6), loaded.is_completed(7),
+		loaded.is_completed(8), loaded.is_completed(9)], [false, true, false, true])
+
+
 func test_main_quest_title_renders_same_pixels_in_list_and_detail() -> void:
 	var viewport := SubViewport.new()
 	viewport.size = Vector2i(400, 240)

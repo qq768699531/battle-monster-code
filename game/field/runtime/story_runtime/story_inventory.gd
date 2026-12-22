@@ -38,11 +38,14 @@ func set_capacities(capacities: Array[int]) -> void:
 	if capacities.size() != ItemInventoryRules.BAG_COUNT:
 		push_error("物品袋容量数量无效")
 		return
+	var bounded: Array[int] = []
 	for capacity: int in capacities:
 		if capacity < 0:
 			push_error("物品袋容量不能为负")
 			return
-	_story.progress["itemCapacity"] = capacities.duplicate()
+		# Item_bagSet:3–8 对六个袋子分别限幅。
+		bounded.append(mini(capacity, SaveData.ITEM_CAPACITY_MAX))
+	_story.progress["itemCapacity"] = bounded
 	update_full()
 
 
@@ -89,7 +92,8 @@ func _add_inventory_item_status(item_id: int, quantity: int) -> int:
 		else:
 			push_error(result.message)
 		return int(result.status)
-	if type == ItemKind.Kind.GROUP_7 and ItemKind.index_of(item_id) == ItemEffect.AUTO_EXPERIENCE_INDEX:
+	if type == ItemKind.Kind.GROUP_7 and ItemKind.index_of(item_id) in [
+			ItemEffect.CAPACITY_INDEX, ItemEffect.AUTO_EXPERIENCE_INDEX]:
 		return RewardGrant.ItemStatus.SUCCESS
 	update_full()
 	# 原生 `Item_stdAddEx@0x85BE4:77-78`：入袋后先 `Qst_stdCHECK(2, 道具号)`（素材袋清点），
@@ -127,11 +131,7 @@ func _delete_inventory_item(item_id: int, quantity: int) -> bool:
 	# 请求量大于持有量时清零这一格，不阻断调用方。
 	if held <= 0:
 		return true
-	var remaining := maxi(held - quantity, 0)
-	if remaining == 0:
-		inventory.erase(existing_key)
-	else:
-		inventory[existing_key] = remaining
+	ItemInventoryRules.take_from_inventory(inventory, existing_key, item_id, quantity)
 	update_full()
 	return true
 
@@ -216,11 +216,7 @@ func consume_from(inventory: Dictionary, item_id: int, quantity: int) -> bool:
 	if existing_key.is_empty() or not inventory[existing_key] is int or \
 			int(inventory[existing_key]) < quantity:
 		return false
-	if int(inventory[existing_key]) == quantity:
-		inventory.erase(existing_key)
-	else:
-		inventory[existing_key] = int(inventory[existing_key]) - quantity
-	return true
+	return ItemInventoryRules.take_from_inventory(inventory, existing_key, item_id, quantity) == 0
 
 
 ## 原生 `Map_boxIsExist(map_id)`：该地图的宝箱是否还没开过（存档位为 0 才存在）。
@@ -272,10 +268,7 @@ func apply_box_drop(map_id: int, drop: Dictionary) -> Dictionary:
 	if not drop.get("id") is int or int(drop.id) < 0 or not drop.get("count") is int or \
 			int(drop.count) <= 0:
 		return {"ok": false, "error": "宝箱奖励无效"}
-	var boxes: Array = _story.progress.get("openedBoxes", [])
-	boxes.append(map_id)
-	boxes.sort()
-	_story.progress["openedBoxes"] = boxes
+	set_box_exists(_story.progress, map_id, 0)
 	return {"ok": true, "item": drop,
 		"added": _add_inventory_item(int(drop.id), int(drop.count))}
 

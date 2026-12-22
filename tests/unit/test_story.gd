@@ -1096,11 +1096,11 @@ func test_event_instruction_gaps() -> void:
 		_record(21, [9, 0, 0, 0, 0])]}
 	var drop_story = _story(drop_provider)
 	assert_eq([drop_story.event_drop_for(112), drop_story.event_drop_for(7),
-		drop_story.event_drop_for(1112)], [6004, -1, -1],
-		"trigger 3 drops its required item only for the recorded species")
+		drop_story.event_drop_for(1112)], [6004, -1, 6004],
+		"Evt_stdSET:18 按击杀物种号末三位匹配")
 	drop_provider.events[0]["records"][0]["arguments"][2] = 1112
-	assert_eq([drop_story.event_drop_for(112), drop_story.event_drop_for(1112)], [-1, 6004],
-		"事件掉落必须匹配完整物种号")
+	assert_eq([drop_story.event_drop_for(112), drop_story.event_drop_for(1112)], [6004, 6004],
+		"事件记录自身的千位也不影响匹配")
 
 
 ## 任务图标码 5（`Qst_icoGET:15-17`）：判的是事件步的两个字段，不是事件号。
@@ -1714,7 +1714,7 @@ func test_unstable_autosave_does_not_write_live_progress() -> void:
 
 
 func test_invalid_actor_camera_mode_stops_without_starting_motion() -> void:
-	for camera_fields: Dictionary in [{}, {"camera_mode": 3}]:
+	for camera_fields: Dictionary in [{}, {"camera_mode": 5}]:
 		var story: Story = _story(_provider([]))
 		var field: ErrorCaptureField = ErrorCaptureField.new()
 		field.story = story
@@ -1871,8 +1871,8 @@ func test_field_camera_aligns_world_without_rounding_follow_state() -> void:
 
 func test_story_choice_jumps_then_saves_selected_branch() -> void:
 	for index: int in [0, 1]:
-		var provider: FixtureProvider = _provider([_record(Story.Op.CHOOSE_AND_SAVE, [2, 3, 0, 0, 0])])
-		for target: int in [2, 3]:
+		var provider: FixtureProvider = _provider([_record(Story.Op.CHOOSE_AND_SAVE, [8, 9, 0, 0, 0])])
+		for target: int in [8, 9]:
 			provider.events[target] = {"records": [_record(Story.Trigger.MAP, [99, 0, 0, 0, 0])]}
 		var story: Story = _story(provider)
 		story.progress.actors[0]["wild"] = {"spawn_index": 0}
@@ -1888,7 +1888,7 @@ func test_story_choice_jumps_then_saves_selected_branch() -> void:
 		var saves: Array = effects.filter(func(effect: Dictionary) -> bool: return effect.kind == "save")
 		assert_eq(saves.size(), 1)
 		assert_eq([story.progress.eventId, saves[0].progress.eventId, saves[0].progress.cursor],
-			[2 + index, 2 + index, 0])
+			[8 + index, 8 + index, 0])
 		assert_false(saves[0].progress.actors[0].has("wild"), "存档不包含临时野生状态")
 		assert_true(story.progress.actors[0].has("wild"), "保存快照不能修改现场")
 		assert_false(story.complete_story_choice(choice_id, index))
@@ -2314,6 +2314,8 @@ func test_event_monster_missing_resource_blocks_even_when_bag_full() -> void:
 	assert_push_error("缺少原物种 32000")
 	assert_push_error("剧情指令执行失败：事件 0、步骤 1")
 	assert_eq(story.progress.cursor, 1, "资源缺失不能按满包处理并继续")
+	assert_eq(story.progress.partyOrder, [0])
+	assert_eq(story.progress.monsters.map(func(member): return member.species), [49])
 	assert_true(story._pending.is_empty())
 	story.dispose()
 
@@ -2361,6 +2363,69 @@ func test_tutorial_save_with_empty_party_is_repaired() -> void:
 
 ## 手动存档准入：原生 `ParamData.current_event_resource_id > 2`。
 ## 教程跑的是事件 0..2，进事件 3 之后（教程完成）才允许存档。
+class NativeSavePage extends Control:
+	var opened := false
+
+	func open(_messages: Variant) -> void:
+		opened = true
+
+
+func test_native_save_key_checks_tutorial_before_opening() -> void:
+	var notices := NoticeStack.new()
+	add_child_autofree(notices)
+	var field := BoxField.new()
+	field._assets = AssetCatalog
+	field.story = _story(_provider([]))
+	var page := NativeSavePage.new()
+	field.add_child(page)
+	field._save_view = page
+	field.story.progress.eventId = 2
+	field._open_save()
+	assert_eq(notices.messages, [AssetCatalog.text_message(Msg.SOURCE, 38)])
+	assert_false(page.opened)
+	field.story.progress.eventId = 3
+	field._open_save()
+	assert_true(page.opened)
+	assert_true(field.save_open)
+	field.story.dispose()
+	field.free()
+
+
+class NativeQuestField extends BoxField:
+	func _drain_effects() -> bool:
+		story.take_effects()
+		return true
+
+
+func test_native_quest_completion_requires_an_active_slot() -> void:
+	var notices := NoticeStack.new()
+	add_child_autofree(notices)
+	var page := FieldRuntime.QuestCompleteScene.instantiate()
+	add_child_autofree(page)
+	var table := QuestSet.load_table()
+	var provider := _provider([])
+	provider.gameplay = AssetCatalog.load_gameplay_catalog()
+	var field := NativeQuestField.new()
+	field._assets = AssetCatalog
+	field.story = _story(provider)
+	var log: QuestLog = field.story.quest_log()
+	assert_true(log.accept(table, 46))
+	log.advance(QuestTable.GOAL_PROGRESS, 6, 5)
+	page.view.rewarded.connect(field._quest_rewarded)
+	watch_signals(page.view)
+	assert_true(page.view.present_quest(AssetCatalog, table, log, 46, field.story.progress))
+	assert_false(log.is_active(46))
+	assert_true(log.is_completed(46))
+	assert_true(notices.messages.back().ends_with(AssetCatalog.text_message(Msg.SOURCE, 410)))
+	var before: Dictionary = field.story.progress.duplicate(true)
+	assert_false(page.view.present_quest(AssetCatalog, table, log, 46, field.story.progress))
+	assert_push_error("任务 46 不在册")
+	assert_eq(field.story.progress, before)
+	assert_signal_emit_count(page.view, "rewarded", 1)
+	field.story.dispose()
+	field.free()
+
+
 func test_save_admission_follows_tutorial() -> void:
 	var story = _story(_provider([]))
 	assert_false(story.save_admitted(), "事件 0（教程开头）不允许存档")
@@ -2476,9 +2541,18 @@ func test_script_battle_with_short_party() -> void:
 			state.monsters.append({"species": 49, "level": 10, "nativeArguments": [49, 10, 0, -1, 0],
 				"nickname": 0, "experience": 0, "hp": 1, "sp": 0})
 		state.partyOrder = order
+		state.monsters[2].hp = 0
 		var story = _story(provider, state)
 		assert_not_null(story.combat)
 		if story.combat != null:
+			assert_eq(int(story.combat.kind), 4)
+			for ball: Dictionary in story.combat.balls:
+				if not ball.is_empty():
+					assert_eq([ball.hp, ball.sp], [ball.max_hp, ball.max_sp])
+			for slot in order.size():
+				var member: Dictionary = story.progress.monsters[order[slot]]
+				var active: Dictionary = story.combat.balls[3 + slot]
+				assert_eq([member.hp, member.sp], [active.max_hp, active.max_sp])
 			assert_eq(story.combat.balls.size(), 6)
 			for slot in range(3 + order.size(), 6):
 				assert_eq(story.combat.balls[slot], {})
@@ -2622,8 +2696,8 @@ func test_event_camera_modes() -> void:
 		"模式 2：停在镜头等待，时间推进也不放行，后续指令仍未执行")
 	assert_true(pan.complete_camera(pan_id) and pan.progress["quest"] == 9,
 		"收敛到位后 complete_camera 放行并继续执行后续指令")
-	assert_false(pan._instructions._op_camera([1807, Story.CameraMode.HALF_CONVERGE, 0, 0, 0]))
-	assert_push_error("剧情定点镜头模式")
+	assert_false(pan._instructions._op_camera([1807, 5, 0, 0, 0]))
+	assert_push_error("镜头模式 5 在原版里永不释放")
 	instant.dispose()
 	follow.dispose()
 	pan.dispose()
@@ -2747,6 +2821,173 @@ func test_wait_animations_gate() -> void:
 ## 初始精灵选择（`Evt_stdPROC` case 0x20）：`Game_Character_Select_init` 的六个
 ## 流派候选 → `Game_Book_Monster_init:18-26` 的五只候选 → `:38-94` 入队。
 ## 见 wiki\growth\starter-select.md。
+func test_native_island_map_uses_standard_level_for_rarity_only() -> void:
+	var provider := _provider([])
+	provider.maps[97] = {"id": 97, "info": {"name_text": "岛", "npcs": [], "monster_spawns": []}}
+	provider.gameplay = Fixtures.data({
+		"monsters": [{"id": 0, "attribute_entry": 0}, {"id": 1, "attribute_entry": 1},
+			{"id": 2, "attribute_entry": 2}, {"id": 3, "attribute_entry": 3},
+			{"id": 4, "attribute_entry": 4}, {"id": 5, "attribute_entry": 5}],
+		"encounters": {97: {"mode": "native-dynamic-unimplemented", "world_level": 0}}})
+	var state := Story.initial_progress(0, 0)
+	Story.place_hero(state, 97, Vector2i(15, 13))
+	state.parameter.level = 25
+	state.parameter.standardProgressPoints = 24
+	var story := _story(provider, state)
+	assert_eq(story.encounter_level, 25)
+	assert_eq(story.encounter_pool.map(func(row): return row.weight), [35, 35, 30])
+	assert_eq(story.map_standard_progress(), {"level": 2, "point_remainder": 4, "next_level_threshold": 40})
+	story.dispose()
+	var visitor := Story.new(provider, state, StoryBattle, func(_limit: int) -> int: return 0)
+	visitor.host_progress = {"level": 30, "point_remainder": 0, "next_level_threshold": 600}
+	visitor.initialize()
+	assert_eq(visitor.encounter_pool.map(func(row): return row.weight), [29, 35, 30, 3, 2, 1])
+	assert_eq(visitor.encounter_level, 25)
+	assert_eq(visitor.save_snapshot().parameter.standardProgressPoints, 24)
+	visitor.dispose()
+
+
+class ChestStore extends CaptureStore:
+	func load_slot(_slot: int) -> Dictionary:
+		return {"status": "ready", "progress": progress.duplicate(true)}
+
+
+func test_native_full_chest_saves_empty_result_and_cannot_reopen() -> void:
+	var provider := _provider([])
+	provider.gameplay = Fixtures.data({"items": [{"id": 1003, "type": 1, "index": 3}]})
+	var store := ChestStore.new()
+	store.progress = Story.initial_progress(0, 2)
+	var field := BoxField.new()
+	field._assets = AssetCatalog
+	field.story = _story(provider, store.progress.duplicate(true))
+	field.story.map = {"id": 97}
+	field.story.progress.mapId = 97
+	field.story.progress.itemCapacity[0] = 0
+	field._store = store
+	var actors := BoxActors.new()
+	field.add_child(actors)
+	field._actors = actors
+	assert_true(field._open_map_chest(Vector2i.ZERO))
+	assert_push_warning("原物品包已满（分类 0）")
+	assert_eq(field.note, AssetCatalog.text_message(Msg.SOURCE, 94))
+	assert_true(actors.opened)
+	assert_eq(store.progress.openedBoxes, [97])
+	assert_true(store.progress.inventory.is_empty())
+	assert_false(field._open_map_chest(Vector2i.ZERO))
+	assert_eq(store.progress.openedBoxes, [97])
+	assert_true(store.progress.inventory.is_empty())
+	field.story.dispose()
+	field.free()
+
+
+func test_native_island_chest_routes_by_current_visit_only() -> void:
+	for mode in [13, 25, 26]:
+		var provider := _provider([])
+		provider.gameplay = Fixtures.data({"items": [{"id": 1003, "type": 1, "index": 3}]})
+		var store := ChestStore.new()
+		store.progress = Story.initial_progress(0, 2)
+		store.progress["islandVisit"] = {"island_id": "01987654321", "service_id": "a".repeat(32)}
+		var field := BoxField.new()
+		field._assets = AssetCatalog
+		field.story = _story(provider, store.progress.duplicate(true))
+		field.story.map = {"id": 97}
+		field.story.progress.mapId = 97
+		field._store = store
+		field._visiting_island = mode != 13
+		var actors := BoxActors.new()
+		field.add_child(actors)
+		field._actors = actors
+		var requests := []
+		field.island_box_requested.connect(func(id, tile, interior): requests.append([id, tile, interior]))
+		assert_true(field._open_map_chest(Vector2i.ZERO))
+		if mode == 13:
+			assert_true(requests.is_empty())
+			assert_true(actors.opened)
+			assert_eq(store.progress.inventory, {"1003": 5})
+			assert_eq(store.progress.openedBoxes, [97])
+		else:
+			assert_eq(requests.size(), 1)
+			assert_eq(requests[0][0], 97)
+			assert_false(actors.opened)
+			assert_true(store.progress.inventory.is_empty())
+		field.story.dispose()
+		field.free()
+
+
+func test_native_exit_from_battle_returns_to_its_origin() -> void:
+	for visiting in [false, true]:
+		var field := FailedBattleField.new()
+		field.story = _story(_provider([]))
+		field._visiting_island = visiting
+		field.story.progress.mapId = 109
+		var exits := []
+		field.title_requested.connect(func(): exits.append("title"))
+		field.island_battle_exit_requested.connect(func(): exits.append("island"))
+		field._battle_title_requested({})
+		assert_eq(exits, ["island" if visiting else "title"])
+		field.story.dispose()
+		field.free()
+
+
+func test_native_resume_keeps_map_event_and_quest_independent() -> void:
+	var provider := _provider([])
+	provider.maps[38] = {"id": 38, "info": {"name_text": "测试", "npcs": [], "monster_spawns": []}}
+	provider.events[17] = {"records": [_record(1, [99, 0, 0, 0, 0]), _record(15, [1, 0, 0, 0, 0])]}
+	var state := Story.initial_progress(0, 1)
+	Story.place_hero(state, 38, Vector2i(7, 9))
+	state.eventId = 17
+	state.quest = 5
+	state.questProgress = 3
+	var story := Story.new(provider, state, StoryBattle)
+	story.initialize(true)
+	assert_eq([story.map.id, story.progress.eventId, story.progress.quest,
+		story.progress.questProgress], [38, 17, 5, 3])
+	assert_true(story.is_event_idle())
+	story.dispose()
+
+
+func test_native_map_position_saved_with_and_without_actor() -> void:
+	var provider := _provider([])
+	provider.maps[38] = {"id": 38, "info": {"name_text": "测试", "npcs": [], "monster_spawns": []}}
+	var state := Story.initial_progress(0, 1)
+	Story.place_hero(state, 38, Vector2i(7, 9))
+	var story := _story(provider, state)
+	var directory := "user://native-tile-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
+	var store := SaveStore.new(directory, Callable(Story, "initial_progress"),
+		Callable(Story, "validate_progress"), Callable(Story, "save_summary"))
+	assert_eq(store.check_storage(), OK)
+	var field := BoxField.new()
+	field.story = story
+	var hero: Dictionary = story.progress.actors[0]
+	hero.x = 31.0 / 16
+	hero.y = 32.0 / 16
+	assert_false(field._follow_walk_tile(hero, 0))
+	assert_eq(store.save(0, story.save_snapshot()), OK)
+	var loaded := store.load_slot(0)
+	assert_eq([loaded.progress.mapId, loaded.progress.player], [38, {"x": 1, "y": 2}])
+	story.progress.actors.clear()
+	story.progress.player = {"x": 7, "y": 9}
+	assert_eq(story.save_snapshot().player, {"x": 7, "y": 9})
+	story.dispose()
+	field.story = null
+	field.free()
+	_cleanup(directory)
+
+
+func test_progress_initial_mastery_and_selection() -> void:
+	for sample in [[0, 0], [5, 5], [6, 0], [11, 5]]:
+		var provider := _provider([_record(30, [0, 1, 99, 0, 0]), _record(Story.Op.MASTERY_SELECT)])
+		var story := Story.new(provider, Story.initial_progress(0, 2), StoryBattle,
+			func(limit: int) -> int: return int(sample[0]) % limit)
+		story.notice_sink = Callable(story, "_emit")
+		story.initialize()
+		var first := _mastery_effect(story)
+		assert_eq(Story.preferred_mastery(story.progress), sample[1])
+		assert_true(story.complete_mastery(int(first.get("id", -1)), 5))
+		assert_eq(Story.preferred_mastery(story.progress), 5)
+		story.dispose()
+
+
 func test_starter_select() -> void:
 	var provider := FixtureProvider.new()
 	provider.gameplay = Fixtures.data({"monsters": [
@@ -4219,3 +4460,1168 @@ func test_battle_music_matches_the_battle_mode() -> void:
 	var story = _story(_provider([]))
 	assert_eq([story.battle_music_id(false), story.battle_music_id(true)], [108, 109],
 		"普通战播 08_battle，公会战播 09_rank")
+
+
+## W012–W013，Evt_stdSET:7–16。
+func test_world_interaction_requires_matching_idle_trigger() -> void:
+	var wrong_kind := _trigger_story(Story.Trigger.MAP, 15)
+	assert_false(wrong_kind.trigger_interaction(15))
+	assert_eq(wrong_kind.progress.cursor, 0)
+	wrong_kind.dispose()
+	var story := _trigger_story(Story.Trigger.INTERACT_LATCH, 15)
+	assert_false(story.trigger_interaction(14))
+	assert_true(story.trigger_interaction(15))
+	assert_false(story.trigger_interaction(15))
+	assert_eq(story.progress.cursor, 1)
+	story.dispose()
+
+
+## W014–W016，Evt_stdSET:18–26。编号两侧均只取末三位。
+func test_world_drop_species_stack_and_percentage() -> void:
+	for sample in [[2049, 0, 100, 0, 1007], [2050, 0, 100, 0, -1],
+			[1049, 3, 100, 0, -1], [1049, 4, 100, 0, -1],
+			[1049, 2, 30, 29, 1007], [1049, 2, 30, 30, -1], [1049, 2, 30, 31, -1]]:
+		var provider := _provider([])
+		provider.events[0] = {"records": [_record(3, [1007, 3, 1049, sample[2], 0]), _record(0)]}
+		var story := Story.new(provider, Story.initial_progress(0, 2), StoryBattle,
+			func(limit: int) -> int: return sample[3] % limit)
+		story.initialize()
+		story.progress.inventory["1007"] = sample[1]
+		assert_eq(story.event_drop_for(sample[0]), sample[4], str(sample))
+		story.dispose()
+
+
+## W045，Evt_stdPROC:465 只写低八位。
+func test_world_pause_reads_low_byte() -> void:
+	for value in [0, 1, 2, 256, 257, 258]:
+		var story := _story(_provider([_record(22, [value, 0, 0, 0, 0]), _record(15, [1, 0, 0, 0, 0])]))
+		assert_eq(story.objects_paused(), value in [1, 257], str(value))
+		story.dispose()
+
+
+## W133–W135，Map_boxGetData:23–82。整数以最低位表示第 97 图。
+func test_world_export_missing_boxes() -> void:
+	for sample in [[[], 0], [[97, 104, 105, 121], 0x01000181], [range(97, 122), 0x01ffffff]]:
+		assert_eq(Story.island_box_bitmap({"openedBoxes": sample[0]}), sample[1])
+
+
+## W136–W139，Map_boxSetData:18–96。仅导入时强制缺失 100、101、102。
+func test_world_import_missing_boxes() -> void:
+	for sample in [[0, [100, 101, 102]], [0x01000181, [97, 100, 101, 102, 104, 105, 121]],
+			[-33554432, [100, 101, 102]]]:
+		var state := {"openedBoxes": range(96, 123)}
+		for repeat in 2:
+			Story.apply_island_boxes(state, sample[0])
+			assert_eq(state.openedBoxes, [96] + sample[1] + [122])
+
+
+func _world_script(records: Array, state: Dictionary = {}) -> Story:
+	return _story(_provider(records + [_record(15, [1, 0, 0, 0, 0])]), state)
+
+
+## W007–W009，像素脚点按格中心换算，先动作后静止方可触发。
+func test_world_rectangle_and_investigation() -> void:
+	for kind in [5, 6]:
+		for sample in [[40, 56, 3], [40, 56, 4], [16, 16, 3], [40, 56, 2], []]:
+			var provider := _provider([])
+			provider.events[0] = {"records": [_record(kind, [9, 203, 405, 0, 0]), _record(15, [1, 0, 0, 0, 0])]}
+			var story := _story(provider)
+			story.progress.mapId = 9
+			var hero: Dictionary = story.progress.actors[0]
+			if sample.is_empty():
+				story.progress.actors.clear()
+			else:
+				hero.x = (sample[0] - 8) / 16.0
+				hero.y = (sample[1] - 8) / 16.0
+				hero.action = sample[2]
+			var inside: bool = not sample.is_empty() and sample[0] == 40
+			story.pump()
+			assert_eq(story.progress.cursor, int(kind == 5 and inside))
+			hero.action = 0
+			story.pump()
+			assert_eq(story.progress.cursor, int(inside and (kind == 5 or sample[2] in [3, 4])))
+			story.dispose()
+
+
+## W024–W027，W030，W046。
+func test_world_actor_place_reuse_remove_and_animate() -> void:
+	for sample in [[15, 203, 2, 3], [15, 0, 4, 5], [1049, 100, 1, 0]]:
+		for existing in [false, true]:
+			if sample[1] == 0 and not existing:
+				continue
+			var records := []
+			if existing:
+				records.append(_record(7, [sample[0], 405, 0, 0, 0]))
+			records.append(_record(7, [sample[0], sample[1], 0, 0, 0]))
+			var story := _world_script(records)
+			assert_eq(story.progress.actors.size(), 2)
+			var actor: Dictionary = story.progress.actors[1]
+			assert_eq([actor.id, actor.x, actor.y, actor.action], [sample[0], sample[2], sample[3], 0])
+			story.dispose()
+	var animated := _world_script([_record(7, [15, 203, 0, 0, 0]), _record(10, [15, 4, 2, 0, 0]),
+		_record(23, [15, 2, 3, 0, 0])])
+	var npc: Dictionary = animated.progress.actors[1]
+	assert_eq([npc.action, npc.animationEndMode, npc.emotion, npc.emotionRepeats], [104, 2, 2, 3])
+	animated.dispose()
+	for mode in 3:
+		var records := []
+		if mode != 0:
+			records.append(_record(7, [15, 203, 0, 0, 0]))
+		if mode == 2:
+			records.append(_record(8, [15, 0, 0, 0, 0]))
+		records.append(_record(8, [15, 0, 0, 0, 0]))
+		records.append(_record(23, [15, 2, 3, 0, 0]))
+		var story := _world_script(records)
+		assert_eq([story.progress.cursor, story.progress.actors.size()], [records.size() + 1, 1])
+		story.dispose()
+
+
+## W028–W029。
+func test_world_script_motion_camera_modes() -> void:
+	for mode in [0, 3]:
+		var story := _world_script([_record(7, [15, 203, 0, 0, 0]), _record(9, [15, 403, mode, 0, 0])])
+		var moves := story.take_effects().filter(func(e): return e.kind == "move")
+		assert_eq(moves.size(), 1)
+		var move: Dictionary = moves[0]
+		assert_eq([move.actor.id, move.destination, move.follow, move.camera_mode],
+			[15, {"x": 4, "y": 3}, mode == 3, mode])
+		story.dispose()
+
+
+## W033，W140–W141。
+func test_world_warp_enable_does_not_mark_passage() -> void:
+	for flag in [1, 2, 0]:
+		var story := _world_script([_record(13, [7, 0, 0, 0, 0]), _record(13, [8, 1, 0, 0, 0]),
+			_record(13, [9, 1, 0, 0, 0]), _record(13, [9, flag, 0, 0, 0])])
+		var opened: Dictionary = story.progress.warpEnabled
+		assert_eq([opened["7"], opened["8"], opened["9"]], [false, true, flag == 1])
+		for id in ["7", "8", "9"]:
+			assert_false(story.progress.warpPassed.get(id, false))
+		story.dispose()
+
+
+## W034。
+func test_world_load_map_mark_only_for_positive_flag() -> void:
+	for flag in [0, 1]:
+		var provider := _provider([_record(14, [9, flag, 0, 0, 0]), _record(15, [1, 0, 0, 0, 0])])
+		provider.maps[9] = {"id": 9, "info": {"name_text": "图9", "npcs": [], "monster_spawns": []}}
+		var story := _story(provider)
+		assert_eq([story.progress.mapId, story.progress.warpPassed.get("9", false)], [9, flag == 1])
+		story.dispose()
+
+
+## W049–W051，W059–W061。删除时同格的不同记录必须幸存。
+func test_world_map_records_exact_key() -> void:
+	for remove in [false, true]:
+		var records := [_record(26, [9, 203, 7, 0, 0]), _record(27, [9, 203, 405, 0, 0]),
+			_record(28, [9, 203, 15, 2, 0])]
+		if remove:
+			records.append_array([_record(26, [9, 203, 8, 0, 0]), _record(27, [9, 203, 406, 0, 0]),
+				_record(28, [9, 203, 15, 1, 0]), _record(26, [9, 203, 7, 1, 0]),
+				_record(27, [9, 203, 405, 1, 0]), _record(28, [9, 203, 15, 2, 1])])
+		var story := _world_script(records)
+		story.progress.mapId = 9
+		assert_eq(story.event_map_objects(), [{"tile_x": 2, "tile_y": 3, "frame_id": 8 if remove else 7}])
+		assert_eq(story.move_rects(), [[9, 2, 3, 4, 6 if remove else 5]])
+		assert_eq(story.progress.extraNpcs, [[9, 2, 3, 15, 1 if remove else 2]])
+		story.dispose()
+
+
+## W063–W064。
+func test_world_collision_masks_low_three_bits() -> void:
+	for value in [0, 1, 2, 4, 7, 8, 248, 255]:
+		var terrain := {"width_tiles": 1, "height_tiles": 1, "cell_flags": [[value]]}
+		assert_eq(FieldMap.blocked(terrain, [], 0, Vector2i.ZERO), value in [1, 2, 4, 7, 255])
+	assert_true(FieldMap.blocked({"width_tiles": 1, "height_tiles": 1}, [], 0, Vector2i.ZERO))
+
+
+## W018、W128、W156–157、W160–162。等待以场景完成信号为界。
+func test_world_serial_jump_and_end() -> void:
+	var provider := _provider([_record(1, [42, 0, 0, 0, 0])])
+	provider.events[42] = {"records": [_record(0), _record(0), _record(13, [9, 1, 0, 0, 0]),
+		_record(15, [2, 1, 0, 0, 0]), _record(13, [9, 0, 0, 0, 0])]}
+	provider.events[43] = {"records": [_record(4, [15, 0, 0, 0, 0]), _record(1, [99, 0, 0, 0, 0])]}
+	var story := _story(provider)
+	assert_eq([story.progress.eventId, story.progress.cursor, story.progress.warpEnabled["9"]], [42, 3, true])
+	var waits := story.take_effects().filter(func(e): return e.kind == "timeline")
+	assert_eq(waits.size(), 1)
+	assert_eq(str(waits[0].animation), "wait_frames_002")
+	story.pump()
+	assert_eq(story.progress.cursor, 3)
+	assert_true(story.complete_scene_segment(waits[0].id))
+	assert_eq([story.progress.eventId, story.progress.cursor, story.progress.warpEnabled["9"]], [43, 0, false])
+	assert_false(story.complete_scene_segment(waits[0].id))
+	story.progress.quest = 9
+	assert_true(story.trigger_interaction(15))
+	assert_true(story.is_event_idle())
+	assert_eq(story.progress.quest, -1)
+	story.dispose()
+
+
+## W021、W042–W044。未收回本次请求前禁止重发或跨步。
+func test_world_dialogue_narration_and_quest_reset() -> void:
+	for sample in [[2, 20, 41, 42, "dialogue"], [3, 20, 41, 41, "dialogue"], [3, 4, 8, 8, "narration"]]:
+		var provider := _provider([_record(1, [sample[0], 0, 0, 0, 0])])
+		provider.events[sample[0]] = {"records": [_record(0), _record(sample[1], [sample[2], 0, 0, 0, 0]),
+			_record(21, [9, 0, 0, 0, 0]), _record(15, [1, 0, 0, 0, 0])]}
+		for i in 42:
+			provider.dialogue.groups.append(provider.dialogue.groups[0])
+		var story := _story(provider)
+		story.quest_progress = 7
+		story.pump()
+		var requests := story.take_effects().filter(func(e): return e.kind == sample[4])
+		assert_eq(requests.size(), 1)
+		assert_eq([story.progress.cursor, requests[0].group], [1, sample[3]])
+		assert_true(story.complete_effect(requests[0].id))
+		assert_false(story.complete_effect(requests[0].id))
+		assert_eq([story.progress.cursor, story.progress.quest, story.quest_progress], [3, 9, 0])
+		var notices := story.take_effects().filter(func(e): return e.kind == "quest-set")
+		assert_eq(notices.size(), 1)
+		assert_eq(notices[0].questId, 9)
+		story.dispose()
+
+
+## W039–W040。
+func test_world_item_add_and_bulk_remove() -> void:
+	var provider := _provider([_record(17, [1007, 2, 0, 0, 0]), _record(15, [1, 0, 0, 0, 0]),
+		_record(18, [1007, 0, 0, 0, 0]), _record(15, [1, 0, 0, 0, 0])])
+	provider.gameplay = Fixtures.data({"items": [{"id": 1007, "type": 1, "index": 7},
+		{"id": 1008, "type": 1, "index": 8}]})
+	var state := Story.initial_progress(0, 2)
+	state.inventory = {"1007": 1, "1008": 2}
+	var story := _story(provider, state)
+	assert_eq(story.progress.inventory, {"1007": 3, "1008": 2})
+	_complete_scene_timeline(story)
+	assert_eq(story.progress.inventory, {"1008": 2})
+	story.dispose()
+
+
+## W053。
+func test_world_initialize_parameters() -> void:
+	var story := _world_script([_record(30, [0, 1, 99, 0, 0])])
+	var p: Dictionary = story.progress.parameter
+	assert_eq([p.identity, p.level, story.progress.guildCode], [0, 1, 99])
+	story.dispose()
+
+
+## W107–W111。移植价格接口使用单条物品定义。
+func test_world_trade_prices() -> void:
+	assert_eq(Story.shop_buy_price(null, 3), 0)
+	assert_eq(Story.shop_sell_price(null, 3), 0)
+	for kind in [1, 2, 4]:
+		var item := Fixtures.item({"id": kind * 1000 + 1, "type": kind, "index": 1, "purchase_price": 101})
+		for count in [-1, 0]:
+			assert_eq(Story.shop_buy_price(item, count), 0)
+			assert_eq(Story.shop_sell_price(item, count), 0)
+		assert_eq(Story.shop_buy_price(item, 3), 303)
+		assert_eq(Story.shop_sell_price(item, 3), 150 if kind == 1 else 300)
+
+
+## W052、W102–103。未占用的第三个出战位不参与结算。
+func test_world_heal_and_rest_threshold() -> void:
+	for cost in [-1, 49, 50]:
+		var records := []
+		if cost < 0:
+			records.append(_record(29, [100, 100, 0, 0, 0]))
+		var state := Story.initial_progress(0, 2)
+		state.parameter.moneyBalance = maxi(0, cost)
+		state.monsters = []
+		for hp in [0, 1]:
+			state.monsters.append({"species": 49, "level": 10, "nativeArguments": [49, 10, 0, -1, 0],
+				"nickname": 0, "experience": 0, "hp": hp, "sp": 0})
+		state.partyOrder = [0, 1]
+		var story := _world_script(records, state)
+		if cost >= 0:
+			var inn := preload("res://game/field/shops/inn/inn.tscn").instantiate()
+			add_child_autofree(inn)
+			inn.present(AssetCatalog, story)
+			inn.window.advance_transition(1.0)
+			inn.handle_key("Enter")
+			inn.window.advance_transition(1.0)
+			assert_eq(inn.body_text(), AssetCatalog.text_message(Msg.SOURCE, 89 if cost == 50 else 79))
+			inn.window.advance_transition(1.0)
+			inn.handle_key("Enter")
+			inn.window.advance_transition(1.0)
+		assert_eq(story.progress.parameter.moneyBalance, 49 if cost == 49 else 0)
+		var ball := Battle.make_ball(story._gameplay(), [49, 10, -1, 0, 0, 0, 0, 0, -1, -1], 0)
+		for index in 2:
+			var member: Dictionary = story.progress.monsters[index]
+			assert_eq([member.hp, member.sp], [index, 0] if cost == 49 else [ball.max_hp, ball.max_sp])
+		story.dispose()
+
+
+## W124、W126。
+func test_world_quest_bonus_and_payment() -> void:
+	for time in [0, 1]:
+		var provider := _provider([])
+		provider.gameplay = Fixtures.data({"items": [{"id": 1007, "type": 1, "index": 7}]})
+		var story := _story(provider)
+		story.progress.parameter[Story.EXP_BONUS_KEY] = time
+		var reward := QuestReward.new({"reward_experience": 109, "reward_money": 37,
+			"reward_item": 1007, "reward_item_count": 2}, story.progress)
+		assert_eq([reward.experience, reward.attribute_experience], [109, 10] if time == 0 else [130, 13])
+		assert_eq(reward.items, [{"id": 1007, "count": 2}])
+		story.grant_quest_reward(reward)
+		assert_eq([story.progress.inventory.get("1007"), story.progress.parameter.moneyBalance], [2, 37])
+		story.dispose()
+
+
+## W072–W074、W153–W155。随机源在接口边界提供对总权重的余数。
+func test_world_wild_spawn_weights_and_order() -> void:
+	for sample in [[[], 0, -1], [[0, 0], 0, -1], [[2, 3], 0, 49], [[2, 3], 1, 49],
+			[[2, 3], 2, 62], [[2, 3], 4, 62], [[2, 3], 5, 49], [[0, 3], 0, 62],
+			[[0, 3], 2, 62], [[0, 3], 3, 62]]:
+		var provider := _provider([])
+		var pool := []
+		for i in sample[0].size():
+			pool.append({"species": [49, 62][i], "weight": sample[0][i]})
+		provider.gameplay = Fixtures.data({"encounters": {0: {"pool": pool}}})
+		for count in [0, 1, 2, 3]:
+			var spawns := []
+			for i in count:
+				spawns.append({"tile_x": 2 + i, "tile_y": 3})
+			provider.maps[0].info.monster_spawns = spawns
+			var story := Story.new(provider, Story.initial_progress(0, 2), StoryBattle,
+				func(limit: int) -> int: return sample[1] % limit)
+			story.initialize()
+			var wild: Array = story.progress.actors.filter(func(a): return a.has("wild"))
+			assert_eq(wild.size(), 0 if sample[2] < 0 else count)
+			for i in wild.size():
+				var a: Dictionary = wild[i]
+				assert_eq([a.species, a.x, a.y, a.direction, a.action, a.wild.spawn_index],
+					[sample[2], 2 + i, 3, 32, 0, i])
+			if count == 2 and sample[2] < 0:
+				for invalid in [-1, 2]:
+					assert_false(story.respawn_wild(invalid))
+					assert_push_error("野怪出生槽无效：%d" % invalid)
+				assert_false(story.respawn_wild(0))
+				assert_push_error("野怪刷新失败：遭遇池为空或无有效权重")
+				assert_eq(story.progress.actors.size(), 1)
+			story.dispose()
+
+
+## W150–152，Map_monGET:9–61。
+func test_world_encounter_grade_scan_bounds() -> void:
+	for sample in [[[1, 3, 4], -1, [1, 3, 4, 1]], [[199, 200], -1, [199, 199]], [[0, 2], 1, [0, 0]]]:
+		var entries := []
+		for i in 201:
+			if i != sample[1]:
+				entries.append({"id": i, "attribute_entry": 2 if i in sample[0] else 0})
+		var catalog := Fixtures.data({"monsters": entries})
+		var encounter := Fixtures.encounter(97, {"mode": EncounterRules.DYNAMIC_MODE})
+		for roll in sample[2].size():
+			var pool := EncounterRules.dynamic_pool(catalog, encounter, 25,
+				func(limit: int) -> int: return roll % limit)
+			var selected := pool.filter(func(e): return e.weight == 30)
+			assert_eq(selected.map(func(e): return e.species), [sample[2][roll]])
+
+
+## W081–082、W090–093、W095–097。验证命中后的奖励分支与随机次数。
+func test_world_harvest_item_boundaries() -> void:
+	var ore := MapItemInteraction.Kind.ORE
+	var tree := MapItemInteraction.Kind.TREE
+	for action in [0, 5]:
+		assert_eq(MapItemInteraction.kind_of(action, true), tree)
+		assert_eq(MapItemInteraction.kind_of(action, false), MapItemInteraction.Kind.NONE)
+	assert_eq(MapItemInteraction.kind_of(166, false), MapItemInteraction.Kind.GLOW)
+	assert_eq(MapItemInteraction.kind_of(176, false), MapItemInteraction.Kind.CHEST)
+	assert_eq(MapItemInteraction.kind_of(152, false), ore)
+	for sample in [[ore, [80], 0, 0], [ore, [79, 76, 0, 3], 3024, 4],
+			[ore, [0, 77, 0, 0], 1001, 1], [ore, [0, 96, 0, 3], 1001, 4],
+			[ore, [0, 97, 0], 7000, 1], [ore, [0, 99, 2], 7006, 1],
+			[tree, [80], 0, 0], [tree, [79, 76, 2, 1], 3029, 2],
+			[tree, [0, 96, 0, 1], 1001, 2], [tree, [0, 97, 1], 7004, 1]]:
+		var draws: Array = sample[1].duplicate()
+		var drop := MapItemInteraction.gather_drop(sample[0],
+			func(limit: int) -> int: return draws.pop_front() % limit)
+		assert_true(draws.is_empty())
+		assert_eq([drop.id, drop.count], [sample[2], sample[3]])
+		assert_eq(drop.status, MapItemInteraction.GatherDrop.Status.EMPTY if sample[2] == 0
+			else MapItemInteraction.GatherDrop.Status.ITEM)
+
+
+## W163–W166，Evt_stdCHECK:8–29 先存进度再提示，不依赖下一次剧情轮询。
+func test_world_pickup_updates_progress_immediately() -> void:
+	for sample in [[3, 0, 1007, 2, 2], [3, 0, 1007, 3, 3], [3, 0, 1007, 5, 3],
+			[3, 0, 1008, 1, -1], [3, 1, 1007, 1, -1], [4, 0, 1007, 1, -1]]:
+		var provider := _provider([])
+		provider.events[0] = {"records": [_record(sample[0], [1007 if sample[0] == 3 else 15, 3, 0, 0, 0]),
+			_record(15, [1, 0, 0, 0, 0])]}
+		provider.gameplay = Fixtures.data({"items": [{"id": 1007, "type": 1, "index": 7},
+			{"id": 1008, "type": 1, "index": 8}]})
+		var story := _story(provider)
+		story.progress.cursor = sample[1]
+		story.progress.quest = 7
+		story.quest_progress = 2 if sample[4] == -1 else 0
+		story.take_effects()
+		assert_eq(story.gather_item(sample[2], sample[3]), RewardGrant.ItemStatus.SUCCESS)
+		var notices := story.take_effects().filter(func(e): return e.kind == "quest-progress")
+		if sample[4] == -1:
+			assert_eq(story.quest_progress, 2)
+			assert_true(notices.is_empty())
+		else:
+			assert_eq(story.quest_progress, sample[4])
+			assert_eq(notices.size(), 1)
+			assert_eq([notices[0].questId, notices[0].count], [7, sample[4]])
+		story.dispose()
+
+
+## W120–W122。击杀累加，精灵与材料按当前持有量清点。
+func test_world_quest_counter_reports() -> void:
+	for kind in [0, 1, 2]:
+		var target: int = [6, 49, 24][kind]
+		var logbook := QuestLog.new()
+		logbook.slots[QuestLog.SLOT_FIRST_NORMAL] = {"marker": QuestLog.CONTEXT_NPC,
+			"npc": 1, "quest": 46, "goal_kind": kind, "goal_target": target,
+			"goal_count": 3 if kind == 0 else 2, "progress": 1 if kind == 0 else 0}
+		if kind == 0:
+			for count in [2, 3, 3]:
+				var old := logbook.progress_of(46)
+				var result := logbook.advance(kind, target)
+				assert_eq(logbook.progress_of(46), count)
+				assert_eq(result.is_empty(), old == 3)
+				if old != 3:
+					assert_eq(result[0].reached, count == 3)
+		else:
+			for count in 4:
+				var reports := logbook.advance(kind, target, count)
+				var skip: bool = count == 0 or (kind == 1 and count > 2)
+				assert_eq(reports.is_empty(), skip)
+				if not skip:
+					assert_eq([reports[0].count, reports[0].reached], [mini(count, 2), count >= 2])
+
+
+## W031–032，召唤物以移除和重建通知为界。
+func test_world_rebuild_and_clear_map_objects() -> void:
+	var provider := _provider([_record(7, [1049, 203, 0, 0, 0]), _record(7, [15, 203, 0, 0, 0]),
+		_record(12), _record(15, [1, 0, 0, 0, 0]), _record(11), _record(15, [1, 0, 0, 0, 0])])
+	provider.maps[0].info.npcs = [{"resource_id": 17, "tile_x": 2, "tile_y": 3}]
+	provider.maps[0].info.monster_spawns = [{"tile_x": 1, "tile_y": 1}]
+	provider.gameplay = Fixtures.data({"encounters": {0: {"pool": [{"species": 62, "weight": 1}]}}})
+	var story := _story(provider)
+	assert_eq(story.progress.actors.map(func(a): return a.id), [0])
+	assert_true(story.take_effects().any(func(e): return e.kind == "summons-removed"))
+	_complete_scene_timeline(story)
+	assert_eq(story.progress.actors.map(func(a): return a.id), [0, 17, 1062])
+	assert_true(story.take_effects().any(func(e): return e.kind == "summons-rebuilt"))
+	story.dispose()
+
+
+## W019、W036、W047。测试资源请求和定时门，场景动画由宿主完成。
+func test_world_wait_and_music_requests() -> void:
+	var story := _world_script([_record(24, [4, 0, 0, 0, 0]), _record(24, [4, 0, 0, 0, 0]),
+		_record(24, [5, 0, 0, 0, 0]), _record(2, [1, 0, 0, 0, 0]), _record(15, [0, 1, 0, 0, 0])])
+	var tracks := _music_tracks(story)
+	assert_eq(tracks.slice(-2), [104, 105])
+	assert_eq(tracks.count(104), 1)
+	story.pump()
+	assert_eq(story.progress.cursor, 4)
+	_complete_scene_timeline(story)
+	assert_eq(story.progress.cursor, 5)
+	var waits := story.take_effects().filter(func(e): return e.kind == "timeline")
+	assert_eq(str(waits[0].animation), "wait_seconds_001")
+	assert_true(story.complete_scene_segment(waits[0].id))
+	assert_eq(story.progress.cursor, 6)
+	story.dispose()
+
+
+## W098、W100、W101、W129、W132。
+func test_world_box_opening_marks_only_current_map() -> void:
+	var provider := _provider([])
+	provider.gameplay = Fixtures.data({"items": [{"id": 3000, "type": 3, "index": 0}]})
+	var story := _story(provider)
+	story.progress.itemCapacity[2] = 0
+	var drop := {"id": 3000, "count": 1}
+	var result := story.apply_box_drop(103, drop)
+	assert_push_warning("原物品包已满（分类 2）")
+	assert_eq([result.ok, result.added], [true, false])
+	assert_true(story.box_opened(103))
+	assert_false(story.box_opened(104))
+	assert_false(story.apply_box_drop(103, drop).ok)
+	assert_true(story.progress.inventory.is_empty())
+	story.progress.openedBoxes = [97, 103]
+	for id in [96, 97, 102, 103]:
+		assert_eq(story.box_opened(id), id in [97, 103])
+	story.dispose()
+
+
+## W146、W147、W149。像素坐标是脚点中心。
+func test_world_footprint_bounds_and_corners() -> void:
+	var map := FieldMap.new()
+	assert_false(map.actor_footprint_clear(Vector2i(8, 8)))
+	assert_true(map.setup_terrain({"width_tiles": 2, "height_tiles": 2,
+		"cell_flags": [[0, 0], [0, 0]]}))
+	for corner in [Vector2i(16, 16), Vector2i(17, 16), Vector2i(16, 17), Vector2i(-1, 0), Vector2i(0, -1)]:
+		assert_eq(map.actor_footprint_clear(corner + Vector2i(8, 8)), corner == Vector2i(16, 16))
+	assert_true(map.setup_terrain({"width_tiles": 2, "height_tiles": 2,
+		"cell_flags": [[0, 0], [0, 1]]}))
+	for center in [Vector2i(8, 8), Vector2i(9, 8), Vector2i(8, 9), Vector2i(9, 9)]:
+		assert_eq(map.actor_footprint_clear(center), center != Vector2i(9, 9))
+	map.free()
+
+
+## W017、W158、W159，Evt_stdNEXT:11–24。
+func test_world_successor_and_end_portals() -> void:
+	for skip in [0, 2]:
+		var provider := _provider([])
+		provider.events[7] = {"records": [_record(4), _record(0), _record(0)]}
+		provider.events[8] = {"records": [_record(4, [15, 0, 0, 0, 0]), _record(0)]}
+		var story := _story(provider)
+		story.progress.eventId = 7
+		story.progress.cursor = 3 + skip
+		story.take_effects()
+		story.pump()
+		assert_eq([story.progress.eventId, story.progress.cursor], [8, 0])
+		assert_false(story.take_effects().any(func(e): return e.kind == "portals-refresh"))
+		assert_true(story.trigger_interaction(15))
+		assert_true(story.is_event_idle())
+		var updates := story.take_effects().filter(func(e): return e.kind == "portals-refresh")
+		assert_eq(updates.size(), 1)
+		story.pump()
+		assert_true(story.take_effects().is_empty())
+		story.dispose()
+	var empty := _provider([])
+	var blocked := _story(empty)
+	empty.events[0] = {"records": []}
+	blocked.progress.eventId = 0
+	blocked.progress.cursor = 1
+	blocked.pump()
+	assert_push_error("剧情事件缺少触发条件或动作")
+	assert_eq([blocked.progress.eventId, blocked.progress.cursor], [0, 1])
+	blocked.dispose()
+
+
+## W068、W070–071、W075。完整传送请求采用宿主自己的标记逻辑。
+func test_world_warp_pass_and_followers() -> void:
+	const Followers = preload("res://game/field/actors/party_followers/party_followers.gd")
+	for scripted in [false, true]:
+		var provider := _provider([_record(15, [1, 0, 0, 0, 0])] if scripted else [])
+		provider.maps[9] = {"id": 9, "info": {"name_text": "目标图", "npcs": [], "monster_spawns": []},
+			"terrain": {"width_tiles": 20, "height_tiles": 20}, "sheets": []}
+		var story := _story(provider)
+		story.progress.monsters = [{"species": 49}, {"species": 50}, {"species": 51}]
+		story.progress.partyOrder = [0, 1, 2]
+		story.progress.warpEnabled["9"] = not scripted
+		var field := WarpContactField.new()
+		field.story = story
+		field._resources = provider
+		var state := {}
+		var hero: Dictionary = story.progress.actors[0]
+		hero.x = 8
+		hero.y = 9
+		assert_eq(Followers.sync(state, story.progress, hero, true).size(), 3)
+		for history: Array in state.histories:
+			history.append(Vector2(128, 144))
+		if scripted:
+			hero.x = 5
+			assert_eq(Followers.sync(state, story.progress, hero)[0].x, 8.0)
+			field._begin_pending_warp(9, 2, 3)
+			assert_eq(field._pending_warp, {"map_id": 9, "tile_x": 2, "tile_y": 3})
+			field._apply_pending_warp()
+		else:
+			assert_true(field._enter_warp({"destination_map_id": 9, "destination_tile_x": 2, "destination_tile_y": 3}))
+		assert_eq([story.progress.mapId, hero.x, hero.y, story.progress.warpPassed.get("9", false)],
+			[9, 2, 3, not scripted])
+		var followers := Followers.sync(state, story.progress, hero, true)
+		assert_eq(state.histories, [[], [], [], []])
+		assert_eq(followers.size(), 3)
+		for member in followers:
+			assert_eq([member.x, member.y], [2.0, 3.0])
+		field.free()
+		story.dispose()
+
+
+class GatherActors extends Node2D:
+	var frame := 5
+	var available := true
+	var consumed := 0
+
+	func hero_frame() -> int:
+		return frame
+
+	func react_at(_tile: Vector2i, _from: int, _to: int) -> bool:
+		return true
+
+	func can_harvest_at(_tile: Vector2i, _kind: int) -> bool:
+		return available
+
+	func consume_harvest_at(_tile: Vector2i, _kind: int) -> void:
+		consumed += 1
+
+
+## W089、W090、W094、W096。空手消耗一次，已耗尽的树不再消耗。
+func test_world_harvest_consumption() -> void:
+	var stack := NoticeStack.new()
+	add_child_autofree(stack)
+	for sample in [[3, MapItemInteraction.Kind.ORE, true], [4, MapItemInteraction.Kind.TREE, true],
+			[4, MapItemInteraction.Kind.TREE, false]]:
+		var field := WarpContactField.new()
+		var actors := GatherActors.new()
+		field.add_child(actors)
+		field._actors = actors
+		field._assets = AssetCatalog
+		actors.available = sample[2]
+		var provider := _provider([])
+		field.story = Story.new(provider, Story.initial_progress(0, 2), StoryBattle,
+			func(limit: int) -> int: return 80 % limit)
+		field.story.initialize()
+		field.story.progress.actors[0].action = sample[0]
+		field._harvest = {"action": sample[0], "kind": sample[1], "tile": Vector2i.ZERO,
+			"facing": Vector2i.DOWN, "from_action": 0, "hit": false, "play": 1}
+		stack.messages.clear()
+		field._tick_map_harvest()
+		assert_eq(actors.consumed, 0)
+		assert_true(stack.messages.is_empty())
+		actors.frame = 6
+		field._tick_map_harvest()
+		field._tick_map_harvest()
+		assert_eq(actors.consumed, 1 if sample[2] else 0)
+		assert_true(field.story.progress.inventory.is_empty())
+		if not sample[2]:
+			assert_eq(field.note, AssetCatalog.text_message(Msg.SOURCE, 412))
+		else:
+			assert_eq(stack.messages, [AssetCatalog.text_message(Msg.SOURCE, 411)])
+		field.story.dispose()
+		field.free()
+
+
+## W086 拒绝登船的组号应走 37 号提示。
+func test_world_airship_denial() -> void:
+	var stack := NoticeStack.new()
+	add_child_autofree(stack)
+	var field := WarpContactField.new()
+	field._assets = AssetCatalog
+	field.story = _story(_provider([]))
+	for group in [2, 4]:
+		field.story.map.info.map_group = group
+		stack.messages.clear()
+		assert_false(field._open_warp_confirm())
+		assert_eq(stack.messages, [AssetCatalog.text_message(Msg.SOURCE, 37)])
+	field.story.dispose()
+	field.free()
+
+
+## W104。
+func test_world_declining_inn_costs_nothing() -> void:
+	var inn := preload("res://game/field/shops/inn/inn.tscn").instantiate()
+	add_child_autofree(inn)
+	var story := _story(_provider([]))
+	story.progress.parameter.moneyBalance = 100
+	story.progress.monsters = [{"species": 49, "hp": 1, "sp": 0}]
+	story.progress.partyOrder = [0]
+	var before: Dictionary = story.progress.duplicate(true)
+	inn.present(AssetCatalog, story)
+	inn.window.advance_transition(1.0)
+	inn.handle_key("ArrowRight")
+	inn.handle_key("Enter")
+	assert_true(inn.is_transitioning())
+	assert_eq(story.progress, before)
+	story.dispose()
+
+
+## W105–106。
+func test_world_guild_second_confirmation() -> void:
+	for accept in [false, true]:
+		var page := preload("res://game/field/guild/guild_challenge/guild_challenge.tscn").instantiate()
+		add_child_autofree(page)
+		page.present(AssetCatalog, AssetCatalog.load_gameplay_catalog(), 37)
+		watch_signals(page)
+		page.get_node("Window").advance_transition(1.0)
+		page.handle_key("Enter")
+		assert_eq(page.page, page.Page.CONFIRM)
+		assert_signal_not_emitted(page, "started")
+		page.get_node("Confirm").window.advance_transition(1.0)
+		if accept:
+			page.handle_key("ArrowLeft")
+		page.handle_key("Enter")
+		assert_eq(page.code, 37)
+		assert_signal_emit_count(page, "started", int(accept))
+		if not accept:
+			page.get_node("Confirm").window.advance_transition(1.0)
+			assert_eq(page.page, page.Page.MAIN)
+
+
+## W125，两只同属性存活成员共用一格流派经验，倒下队员没有收益。
+func test_world_quest_member_eligibility() -> void:
+	var story := _story(_provider([]))
+	for species in [49, 62, 86]:
+		story.progress.monsters.append({"species": species, "level": 10,
+			"nativeArguments": [species, 10, 0, -1, 0], "nickname": 0, "experience": 0,
+			"hp": 0 if species == 86 else 40, "sp": 8})
+	story.progress.partyOrder = [0, 1, 2]
+	var reward := QuestReward.new({"reward_experience": 109, "reward_money": 0,
+		"reward_item": 0, "reward_item_count": 0}, story.progress)
+	story.grant_quest_reward(reward)
+	assert_eq(story.progress.monsters.map(func(m): return m.experience), [109, 109, 0])
+	assert_eq(story.progress.parameter.development.masteryExperience, [0, 0, 10, 0, 0, 0])
+	story.dispose()
+
+
+## W057，Evt_stdPROC:1105–1108。
+func test_world_event_battle_passes_script_id() -> void:
+	var provider := _provider([_record(31, [49, 10, 0, -1, 0]), _record(33, [7, 0, 0, 0, 0])])
+	var enemy := [49, 10, 0, 0, 0, 0, 0, 0, -1, -1]
+	provider.gameplay.script_battles.append(Fixtures.script_battle(7, {"constructors": [enemy, enemy, enemy]}))
+	var story := _story(provider)
+	var battles := story.take_effects().filter(func(e): return e.kind == "battle")
+	assert_eq(battles.size(), 1)
+	assert_eq(battles[0].scriptId, 7)
+	assert_not_null(story.combat)
+	story.dispose()
+
+
+## W078、W079。
+func test_world_directions_dash_and_release() -> void:
+	var field := WarpFailureField.new()
+	field.story = _story(_provider([]))
+	var hero := field._actor(0)
+	hero.x = 12
+	hero.y = 12
+	var actors := _attach_motion_actors(field, [0])
+	for sample in [[Vector2i.UP, 16], [Vector2i.DOWN, 32], [Vector2i.LEFT, 1], [Vector2i.RIGHT, 2]]:
+		for running in [false, true]:
+			field._running = running
+			field._push_walk_direction(sample[0])
+			assert_eq([hero.get("lastDirection"), hero.action], [sample[1], 2 if running else 1])
+			field._release_walk_direction(sample[0])
+			assert_eq(hero.action, 0)
+	for action in [3, 4]:
+		hero.action = action
+		field._release_walk_direction(Vector2i.RIGHT)
+		assert_eq(hero.action, action)
+	actors.clear()
+	field.story.dispose()
+	field.free()
+
+
+## W118、W117，预览不写活动槽。确认后从初始进度计数并发接取消息。
+func test_world_quest_preview_and_accept() -> void:
+	var stack := NoticeStack.new()
+	add_child_autofree(stack)
+	var field := WarpContactField.new()
+	field.story = _story(_provider([]))
+	field._assets = AssetCatalog
+	var logbook := field.story.quest_log()
+	var page := preload("res://game/field/quests/quest_detail/quest_detail.tscn").instantiate()
+	add_child_autofree(page)
+	page.accepted.connect(field._quest_accepted)
+	assert_true(page.present(AssetCatalog, QuestSet.load_table(), logbook, 46, QuestLog.CONTEXT_NPC))
+	page.window.advance_transition(1.0)
+	assert_ne(page.segment(0), "")
+	assert_false(logbook.is_active(46))
+	assert_true(stack.messages.is_empty())
+	page.handle_key("ArrowRight")
+	page.handle_key("Enter")
+	page.get_node("Confirm").window.advance_transition(1.0)
+	page.handle_key("Enter")
+	assert_true(logbook.is_active(46))
+	assert_eq(logbook.progress_of(46), 0)
+	assert_eq(logbook.slot_at(QuestLog.SLOT_FIRST_NORMAL).get("marker"), QuestLog.CONTEXT_NPC)
+	assert_eq(stack.messages.size(), 1)
+	assert_true(stack.messages[0].contains(AssetCatalog.text_message(Msg.SOURCE, 409)))
+	field.story.dispose()
+	field.free()
+
+
+## W119，2999/4000 均不属于材料袋，即便末三位匹配也不得发进度通知。
+func test_world_non_material_ids_do_not_count() -> void:
+	for id in [2999, 4000]:
+		var provider := _provider([])
+		provider.gameplay = Fixtures.data({"items": [{"id": id, "type": id / 1000, "index": id % 1000}]})
+		var story := _story(provider)
+		story.progress.quests.slots[QuestLog.SLOT_FIRST_NORMAL] = {
+			"marker": QuestLog.CONTEXT_NPC, "npc": 1, "quest": 46,
+			"goal_kind": QuestTable.GOAL_MATERIAL, "goal_target": id % 1000, "goal_count": 3, "progress": 1}
+		story.progress.inventory[str(3000 + id % 1000)] = 2
+		story.take_effects()
+		assert_eq(story.gather_item(id, 1), RewardGrant.ItemStatus.SUCCESS)
+		assert_eq(story.quest_log().progress_of(46), 1)
+		assert_false(story.take_effects().any(func(e): return e.kind == "quest-progress"))
+		story.dispose()
+
+
+## W165，交互类型4的不同编号不会统计物品或推进剧情。
+func test_world_non_item_interaction_keeps_progress() -> void:
+	var story := _trigger_story(4, 15)
+	story.quest_progress = 2
+	story.take_effects()
+	story.trigger_interaction(16)
+	assert_eq([story.progress.cursor, story.quest_progress], [0, 2])
+	assert_false(story.take_effects().any(func(e): return e.kind == "quest-progress"))
+	story.dispose()
+
+
+class DialogueField extends WarpContactField:
+	var icon := 0
+
+	func _quest_icon_code(_npc_id: int, _step: Dictionary) -> int:
+		return icon
+
+
+class DialogueResources extends FixtureProvider:
+	var loads: Array = []
+
+	func load_dialogue(source: String) -> Resource:
+		loads.append(source)
+		if source.begins_with("qst/"):
+			return null
+		return _resource({"groups": [{"records": [{"text": "第一组"}]}, {"records": [{"text": "第二组"}]}]})
+
+
+class DialogueAssets extends Node:
+	func has_text(source: String) -> bool:
+		return source == "npc/npc0015.cht"
+
+
+class NearbyNpc extends Node2D:
+	func nearby_actor_ids(_id: int) -> Array:
+		return [15]
+
+
+## W115–116，Field_Basic_Chat:13–42、Evt_chtFRONT:19–24。
+func test_world_ordinary_dialogue_cycles_after_missing_quest() -> void:
+	var field := DialogueField.new()
+	var source := DialogueResources.new()
+	field.story = _story(_provider([]))
+	field.story.map.info.npc_bindings = [{"record_index": 15}]
+	field.story.map.info.npcs = [{"resource_id": 15, "npc_dialogue": "npc/npc0015.cht"}]
+	field._quests = QuestSet.load_table()
+	field._assets = DialogueAssets.new()
+	field._actors = NearbyNpc.new()
+	field.add_child(field._assets)
+	field.add_child(field._actors)
+	field._resources = source
+	var hero := field._actor(0)
+	hero.lastDirection = 32
+	field.story.progress.actors.append({"id": 15, "x": hero.x, "y": hero.y + 1, "action": 0, "direction": 16})
+	field.story.progress.quests.slots[QuestLog.SLOT_FIRST_NORMAL] = {"quest": 46, "npc": 15,
+		"marker": QuestLog.CONTEXT_NPC, "goal_kind": 0, "goal_target": 6, "goal_count": 3, "progress": 1}
+	for sample in [[0, "第一组"], [2, "第二组"], [3, "第一组"], [4, "第二组"]]:
+		field.icon = sample[0]
+		field.dialogue = {}
+		source.loads.clear()
+		assert_true(field.interact_npc())
+		var expected := ["npc/npc0015.cht"]
+		if field.icon != 0:
+			expected.push_front("qst/qst0046.cht")
+		assert_eq(source.loads, expected)
+		assert_eq(field.dialogue.records[0].text, sample[1])
+		assert_eq(field.dialogue_index, 0)
+	field.story.dispose()
+	field.free()
+
+
+## W020，Evt_stdPROC:120–124、Evt_stdPAINT1:7。
+func test_world_backdrop_accepts_raw_state() -> void:
+	var story := _world_script([_record(3, [6, 0, 7, 0, 0])])
+	assert_eq(story.progress.cursor, 2)
+	var changes := story.take_effects().filter(func(e): return e.kind == "dialogue-backdrop")
+	assert_eq(changes.map(func(e): return e.enabled), [false])
+	assert_eq(changes.map(func(e): return e.state), [7])
+	story.dispose()
+
+
+## W041，Evt_stdPROC:435–444。模式4同样在到位回调前挂起。
+func test_world_converging_camera_gate() -> void:
+	var story := _world_script([_record(19, [203, 4, 0, 0, 0])])
+	var requests := story.take_effects().filter(func(e): return e.kind == "camera-pan")
+	assert_eq(requests.size(), 1)
+	if not requests.is_empty():
+		assert_eq([requests[0].mode, requests[0].position], [4, {"x": 2, "y": 3}])
+		story.pump()
+		assert_eq(story.progress.cursor, 1)
+		assert_true(story.complete_camera(requests[0].id))
+		assert_eq(story.progress.cursor, 2)
+		assert_false(story.complete_camera(requests[0].id))
+	story.dispose()
+
+
+## W147–148，Map_tileIsMoveRect:23–129。宽高按实际像素，右下边界不含在内。
+func test_world_multitile_rectangle_scans_both_rows() -> void:
+	var map := FieldMap.new()
+	assert_true(map.setup_terrain({"width_tiles": 2, "height_tiles": 2, "cell_flags": [[0, 0], [0, 1]]}))
+	for size in [Vector2i(16, 16), Vector2i(17, 16), Vector2i(16, 17), Vector2i(17, 17)]:
+		assert_eq(map.movement_rect_clear(Rect2i(Vector2i.ZERO, size)), size != Vector2i(17, 17))
+	for cell in [Vector2i(-1, -1), Vector2i(0, 0), Vector2i(7, 0), Vector2i(8, 1), Vector2i(9, 1)]:
+		var rows := [[8, 8, 8, 8, 8, 8, 8, 8, 8, 8], [8, 8, 8, 8, 8, 8, 8, 8, 8, 8]]
+		if cell.x >= 0:
+			rows[cell.y][cell.x] = 4
+		assert_true(map.setup_terrain({"width_tiles": 10, "height_tiles": 2, "cell_flags": rows}))
+		assert_eq(map.movement_rect_clear(Rect2i(0, 0, 160, 32)), cell.x < 0)
+	map.free()
+
+
+## W129–132、W142–145。移植按地图编号存状态，跨字节取样保持原版含义。
+func test_world_box_and_warp_flags_by_map_id() -> void:
+	var story := _world_script([_record(13, [8, 1, 0, 0, 0]), _record(13, [15, 1, 0, 0, 0])])
+	var state := story.progress
+	for id in [8, 9, 14, 15]:
+		assert_eq(state.warpEnabled.get(str(id), false), id in [8, 15])
+	for id in [103, 103]:
+		Story.set_box_exists(state, id, 0)
+	assert_eq(state.openedBoxes, [103])
+	for id in [104, 105]:
+		Story.set_box_exists(state, id, 0)
+	Story.set_box_exists(state, 104, 1)
+	assert_eq(state.openedBoxes, [103, 105])
+	Story.set_box_exists(state, 97, 2)
+	for id in [96, 97, 102, 103]:
+		assert_eq(story.box_opened(id), id in [97, 103])
+	Story.set_box_exists(state, 97, 1)
+	assert_false(story.box_opened(97))
+	state.warpEnabled["15"] = false
+	for id in [15, 16]:
+		Story.set_warp_passed(state, id, 1)
+	Story.set_warp_passed(state, 16, 0)
+	assert_true(state.warpPassed["15"])
+	assert_false(state.warpPassed["16"])
+	for id in [15, 16]:
+		assert_false(state.warpEnabled.get(str(id), false))
+	for value in [1, 2, 0]:
+		Story.set_warp_passed(state, 17, 1)
+		Story.set_warp_passed(state, 17, value)
+		assert_eq(state.warpPassed["17"], value == 1)
+	Story.set_warp_passed(state, 17, 1)
+	Story.set_warp_passed(state, 22, 1)
+	for id in [16, 17, 22, 23]:
+		assert_eq(state.warpPassed.get(str(id), false), id in [17, 22])
+	story.dispose()
+
+
+## W011、W023、W037。未知触发码在加载时拒绝，空等待报错但不得跨过指令。
+func test_world_unsupported_trigger_and_empty_wait() -> void:
+	var provider := _provider([])
+	var story := _story(provider)
+	provider.events[0] = {"records": [_record(99), _record(21, [9, 0, 0, 0, 0])]}
+	story.progress.eventId = 0
+	story.progress.cursor = 0
+	story.pump()
+	assert_push_error("剧情事件包含不支持或损坏的步骤")
+	assert_eq([story.progress.cursor, story.progress.quest], [0, 0])
+	story.dispose()
+	var waiting := _world_script([_record(15), _record(21, [9, 0, 0, 0, 0])])
+	for i in 4:
+		if i > 0:
+			waiting.pump()
+		assert_push_error("原指令 15 的空等待")
+		assert_push_error("剧情指令执行失败：事件 0、步骤 1")
+		assert_eq([waiting.progress.cursor, waiting.progress.quest], [1, 0])
+	waiting.dispose()
+
+
+func test_world_free_resource_advances_without_removing_actors() -> void:
+	for id in [0, 1, 2, 999, 1000, 1049]:
+		var story := _world_script([_record(6, [id, 0, 0, 0, 0])])
+		assert_eq([story.progress.cursor, story.progress.actors.size()], [2, 1])
+		story.dispose()
+
+## W088，Field_Warp1_mKeyPressed:17–24。登船前朝上，转场必须重设朝向。
+func test_world_boundary_boarding_transition() -> void:
+	var field := WarpContactField.new()
+	field.story = _story(_provider([]))
+	field.story.map.id = 9
+	field.story.progress.player = {"x": 2, "y": 3}
+	var hero: Dictionary = field.story.progress.actors[0]
+	hero.merge({"direction": 16, "x": 2, "y": 3}, true)
+	field._board_airship()
+	var param: Dictionary = field.story.progress.parameter
+	assert_eq([param.warp_saved_map_id, param.warp_saved_tile_x, param.warp_saved_tile_y], [9, 2, 3])
+	assert_eq(field._pending_warp, {"map_id": 148, "tile_x": 7, "tile_y": 12})
+	assert_eq([hero.direction, hero.action], [32, 10])
+	field.story.dispose()
+	field.free()
+
+
+## W035–036、W156。同一事件连续等待，由场景播放器真实完成两次；旧回执不能放行第二段。
+func test_world_boundary_timeline() -> void:
+	var provider := _provider([])
+	provider.events[7] = {"records": [_record(0), _record(15, [2, 1, 0, 0, 0]), _record(15, [0, 1, 0, 0, 0])]}
+	provider.events[8] = provider.events[1]
+	var state := Story.initial_progress(0, 2)
+	state.eventId = 7
+	var story := _story(provider, state)
+	var host := preload("res://game/field/runtime/story_performance_host/story_performance_host.tscn").instantiate()
+	add_child_autofree(host)
+	var player := host.get_node("AnimationPlayer") as AnimationPlayer
+	player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	host.segment_finished.connect(story.complete_scene_segment)
+	var previous := -1
+	for step in [1, 2]:
+		var waits := story.take_effects().filter(func(e): return e.kind == "timeline")
+		assert_eq(waits.size(), 1)
+		var wait: Dictionary = waits[0]
+		assert_true(host.play_segment(wait.animation, wait.id))
+		if previous >= 0:
+			assert_false(story.complete_scene_segment(previous))
+		previous = wait.id
+		player.advance(0.05 if step == 1 else 0.999)
+		await get_tree().process_frame
+		assert_eq([story.progress.eventId, story.progress.cursor], [7, step])
+		player.advance(0.05 if step == 1 else 0.001)
+		await get_tree().process_frame
+		assert_eq([story.progress.eventId, story.progress.cursor], [7, 2] if step == 1 else [8, 0])
+	story.dispose()
+
+
+class HarvestFrameActors extends "res://game/field/runtime/field_actors/field_actors.gd":
+	var frame := 5
+
+	func hero_frame() -> int:
+		return frame
+
+
+## W091–W093、W095、W097。用地图物件的真实活性及反应逻辑，只控制命中帧和随机序列。
+func test_world_boundary_gather_on_hit() -> void:
+	for sample in [[3, 1, [79, 76, 0, 3], 3024, 4], [3, 1, [0, 77, 0, 0], 1001, 1],
+			[3, 1, [0, 96, 0, 3], 1001, 4], [3, 2, [0, 97, 0], 7000, 1],
+			[3, 2, [0, 99, 2], 7006, 1], [4, 2, [79, 76, 2, 1], 3029, 2],
+			[4, 2, [0, 96, 0, 1], 1001, 2], [4, 2, [0, 97, 1], 7004, 1]]:
+		var field := WarpContactField.new()
+		var actors := HarvestFrameActors.new()
+		add_child_autofree(actors)
+		field._actors = actors
+		field._assets = AssetCatalog
+		actors.configure(AssetCatalog)
+		var kind := MapItemInteraction.Kind.ORE if sample[0] == 3 else MapItemInteraction.Kind.TREE
+		var action := 152 if sample[0] == 3 else 10
+		var tile := Vector2i(9, 5) if sample[0] == 3 else Vector2i(10, 18)
+		var map: Dictionary = AssetCatalog.load_map(14 if sample[0] == 3 else 53)
+		assert_true(actors.set_map_objects(map.info))
+		actors.advance(2.0)
+		actors.advance(0.0)
+		assert_eq(actors.object_action_at(tile), action)
+		if sample[1] == 1:
+			actors.consume_harvest_at(tile, kind)
+		var provider := _provider([])
+		var id: int = sample[3]
+		provider.gameplay = Fixtures.data({"items": [{"id": id, "type": floori(id / 1000.0), "index": id % 1000}]})
+		field.story = _story(provider)
+		var draws: Array = sample[2].duplicate()
+		field.story._random = func(limit: int) -> int: return draws.pop_front() % limit
+		field.story.progress.actors[0].action = sample[0]
+		field._harvest = {"action": sample[0], "kind": kind, "tile": tile,
+			"facing": Vector2i.DOWN, "from_action": action, "hit": false, "play": 1}
+		field._tick_map_harvest()
+		assert_eq(draws, sample[2])
+		assert_true(field.story.progress.inventory.is_empty())
+		actors.frame = 6
+		field._tick_map_harvest()
+		field._tick_map_harvest()
+		assert_true(draws.is_empty())
+		assert_eq(field.story.progress.inventory, {str(id): sample[4]})
+		assert_eq(actors.can_harvest_at(tile, kind), sample[1] == 2)
+		if sample[1] == 2:
+			actors.consume_harvest_at(tile, kind)
+			assert_false(actors.can_harvest_at(tile, kind))
+		else:
+			actors.advance(2.0)
+			actors.advance(0.0)
+			assert_eq(actors.object_action_at(tile), -1)
+		field.story.dispose()
+		field.free()
+
+
+class WarpMessageBar extends Control:
+	var messages := []
+
+	func present(value: String, _source: int) -> void:
+		messages.append(value)
+
+
+## W065、W069。没有主角时不进入开放判定，未开放时仅提示 404。
+func test_world_boundary_blocked_warp() -> void:
+	var field := WarpContactField.new()
+	field._assets = AssetCatalog
+	field.story = _story(_provider([]))
+	var bar := WarpMessageBar.new()
+	field._warp_blocked_bar = bar
+	field.add_child(bar)
+	var destination := {"destination_map_id": 9, "destination_tile_x": 2, "destination_tile_y": 3}
+	field.story.progress.warpEnabled["9"] = false
+	var hero: Variant = field.story.progress.actors.pop_front()
+	assert_false(field._enter_warp(destination))
+	assert_true(bar.messages.is_empty())
+	field.story.progress.actors.push_front(hero)
+	var before: Dictionary = field.story.progress.duplicate(true)
+	assert_false(field._enter_warp(destination))
+	assert_eq(bar.messages, [AssetCatalog.text_message(Msg.SOURCE, 404)])
+	assert_eq(field.story.progress, before)
+	field.story.dispose()
+	field.free()
+
+
+## W038，移出版对象池以移除表示失活，离池的演员保留非零动作也不能继续阻塞。
+func test_world_boundary_wait_for_active_actor() -> void:
+	for remove in [false, true]:
+		var story := _world_script([_record(7, [15, 203, 0, 0, 0]), _record(10, [15, 4, 2, 0, 0]),
+			_record(16), _record(21, [9, 0, 0, 0, 0])])
+		var actor: Dictionary = story.progress.actors[1]
+		story.pump()
+		assert_eq([actor.action, story.progress.cursor, story.progress.quest], [104, 3, 0])
+		if remove:
+			assert_true(story.remove_actor(15))
+			assert_eq(actor.action, 104)
+		else:
+			actor.action = 0
+		story.pump()
+		assert_eq([story.progress.cursor, story.progress.quest], [5, 9])
+		story.dispose()
+
+
+class WarpInputProbe extends WarpContactField:
+	var received := []
+
+	func _begin_walk(direction: Vector2i) -> void:
+		received.append(direction)
+
+	func _open_menu() -> void:
+		received.append("menu")
+
+	func interact_npc() -> bool:
+		received.append("npc")
+		return true
+
+
+## W076。离开和落地期间都不能接收确认、移动和菜单，释放输入也不能中断动作。
+func test_world_boundary_transition_input() -> void:
+	var field := WarpInputProbe.new()
+	field.story = _story(_provider([]))
+	field.focused = true
+	var hero: Dictionary = field.story.progress.actors[0]
+	field._begin_pending_warp(9, 2, 3)
+	for action in [10, 11, 0]:
+		if action != 10:
+			field._pending_warp.clear()
+			hero.action = action
+		for key in [KEY_ENTER, KEY_ESCAPE, KEY_RIGHT]:
+			field.press(key)
+		for key in [TouchCode.Key.OK, TouchCode.Key.BACK, TouchCode.Pad.RIGHT]:
+			field._press_field_key(key)
+		field.release_input()
+		assert_eq(hero.action, action)
+		if action != 0:
+			assert_true(field.received.is_empty())
+	assert_true(field.received.has("menu") and field.received.has("npc") and field.received.has(Vector2i.RIGHT))
+	field.story.dispose()
+	field.free()
+
+
+## W161。新事件与旧事件等待同一个交互号，旧触发和完成回执都不能复用。
+func test_world_boundary_event_latch_reset() -> void:
+	var provider := _provider([])
+	for id in [0, 1]:
+		provider.events[id] = {"records": [_record(4, [15, 0, 0, 0, 0]), _record(15, [2, 0, 0, 0, 0])]}
+	var story := _story(provider)
+	assert_true(story.trigger_interaction(15))
+	var waits := story.take_effects().filter(func(e): return e.kind == "timeline")
+	assert_true(story.complete_scene_segment(waits[0].id))
+	story.pump()
+	assert_eq([story.progress.eventId, story.progress.cursor], [1, 0])
+	assert_true(story.trigger_interaction(15))
+	assert_false(story.complete_scene_segment(waits[0].id))
+	assert_eq([story.progress.eventId, story.progress.cursor], [1, 1])
+	var next := story.take_effects().filter(func(e): return e.kind == "timeline")
+	assert_eq(next.size(), 1)
+	assert_true(story.complete_scene_segment(next[0].id))
+	assert_true(story.is_event_idle())
+	story.dispose()

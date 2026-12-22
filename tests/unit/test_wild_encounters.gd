@@ -29,6 +29,9 @@ class DynamicStory extends RefCounted:
 	func _player_level() -> int:
 		return 25
 
+	func map_standard_progress() -> Dictionary:
+		return {"level": 25}
+
 	func _roll(_limit: int) -> int:
 		return 0
 
@@ -113,9 +116,9 @@ func test_dynamic_level_boundaries_without_battle() -> void:
 func test_dynamic_pool() -> void:
 	var catalog: GameplayData = Fixtures.data({
 		"monsters": [
-			{"id": 40, "attribute_entry": 0}, {"id": 41, "attribute_entry": 1},
-			{"id": 42, "attribute_entry": 2}, {"id": 43, "attribute_entry": 3},
-			{"id": 44, "attribute_entry": 4}, {"id": 45, "attribute_entry": 5},
+			{"id": 0, "attribute_entry": 0}, {"id": 1, "attribute_entry": 1},
+			{"id": 2, "attribute_entry": 2}, {"id": 3, "attribute_entry": 3},
+			{"id": 4, "attribute_entry": 4}, {"id": 5, "attribute_entry": 5},
 		],
 		"encounters": {97: {"mode": "native-dynamic-unimplemented", "world_level": 0}},
 	})
@@ -125,7 +128,7 @@ func test_dynamic_pool() -> void:
 	assert_eq(pool.map(func(entry: EncounterEntry) -> int: return entry.weight),
 		[32, 35, 30, 2, 1], "player level 25 uses the row-2 rarity weights")
 	assert_eq(pool.map(func(entry: EncounterEntry) -> int: return entry.species),
-		[40, 41, 42, 43, 44], "each non-zero rarity column picks its own grade")
+		[0, 1, 2, 3, 4], "each non-zero rarity column picks its own grade")
 	assert_eq(EncounterRules.dynamic_monster_level(encounter, 25), 20,
 		"dynamic monster level uses the resolved level row")
 	var original: EncounterWeights = AssetCatalog.encounter_weights as EncounterWeights
@@ -138,12 +141,12 @@ func test_dynamic_pool() -> void:
 	AssetCatalog.encounter_weights = changed
 	var custom: Array = EncounterRules.dynamic_pool(catalog, encounter, 25,
 		func(_limit: int) -> int: return 0)
-	assert_eq([custom[0].species, custom[0].weight], [45, 7], "遭遇池使用内容配置的权重")
+	assert_eq([custom[0].species, custom[0].weight], [5, 7], "遭遇池使用内容配置的权重")
 	changed.rows[2] = [0, 0, 0, 0, 0, 0]
 	assert_true(EncounterRules.dynamic_pool(catalog, encounter, 25,
 		func(_limit: int) -> int: return 0).is_empty())
 	assert_push_error("动态遭遇权重行为空")
-	assert_null(Wild.battle_entry(DynamicStory.new(catalog), {"species": 40}),
+	assert_null(Wild.battle_entry(DynamicStory.new(catalog), {"species": 0}),
 		"无法重建遭遇池时拒绝开战")
 	assert_push_error("动态遭遇权重行为空")
 	AssetCatalog.encounter_weights = original
@@ -193,6 +196,11 @@ func test_mixed_passives_survive_wild_rebuild_and_settlement() -> void:
 	story.encounter_pool = [entry]
 	var battle := Wild.battle_entry(story, {"species": 49})
 	var member: Dictionary = battle.balls[3]
+	assert_eq(int(battle.kind), 2)
+	var island := Wild.battle_entry(story, {"species": 49}, true)
+	assert_eq(int(island.kind), 10)
+	assert_eq([island.balls[3].hp, island.balls[3].sp], [40, 1])
+	assert_eq([member.hp, member.sp], [40, 1], "普通准备不套用公会战全恢复")
 	assert_eq(member.passive_slots.slice(0, 2), [[180, 1], [181, 1]], "重建后保留合成槽")
 	assert_eq([member.passives[20], member.passives[23]], [50, 25], "战斗效果表保留两个技能")
 	var field: Dictionary = Menu.native_member_details(story.progress, catalog, 0).ball

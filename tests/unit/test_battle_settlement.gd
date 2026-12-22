@@ -175,11 +175,34 @@ func test_drops_use_content_tables_and_reject_invalid_configuration() -> void:
 	AssetCatalog.battle_drop_tables = original
 
 
+func test_native_party_only_restore_skips_middle_slot() -> void:
+	var battle := _won_battle(Fixtures.battle_catalog())
+	var progress := _progress()
+	battle.balls[4] = {}
+	battle.bind_party(progress, progress.partyOrder)
+	for slot in [3, 5]:
+		battle.balls[slot].hp = 0
+		battle.balls[slot].sp = 0
+		progress.monsters[slot - 3].hp = 0
+		progress.monsters[slot - 3].sp = 0
+	var reserve: Dictionary = progress.monsters[1].duplicate(true)
+	var enemies: Array = battle.balls.slice(0, 3).duplicate(true)
+	battle.commit_party_vitals(true)
+	for slot in [3, 5]:
+		var member: Dictionary = progress.monsters[slot - 3]
+		assert_eq([member.hp, member.sp], [battle.balls[slot].max_hp, battle.balls[slot].max_sp])
+	assert_eq(battle.balls.slice(0, 3), enemies)
+	assert_eq(progress.monsters[1], reserve)
+
+
 func test_guild_battle_with_short_party() -> void:
 	var enemy := [49, 10, -1, 0, 0, 0, 0, 0, -1, -1]
 	for order: Array in [[2], [2, 0]]:
 		var progress := _progress()
 		progress.partyOrder = order
+		for index in order:
+			progress.monsters[index].hp = 0
+			progress.monsters[index].sp = 0
 		var reserve: Dictionary = progress.monsters[1].duplicate(true)
 		var entry := GuildBattle.create_battle(Fixtures.battle_catalog(), progress,
 			[enemy, enemy, enemy], _quiet)
@@ -189,6 +212,10 @@ func test_guild_battle_with_short_party() -> void:
 		var battle: RefCounted = entry.battle
 		assert_eq(battle.unavailable, "")
 		assert_eq(battle.balls.size(), 6)
+		assert_eq(int(battle.kind), 3)
+		for ball: Dictionary in battle.balls:
+			if not ball.is_empty():
+				assert_eq([ball.hp, ball.sp], [ball.max_hp, ball.max_sp])
 		for slot in order.size():
 			assert_eq(battle.balls[3 + slot].species, progress.monsters[order[slot]].species)
 		for slot in range(3 + order.size(), 6):
@@ -274,11 +301,12 @@ func test_win_modes_respect_survival_food_and_recovery() -> void:
 		var alive: Dictionary = progress.monsters[0]
 		var down: Dictionary = progress.monsters[1]
 		assert_eq([down.experience, down.food, down.feel], [0, 7, 0])
-		assert_eq(result.minimum_food, 95 if kind == Battle.Kind.STANDARD else 7, "回满后再检查饱食度")
-		assert_eq(alive.food, 95 if kind in [Battle.Kind.STANDARD, Battle.Kind.GUILD] else 100)
+		var ordinary: bool = kind in [0, 2, 10]
+		assert_eq(result.minimum_food, 95 if ordinary else 7, "回满后再检查饱食度")
+		assert_eq(alive.food, 95 if ordinary or kind == Battle.Kind.GUILD else 100)
 		assert_gt(alive.feel, 0)
 		assert_gt(progress.monsters[2].experience, 0, "第二槽倒下不影响第三槽")
-		if kind == Battle.Kind.STANDARD:
+		if ordinary:
 			assert_eq([alive.hp, alive.sp, down.hp], [1, 0, 0])
 		else:
 			for index in [0, 1]:

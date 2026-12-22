@@ -8,6 +8,7 @@ const MonsterAcquisition = preload("res://game/monsters/monster_acquisition/mons
 ## 这里只负责「本帧推进什么」以及各视图之间的协调。
 
 signal title_requested
+signal island_battle_exit_requested
 signal shared_page_requested(page: int)
 signal shared_page_touch_pressed(key: int)
 signal shared_page_touch_released(key: int)
@@ -149,8 +150,10 @@ var _service_direction_pad_enabled := true
 ## 和窗口焦点无关——切窗只调 `release_input()` 松开按住的输入，野外照常推进。
 var focused := true
 var _island_box_transaction_pending := false
+var _visiting_island := false
 var dialogue: Dictionary = {}
 var dialogue_index := 0
+var _ordinary_dialogue_count := 0
 ## 原生 Evt_scr 全屏字幕（opcode 4）与流派选择（opcode 32）各占一个模态层。
 var narration: Dictionary = {}
 var mastery: Dictionary = {}
@@ -215,6 +218,7 @@ var _actors: Node2D
 @onready var _camera_pan_actor: FieldActor = $StoryCameraViewport/PanMotion
 var _story_camera_mode: Story.CameraMode = Story.CameraMode.FOLLOW
 var _camera_pan_id: int = -1
+var _camera_converge_time := 0.0
 var _chat_view: Control
 var _map_name_view: Control
 ## 原生第二条消息条（`Game_msgInit(0, …)` 的 index 0）：`Map_warpProc:59-60` 的 404 走这里，
@@ -494,6 +498,10 @@ func start_slot(store: RefCounted, slot: int, resources: Object, assets: Node,
 		loaded.progress["networkId"] = Story.generate_network_id()
 	# 未知岛：从网络页进岛时直接落在目标地图上（原生 `Online_Unknown_Target_mRun` 的进岛分支
 	# 在切回 GameCanvas 前就写好了 `MapData.map_id` 与 `hero_tile`，不是「先读档再传送」）。
+	_visiting_island = start.has("island_id")
+	_ordinary_dialogue_count = 0
+	if _visiting_island:
+		Story.apply_island_visit(loaded.progress, start, assets.load_gameplay_catalog().items)
 	if not start.is_empty():
 		Story.place_hero(loaded.progress, int(start["map_id"]),
 			Vector2i(int(start["tile_x"]), int(start["tile_y"])))
@@ -504,6 +512,8 @@ func start_slot(store: RefCounted, slot: int, resources: Object, assets: Node,
 			story.item_inventory().full_changed.disconnect(_bag_full_indicator.present)
 		story.dispose()
 	story = Story.new(resources, loaded.progress, StoryBattle)
+	if _visiting_island:
+		story.host_progress = start.get("host_progress", {}).duplicate(true)
 	story.item_inventory().full_changed.connect(_bag_full_indicator.present)
 	_bag_full_indicator.present(story.item_inventory().is_full())
 	story.initialize(loaded.status == "ready")
@@ -765,7 +775,7 @@ func _begin_encounter(contacted: Dictionary) -> void:
 	if not ready_party:
 		note = "没有可行动的出战怪物；不能开始野怪战斗。"
 		return
-	var combat := Wild.battle_entry(story, contacted)
+	var combat := Wild.battle_entry(story, contacted, _visiting_island)
 	if combat == null:
 		note = "遭遇配置无效，不能开始野怪战斗。"
 		return
@@ -1231,9 +1241,13 @@ func _position_camera(delta: float = 0.0) -> void:
 	var locked := {}
 	if not idle and _camera.actor_id >= 0:
 		locked = _actor(_camera.actor_id)
-	if _camera_pan_id >= 0:
+	if _story_camera_mode == Story.CameraMode.HALF_CONVERGE and (_camera_pan_id >= 0 or not idle):
+		_advance_converging_camera(delta)
+	elif _camera_pan_id >= 0:
 		_camera.center = _camera_pan_actor.position
-	elif _story_camera_mode == Story.CameraMode.PAN_FAST and not locked.is_empty():
+	elif _story_camera_mode in [Story.CameraMode.PAN_FAST, Story.CameraMode.PAN_SLOW] and not locked.is_empty():
+		_story_camera.position_smoothing_speed = FieldCamera.SLOW_STEP if \
+			_story_camera_mode == Story.CameraMode.PAN_SLOW else FieldCamera.FAST_STEP
 		_camera.update_story_follow(_story_camera, dimensions, locked)
 	else:
 		_stop_story_camera()
@@ -1266,7 +1280,7 @@ func _apply_camera_transform() -> void:
 
 func _valid_actor_camera_mode(effect: Dictionary) -> bool:
 	return effect.get("camera_mode") is int and int(effect.camera_mode) in [
-		Story.CameraMode.INSTANT, Story.CameraMode.PAN_FAST]
+		Story.CameraMode.INSTANT, Story.CameraMode.PAN_FAST, Story.CameraMode.PAN_SLOW]
 
 
 func _follow_story_actor(effect: Dictionary) -> bool:
@@ -1274,7 +1288,7 @@ func _follow_story_actor(effect: Dictionary) -> bool:
 		push_error("角色跟随中断了剧情镜头。")
 		return false
 	var mode: Story.CameraMode = int(effect.camera_mode) as Story.CameraMode
-	if mode != Story.CameraMode.PAN_FAST:
+	if mode == Story.CameraMode.INSTANT:
 		_stop_story_camera()
 	_story_camera_mode = mode
 	_camera.actor_id = int(effect.actor.id)
@@ -1292,9 +1306,26 @@ func _story_camera_offset() -> Vector2:
 	return _story_performance_host.camera_offset()
 
 
+## Map_posCENTER:44–47、Map_posFOCUS:47–52。两次整除取半，双轴不动时放行。
+func _advance_converging_camera(delta: float) -> void:
+	if _camera_pan_id < 0:
+		return
+	_camera_converge_time += delta
+	while _camera_converge_time >= CAMERA_FRAME_SECONDS:
+		_camera_converge_time -= CAMERA_FRAME_SECONDS
+		var previous := _camera.center
+		_camera.center = ((previous * 3.0 + _camera.focus) / 4.0).floor()
+		if previous == _camera.center:
+			var completed := _camera_pan_id
+			_camera_pan_id = -1
+			_complete_camera_pan(completed)
+			return
+
+
 func _start_camera_pan(effect: Dictionary) -> bool:
 	var id: int = int(effect.id)
-	if int(effect.mode) not in [Story.CameraMode.PAN_FAST, Story.CameraMode.PAN_SLOW]:
+	if int(effect.mode) not in [Story.CameraMode.PAN_FAST, Story.CameraMode.PAN_SLOW,
+			Story.CameraMode.HALF_CONVERGE]:
 		push_error("剧情镜头移动模式不受支持。")
 		return false
 	if _camera_pan_actor == null or _camera_pan_id >= 0:
@@ -1309,6 +1340,12 @@ func _start_camera_pan(effect: Dictionary) -> bool:
 		_camera.center = target
 		_camera.initialized = true
 	_camera.set_focus(target)
+	if int(effect.mode) == Story.CameraMode.HALF_CONVERGE:
+		_camera.center = _camera.center.round()
+		_camera_converge_time = 0.0
+		_story_camera_mode = Story.CameraMode.HALF_CONVERGE
+		_camera_pan_id = id
+		return true
 	_camera_pan_actor.motion_position = _camera.center
 	if _camera_pan_actor.start_motion(id, {}, _camera.center, target, step / CAMERA_FRAME_SECONDS):
 		_camera_pan_id = id
@@ -1689,7 +1726,11 @@ func _press_field_key(key: int) -> void:
 		return
 	match key:
 		TouchCode.Key.OK:
-			# 原生 `Field_Basic_mKeyPressed`：先看对话目标，再 `Object_objHIT` 找面前的可交互物件。
+			# Field_Hero_mKeyPressed:18–21 仅静止时向野外传递确认键。
+			var hero := _actor(0)
+			if hero.is_empty() or int(hero.get("action", 0)) != FieldAction.Hero.IDLE:
+				return
+			# Field_Basic_mKeyPressed:14–37 优先对话，再处理面前物件。
 			if not interact_npc():
 				interact_map_object()
 		TouchCode.Key.BACK:
@@ -1697,7 +1738,9 @@ func _press_field_key(key: int) -> void:
 		TouchCode.Key.HELP:
 			_open_save()
 		FieldKey.MAP:
-			_open_world_map()
+			# Field_Basic_mKeyPressed:80–84 原版按地图文件组限制野外地图入口。
+			if story != null and int(story.map.info.get("map_group", 0)) in range(6):
+				_open_world_map()
 		FieldKey.BOOK:
 			_open_book()
 		FieldKey.NETWORK:
@@ -2185,7 +2228,7 @@ func interact_npc() -> bool:
 			return false
 		# `Field_Basic_Chat:13-42`：`Qst_icoGET(npc_id)` 是 2／3／4 时**不读 NPC CHT**，
 		# 改读 `qst/qst%04d.cht`（任务号来自 `Qst_stdQuest`），组号 0／1／2 对应
-			# 可接／进行中／目标达成；读不到才回退到 NPC CHT 组 0。
+		# 可接／进行中／目标达成；读不到才回退到 NPC CHT 轮播组。
 		var group := 0
 		var doc: Variant = null
 		var icon := _quest_icon_code(npc_id, story.event_step())
@@ -2201,7 +2244,10 @@ func interact_npc() -> bool:
 				_refresh()
 				return true
 			doc = _dialogue_doc(source)
-			group = 0
+			# Field_Basic_Chat:29–42 传 -1，Evt_chtFRONT:19–24 用共享计数轮播。
+			if doc is Dictionary and not doc.groups.is_empty():
+				group = _ordinary_dialogue_count % doc.groups.size()
+				_ordinary_dialogue_count += 1
 		var records: Array = _dialogue_records(doc, group)
 		if records.is_empty():
 			push_error("NPC %d 的 CHT 组 %d 缺失或契约不兼容：%s" % [npc_id, group, source])
@@ -2535,6 +2581,9 @@ func _close_inn() -> void:
 ## 野生触控键 48 → 原生 `Field_Basic_mKeyPressed` 的 key==48 分支 → `FIELD_STATE_WARP1`(4)。
 ## 只有 `(1 << map_group) & 0x2B` 的分组开页；`& 0x14` 的分组提示「暂时不可传送」，其余静默返回。
 func _open_warp_confirm() -> bool:
+	# Field_Basic_mKeyPressed:88–95 状态 25/26 禁止登船，终章直接落在未知岛不受此限。
+	if _visiting_island:
+		return false
 	if story == null or warp_confirm_view != null or _assets == null or \
 			not _pending_warp.is_empty() or menu_open or book_open or save_open or \
 			service_open() or battle_view != null or world_map_view != null or \
@@ -2580,6 +2629,10 @@ func _board_airship() -> void:
 	parameter["warp_saved_map_id"] = story.map["id"]
 	parameter["warp_saved_tile_x"] = player["x"]
 	parameter["warp_saved_tile_y"] = player["y"]
+	# Field_Warp1_mKeyPressed:23 在登船动作开始前固定朝下。
+	var hero := _actor(0)
+	if not hero.is_empty():
+		hero.direction = FieldAction.Facing.DOWN
 	_begin_pending_warp(AIRSHIP_MAP_ID, AIRSHIP_TILE.x, AIRSHIP_TILE.y)
 
 
@@ -3020,7 +3073,7 @@ func _quest_dialogue(npc_id: int, icon: int) -> Dictionary:
 
 
 ## `Field_Basic_Chat:32-42` 的 CHT 装载：`Evt_chtINIT(RES, n3, 0)` 里 `n3` 选组，
-## 找不到资源时原生回退到 `npc/npc%04d.cht` 组 0（由调用方处理）。
+## 找不到资源时原生回退到 `npc/npc%04d.cht` 轮播组（由调用方处理）。
 func _dialogue_doc(source: String) -> Variant:
 	if _resources == null or not _resources.has_method("load_dialogue"):
 		return null
@@ -3229,13 +3282,13 @@ func _open_map_chest(tile: Vector2i) -> bool:
 	if not _actors.has_unopened_box(tile):
 		return false
 	var map_id := int(story.map.get("id", -1))
-	var catalog: Node = get_node_or_null("/root/AssetCatalog")
+	var catalog: Node = _assets
 	var world: Variant = null
 	if catalog != null and catalog.has_method("load_world_map"):
 		world = catalog.call("load_world_map")
 	# 掉落表按 `Map_worldGET` 的列号选：> 99 是室内层。
 	var interior: bool = world != null and WorldMapRules.interior(world, map_id)
-	if StoryRuntime.is_island_map(map_id):
+	if _visiting_island and StoryRuntime.is_island_map(map_id):
 		island_box_requested.emit(map_id, tile, interior)
 		return true
 	var result: Dictionary = story.open_box(map_id, interior)
@@ -3272,8 +3325,8 @@ func prepare_island_box(saved: Dictionary, map_id: int, tile: Vector2i,
 	preview.dispose()
 	if not result.get("ok", false):
 		return result
-	var base := Story.with_saved_location(live, saved)
-	rewarded = Story.with_saved_location(rewarded, saved)
+	var base := Story.with_saved_location(live, saved, _visiting_island)
+	rewarded = Story.with_saved_location(rewarded, saved, _visiting_island)
 	return {"ok": true, "base": base, "rewarded": rewarded,
 		"item": drop.item, "added": result.added}
 
@@ -3467,7 +3520,7 @@ func _persist_state(state: Dictionary, save_location: bool = true) -> int:
 		var saved: Dictionary = _store.load_slot(slot)
 		if saved.status == "error":
 			return int(saved.error)
-		state = Story.with_saved_location(state, saved.progress)
+		state = Story.with_saved_location(state, saved.progress, _visiting_island)
 	return _store.save(slot, state)
 
 
@@ -3768,6 +3821,7 @@ func _create_battle_view(id: int) -> void:
 	# （冷缓存 12～15 ms／只，见 `wiki\battle\battle-performance-notes.md`）。
 	if story != null and story.combat != null:
 		story.combat.evolution_requested.connect(_record_evolution)
+		story.combat.capture_save_requested.connect(_save_special_capture)
 		_queue_battle_animations(story.combat.balls)
 		_flush_battle_warmup()
 	battle_view = _prepared_battle
@@ -3821,9 +3875,22 @@ func _resume_battle_music() -> void:
 
 func _battle_capture_monster(record: Dictionary) -> MonsterAcquisition.Outcome:
 	var outcome: MonsterAcquisition.Outcome = story.capture_monster(record)
+	if outcome != MonsterAcquisition.Outcome.INVALID_DATA:
+		story.combat.finish_capture_grant()
 	if outcome == MonsterAcquisition.Outcome.OBTAINED:
 		_drain_effects()
 	return outcome
+
+
+## 特殊球自动存档使用背包与队员记录，不写入战斗副本或临时场上对象。
+func _save_special_capture() -> void:
+	if _store == null or story == null:
+		push_error("特殊球自动存档没有可用存档槽。")
+		return
+	var snapshot := story.save_snapshot()
+	var error := _persist_state(snapshot, not Story.is_island_location(int(snapshot.mapId)))
+	if error != OK:
+		push_error("特殊球自动存档失败：%s；原存档保留。" % error_string(error))
 
 
 func _battle_completed(outcome: Dictionary) -> void:
@@ -3928,7 +3995,10 @@ func _back_to_title() -> void:
 	_encounter.clear()
 	_battle_id = -1
 	_clear_walk_input()
-	title_requested.emit()
+	if _visiting_island:
+		island_battle_exit_requested.emit()
+	else:
+		title_requested.emit()
 
 
 ## 结算窗口打开后一次性写回进度；离场路径仅处理没有视图的结算。
@@ -3966,9 +4036,7 @@ func _battle_abandoned(_outcome: Dictionary) -> void:
 	_refresh()
 
 
-## 系统菜单主菜单的「是」：原生 `Battle_MainMenu_mRun` 返回码 1 → `Game_out()` →
-## `EFC_mainSetNEXT(CANVAS_PRIME, PRIME_STATE_TITLE)`。与「逃跑／放弃」（`_battle_abandoned` 回地图）
-## 不同，这条不回地图、不结算、不写存档，直接交给启动层回标题（`wiki\battle\battle-exit.md`）。
+## Game_out:31–61 从联网岛战回未知岛列表，普通战回标题，不额外结算或写盘。
 ## 捕获个体和道具已在战斗内写入内存存档。
 func _battle_title_requested(_outcome: Dictionary) -> void:
 	_back_to_title()
@@ -4005,7 +4073,7 @@ func set_island_box_pending(value: bool) -> void:
 
 func island_progress_snapshot(saved: Dictionary) -> Dictionary:
 	# 战后回执按 Game_saveSAVE 记录现场奖励，但保留原槽地点。
-	return Story.with_saved_location(story.save_snapshot(), saved)
+	return Story.with_saved_location(story.save_snapshot(), saved, _visiting_island)
 
 
 ## 野外输入层开关；经验加成计时仍按原有规则推进。
@@ -4141,10 +4209,7 @@ func press(key: int) -> void:
 	elif false:
 		return
 	elif key in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
-		# 原生 `Field_Basic_mKeyPressed`：先看对话目标，再 `Object_objHIT` 找面前的可交互物件。
-		# 键盘的 OK 与触控 OK 走同一条：NPC 没命中就试地图物件（宝箱／矿石／树／发光石）。
-		if not interact_npc():
-			interact_map_object()
+		_press_field_key(TouchCode.Key.OK)
 	else:
 		if DIRECTION_KEYS.has(key):
 			_begin_walk(DIRECTION_KEYS[key])

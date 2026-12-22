@@ -216,7 +216,6 @@ func accept(table: QuestTable, quest_id: int, context: int = CONTEXT_NPC) -> boo
 func _free_slot(context: int) -> int:
 	if context == CONTEXT_GUILD:
 		if not slots[SLOT_GUILD].is_empty():
-			push_error("QuestLog: 公会任务槽已被占用")
 			return -1
 		return SLOT_GUILD
 	for index in range(SLOT_FIRST_NORMAL, SLOT_LAST_NORMAL + 1):

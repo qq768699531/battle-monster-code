@@ -376,6 +376,23 @@ class ServiceTest(unittest.TestCase):
         self.assertEqual(self.request("POST", path, {}, recipient, "f" * 32), removed)
         self.assertEqual(self.request("GET", "/mailbox", token=recipient)[1]["messages"], [])
 
+    def test_daily_gift_wraps_at_local_noon(self):
+        # Battle_Drop_FRIEND:8–15. This account selects row 25 on day 24.
+        for hour, minute, expected in [(11, 59, {"kind": "money", "amount": 3000}),
+                                       (12, 0, {"kind": "item", "id": 1003, "quantity": 10})]:
+            now = time.mktime((2025, 1, 24, hour, minute, 0, 0, 0, -1))
+            with patch("service_mail._now", return_value=now):
+                self.assertEqual(self.service._daily_mail_gift({"island_id": "01123456789"})["gift"], expected)
+
+    def test_rejected_daily_gift_remains_available(self):
+        sender = self.register("rejected_daily_sender")
+        with patch("service_mail._now", return_value=1750000000):
+            _, present = self.request("GET", "/mailbox/present", token=sender)
+            body = {"recipient_id": "01111112222", "gift": present["gift"], "present_day": present["day"]}
+            self.assertEqual(self.request("POST", "/mailbox", body, sender, "3" * 32)[0], 404)
+            self.assertEqual(self.request("GET", "/mailbox/present", token=sender)[1], present)
+            self.assertTrue(present["available"])
+
     def test_daily_mail_present_is_once_per_day_and_retryable(self):
         sender, recipient = self.register("daily_mail_sender"), self.register("daily_mail_recipient")
         recipient_id = self.service.state["users"]["daily_mail_recipient"]["island_id"]
@@ -671,6 +688,27 @@ class ServiceTest(unittest.TestCase):
             self.assertEqual((synced["standard_points"], synced["local_wins"]), (20, 3))
         self.assertEqual(self.request("PUT", "/island", dict(body, local_wins=-1), token)[0], 400)
 
+    def test_native_island_win_map_boundaries(self):
+        owner = self.register("island_bound_owner")
+        visitor = self.register("island_bound_guest")
+        island_id = self.request("GET", "/island", token=owner)[1]["id"]
+        for token, award, name in [(owner, 5, "island_bound_owner"), (visitor, 7, "island_bound_guest")]:
+            snapshot = {"level": 1, "experience": [0, 20]}
+            self.assertEqual(self.request("PUT", "/island",
+                                          {"snapshot": snapshot, "standard_points": 0}, token)[0], 200)
+            points = 0
+            for map_id in (96, 97, 109, 121, 122):
+                key = f"{award * 1000 + map_id:032x}"
+                status, receipt = self.request("POST", "/island/progress",
+                                               {"island_id": island_id, "map": map_id}, token, key)
+                if map_id in (96, 122):
+                    self.assertEqual(status, 400)
+                else:
+                    points += award
+                    self.assertEqual(status, 200)
+                    self.assertEqual(receipt["result"]["award"], award)
+                self.assertEqual(self.service.state["users"][name]["island"]["standard_points"], points)
+
     def test_island_progress_is_idempotent_and_authoritative(self):
         owner, visitor = self.register("progress_owner"), self.register("progress_visitor")
         owner_id = self.request("GET", "/island", token=owner)[1]["id"]
@@ -883,6 +921,18 @@ class ServiceTest(unittest.TestCase):
             self.assertEqual(restarted.request("POST", path, body, login["token"],
                                                idempotency_key=key, expected_service_id=service_id), claimed)
 
+    def test_native_cash_credit_does_not_change_saved_gold(self):
+        token = self.register("cash-balance")
+        save = {"parameter": {"moneyBalance": 100}}
+        self.assertEqual(self.request("PUT", "/saves/0", {"save": save}, token)[0], 200)
+        for amount, status, balance in [(20, 201, 20), (5, 201, 25), (-3, 400, 25)]:
+            with self.subTest(amount=amount):
+                self.assertEqual(self.request("POST", "/cash/test-credit", {
+                    "amount": amount, "confirm_simulation": True,
+                }, token)[0], status)
+                self.assertEqual(self.request("GET", "/cash", token=token)[1]["balance"], balance)
+                self.assertEqual(self.request("GET", "/saves/0", token=token)[1]["save"]["data"], save)
+
     def test_rankings_battle_records_and_cash_simulation_safety(self):
         token = self.register("fighter")
         self.assertEqual(self.request("POST", "/battles/records",
@@ -1012,21 +1062,27 @@ class ServiceTest(unittest.TestCase):
     def test_battle_opponents_use_native_rank_windows(self):
         with tempfile.TemporaryDirectory() as directory:
             service = Service(Path(directory))
-            for index in range(40):
+            for index in range(110):
                 name = f"window-{index:02}"
                 service.state["users"][name] = {
                     "username": name, "profile": {"display_name": name}, "friends": [],
                     "island_id": f"010{index + 1:04d}0001",
-                    "battle": {"rating": 1000, "wins": 40 - index, "losses": 0, "team": [monster(1)]}}
-            token = service._issue_token("window-31")
-            for mode, expected in (("quick", list(range(27, 37))),
-                                   ("ranked", list(range(27, 37))),
-                                   ("challenge", list(range(2, 37)))):
-                status, payload = service.request("GET", "/api/v1/battles/opponents",
-                                                  {}, token, "mode=" + mode)
-                self.assertEqual(status, 200)
-                self.assertEqual([entry["rank"] for entry in payload["entries"]],
-                                 [rank for rank in expected if rank != 32])
+                    "battle": {"rating": 1000, "wins": 110 - index, "losses": 0, "team": [monster(1)]}}
+            # N030/N031. The server removes self after choosing the native window.
+            for mode in ("quick", "ranked", "challenge"):
+                cases = [(1, 1), (5, 1), (6, 1), (7, 2), (32, 27), (100, 95)]
+                size = 10
+                if mode == "challenge":
+                    cases = [(1, 1), (30, 1), (31, 1), (32, 2), (80, 50)]
+                    size = 35
+                for own, start in cases:
+                    with self.subTest(mode=mode, own=own):
+                        token = service._issue_token(f"window-{own - 1:02}")
+                        status, payload = service.request("GET", "/api/v1/battles/opponents",
+                                                          {}, token, "mode=" + mode)
+                        self.assertEqual(status, 200)
+                        self.assertEqual([entry["rank"] for entry in payload["entries"]],
+                                         [rank for rank in range(start, start + size) if rank != own])
 
     def test_battle_encounter_snapshot_and_idempotent_result(self):
         alice = self.register("encounter-alice")

@@ -520,6 +520,8 @@ func apply(progress: Dictionary, add_item: Callable = Callable(), emit_gain: Cal
 	if parameter.get("development") is Dictionary:
 		add_mastery_experience(parameter.development, mastery_experience,
 			preferred_mastery(progress))
+		# Battle_Win_mRun:142–170，每一格发放后清零。
+		mastery_experience.fill(0)
 	var monsters: Array = SaveData.monsters(progress)
 	for index: int in range(1, final_rows.size()):
 		var row: Dictionary = final_rows[index]

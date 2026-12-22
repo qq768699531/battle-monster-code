@@ -18,6 +18,7 @@ enum Id {
 	FLEE_PROMPT = 7,          ## 要逃跑吗?
 	FLEE_SUCCEEDED = 8,       ## 逃跑成功
 	FLEE_FAILED = 9,          ## 逃跑失败
+	CAPTURE_ESCAPED = 10,     ## 抓捕失败后目标逃走
 	NETWORK_DEFEAT_QUICK = 26,
 	NETWORK_DEFEAT_RANKED = 27,
 	NETWORK_DEFEAT_FRIENDLY = 28,

@@ -67,6 +67,12 @@ static func _build_side(catalog: GameplayData, records: Array, parameter: Dictio
 		var slot_error := _passive_slots_error(catalog, slots)
 		if not slot_error.is_empty():
 			return {"ok": false, "error": slot_error}
+		if parameter.is_empty():
+			var level: Variant = member.get("battleMastery", 1)
+			if not level is int or level < 1 or level > 99:
+				return {"ok": false, "error": "对手流派等级无效。"}
+			# 每只精灵只会读取自己的属性格，不能复用上一个成员或本方的流派。
+			temporary_progress.parameter = {"development": {"growth": [level, level, level, level, level, level]}}
 		var details := MenuModel.native_member_details(temporary_progress, catalog, index)
 		var ball: Variant = details.get("ball")
 		if not ball is Dictionary:

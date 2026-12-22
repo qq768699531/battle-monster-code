@@ -202,3 +202,82 @@ func test_warp_contact_picks_nearest_overlap_once_per_contact() -> void:
 		"被挡住但仍接触传送格时仍检查传送")
 	field.story.dispose()
 	field.free()
+
+
+## W065–067，Map_warpProc。相交距离相同时保留首条。
+func test_world_overlapping_warp_choice() -> void:
+	for px in [32, 33]:
+		var field := ContactField.new()
+		field.story = Story.new(null, Story.initial_progress(0, 2), StoryBattle)
+		field.story.map = {"id": 0, "info": {}}
+		field.hero.x = (px - 8) / 16.0
+		field.hero.y = 1.0
+		field._walk_tile = Vector2i(1, 1)
+		field._motions[7] = {"actor": field.hero, "kind": "manual"}
+		assert_false(field._follow_walk_tile(field.hero, 7))
+		field.story.map.info.warps = []
+		assert_false(field._follow_walk_tile(field.hero, 7))
+		field.story.map.info.warps = [{"tile_x": 1, "tile_y": 1}, {"tile_x": 2, "tile_y": 1}]
+		assert_true(field._follow_walk_tile(field.hero, 7))
+		await wait_process_frames(2)
+		assert_eq(field.entered, {"tile_x": 1 if px == 32 else 2, "tile_y": 1})
+		field.story.dispose()
+		field.free()
+
+
+## W077、W080，Field_Hero_mKeyPressed:18–21、Field_Basic_mKeyPressed:14–37。
+class InputField extends WarpField:
+	var objects := 0
+	var menus := 0
+	var books := 0
+	var maps := 0
+
+	func _open_world_map() -> void:
+		maps += 1
+
+	func interact_map_object() -> bool:
+		objects += 1
+		return true
+
+	func _open_menu() -> void:
+		menus += 1
+
+	func _open_book(_knowledge: Dictionary = {}) -> bool:
+		books += 1
+		return true
+
+
+func test_world_only_idle_confirmation_prefers_actor() -> void:
+	var field := InputField.new()
+	field.story = Story.new(null, Story.initial_progress(0, 2), StoryBattle)
+	field.story.map = {"info": {"map_group": 0}}
+	for action in [0, 1, 2, 3, 4]:
+		field.hero.action = action
+		field.press(KEY_ENTER)
+		field._press_field_key(TouchCode.Key.OK)
+		assert_eq([field.interactions, field.objects], [2, 0], str(action))
+	field.hero.action = 0
+	field._press_field_key(TouchCode.Key.BACK)
+	field._press_field_key(FieldRuntime.FieldKey.BOOK)
+	assert_eq([field.menus, field.books], [1, 1])
+	for group in [5, 6]:
+		field.story.map.info.map_group = group
+		field._press_field_key(FieldRuntime.FieldKey.MAP)
+		assert_eq(field.maps, 1)
+	field.story.dispose()
+	field.free()
+
+
+## W086–087。状态25、26对应进岛请求，终章同图但无访问请求。
+func test_world_airship_entry_modes() -> void:
+	for sample in [[0, false], [1, false], [3, false], [5, false], [6, false], [0, true]]:
+		var field := WarpField.new()
+		field.story = Story.new(null, Story.initial_progress(0, 2), StoryBattle)
+		field.story.map = {"id": 97, "info": {"map_group": sample[0]}}
+		field._assets = AssetCatalog
+		field._windows = Node2D.new()
+		add_child_autofree(field._windows)
+		field._visiting_island = sample[1]
+		assert_eq(field._open_warp_confirm(), sample[0] < 6 and not sample[1], str(sample))
+		field.story.dispose()
+		field.free()

@@ -198,7 +198,7 @@ static func _append_weighted_candidate(candidates: Array, pool: Array, choice: i
 			return
 
 
-static func battle_entry(story: RefCounted, contacted: Dictionary) -> RefCounted:
+static func battle_entry(story: RefCounted, contacted: Dictionary, visiting_island := false) -> RefCounted:
 	var books := AssetCatalog.wild_skill_tables as WildSkillTables
 	if books == null:
 		push_error("野怪技能表未配置或类型无效")
@@ -223,7 +223,7 @@ static func battle_entry(story: RefCounted, contacted: Dictionary) -> RefCounted
 		level = EncounterRules.resolved_world_level(encounter, int(story._player_level()))
 		if EncounterRules.is_dynamic(encounter):
 			pool = EncounterRules.dynamic_pool(catalog, encounter,
-				int(story._player_level()), story._roll)
+				int(story.map_standard_progress().level), story._roll)
 		else:
 			pool = encounter.pool
 	var count := int(story._roll(2)) + 1
@@ -299,6 +299,8 @@ static func battle_entry(story: RefCounted, contacted: Dictionary) -> RefCounted
 	while party.size() < 3:
 		party.append({})
 	var battle := Battle.new(enemies, party)
+	# Game_Ready_Battle_mRun:10–15，只有从联网入口 25、26 进入才用类型 10。
+	battle.kind = Battle.Kind.ISLAND if visiting_island else Battle.Kind.WILD
 	battle.catalog = catalog
 	battle.bind_party(story.progress, MenuModel.native_party_order(story.progress))
 	battle.allow_flee = true

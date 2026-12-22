@@ -722,6 +722,7 @@ func test_blue_mouse_slow_skill_reduces_speed_and_shows_effect() -> void:
 	battle.balls[0].hp = 10000
 	battle.balls[0].max_hp = 10000
 	battle.balls[0].stats[3] = 0
+	battle.balls[0].stats[5] = 300
 	battle.balls[0].speed = 200
 	var target_hp := int(battle.balls[0].hp)
 	var response: Dictionary = battle.act("skill", 0,
@@ -744,7 +745,7 @@ func test_blue_mouse_slow_skill_reduces_speed_and_shows_effect() -> void:
 		if slow_effect_seen:
 			break
 	assert_eq([int(battle.balls[0].speed), int(battle.balls[0].hp), slow_effect_seen],
-		[170, target_hp, true], "蓝纹鼠技能命中后减速但不造成伤害，并播放减速特效")
+		[110, target_hp, true], "蓝纹鼠技能按速度上限减速 30%，不造成伤害，并播放减速特效")
 	action.stop()
 	action.free()
 	battle.finish_deferred_action()
@@ -1035,7 +1036,7 @@ func test_legacy_suite() -> void:
 	# 顺序落进 `LABEL_5`，溢出同样觉醒。
 	var evolving := Battle.new(_battle_enemies(),
 		[Battle.make_ball(CATALOG, [49, 66, -1, 0, 0, 0, 3, 1, -1, -1], 0,
-			[[3, 1], [39, 1], [3, 1], [39, 1], [0, 0], [0, 0]]), _ball(62, 60),
+			[[3, 1], [39, 1], [3, 2], [39, 1], [0, 0], [0, 0]]), _ball(62, 60),
 			_ball(86, 62)], func(_limit: int) -> int: return 0)
 	evolving.catalog = CATALOG
 	watch_signals(evolving)
@@ -1052,7 +1053,7 @@ func test_legacy_suite() -> void:
 		before_awaken, int(grown.passives[passive_effect]), int(grown.hp), int(grown.max_hp),
 		bool(awakening.get("evolved", false))],
 		[49, ItemEffect.FeelState.AWAKENED, 0,
-			int(CATALOG.passive(3).base) * 2, int(CATALOG.passive(3).base),
+			int(CATALOG.passive(3).base) + int(CATALOG.passive(3).increment), int(CATALOG.passive(3).base),
 			int(grown.max_hp), int(grown.max_hp), true],
 		"feel 999 awakens without changing species, clears passive slots and restores HP")
 	assert_eq(grown.passive_slots, [[3, 1], [39, 1], [0, 0], [0, 0], [0, 0], [0, 0]],
@@ -1346,9 +1347,10 @@ func test_legacy_suite() -> void:
 	var slowed := Battle.new(_battle_enemies(), _battle_party(),
 		func(_limit: int) -> int: return 0)
 	var slow_hit: Dictionary = slowed._status_hit(3, 0, 39)
-	assert_true(int(slow_hit.damage) == 0 and int(slow_hit.speed_loss) == 50 and
-		int(slowed.balls[0].speed) == int(slowed.balls[0].stats[5]) - 50,
-		"the slow status takes 50 speed off the target without damage")
+	var loss := int(slowed.balls[0].stats[5]) / 2
+	assert_true(int(slow_hit.damage) == 0 and int(slow_hit.speed_loss) == loss and
+		int(slowed.balls[0].speed) == int(slowed.balls[0].stats[5]) - loss,
+		"the slow status removes half of maximum speed without damage")
 	# 状态码 35（原生 `case 0x23`）清目标的 17 个槽（毒／封印／护盾／回复／减伤），不动攻防加成槽；
 	# 36／37／49（`LABEL_21`）按预先计算的伤害／治疗池结算。
 	var purged := Battle.new(_battle_enemies(), _battle_party(),
@@ -1692,6 +1694,37 @@ func test_awakened_profile_changes_skill_targets_and_segments() -> void:
 
 ## C001 · Battle_Target_Next:3–25 → Battle_Delay_init:17 → Battle_Delay_Proc:36–44。
 ## 不带先手与免延迟，确认目标后扣 200，命中记录区分普攻和技能。
+func test_native_return_delay_on_failed_flee_and_empty_target_list() -> void:
+	for reason in ["flee", "empty", "confused"]:
+		var battle := Battle.new(_battle_enemies(), _battle_party(),
+			func(limit: int) -> int:
+				assert_gt(limit, 0)
+				return maxi(0, limit - 1))
+		for ball: Dictionary in battle.balls:
+			ball.speed = 0
+			ball.passives[63] = 0
+		battle.actor = 3
+		battle.balls[3].speed = 300
+		battle.balls[3].ai_target_group = 2
+		battle.balls[3].passives[65] = 0
+		if reason == "flee":
+			battle.balls[0].speed = 200
+			battle.allow_flee = true
+			assert_false(battle.flee().escaped)
+			assert_eq(battle.actor, 0)
+		else:
+			for i in 3:
+				battle.balls[i].hp = 0
+			if reason == "confused":
+				battle.balls[3].statuses[StatusEffect.Code.CONFUSION] = {"stacks": 1, "remaining": 3}
+			assert_true(battle.auto_action(true).is_empty())
+			battle.select_actor()
+			assert_eq(battle.result, "won")
+		assert_eq(battle.balls[3].speed, 100)
+		assert_eq(battle.balls[3].ai_target_group, 1)
+		assert_eq(battle.turns, 1)
+
+
 func test_native_attack_and_skill_start_delay_on_target_selection() -> void:
 	for action in ["attack", "skill"]:
 		var battle := Battle.new(_battle_enemies(), _battle_party(), func(limit: int) -> int: return limit - 1)
@@ -2123,3 +2156,295 @@ func test_guard_holds_the_defence_state_and_reveals_its_slot_at_once() -> void:
 	assert_true(deferred.resolve_action_step(pending.steps[0]).is_empty(),
 		"延迟防御步骤可安全通过命中结算")
 	deferred.finish_deferred_action()
+
+
+## Param_dmgPOISON:18–124，三个槽各自截断、消耗，最后合计扣血。
+func test_native_poison_tiers() -> void:
+	for sample in [[27, 50, 30, 10], [28, 60, 40, 20], [29, 70, 40, 20]]:
+		var battle := Battle.new(_battle_enemies(), _battle_party())
+		var ball: Dictionary = battle.balls[0]
+		ball.hp = 500
+		ball.statuses[sample[0]] = {"value": 100, "stacks": 1, "remaining": 3}
+		for step in range(1, 4):
+			assert_eq(battle.settle_poison(0).damage, sample[step])
+			assert_eq(ball.statuses.get(sample[0], {}).get("remaining", 0), 3 - step)
+		assert_true(ball.statuses.is_empty())
+		ball.statuses[sample[0]] = {"value": 100, "stacks": 1, "remaining": -3}
+		assert_eq(battle.settle_poison(0).damage, sample[1])
+		assert_eq(ball.statuses[sample[0]].remaining, -2)
+
+
+func test_native_poison_accumulation() -> void:
+	var battle := Battle.new(_battle_enemies(), _battle_party())
+	var ball: Dictionary = battle.balls[0]
+	ball.hp = 100
+	for code in [27, 28, 29]:
+		ball.statuses[code] = {"value": 19, "stacks": 1, "remaining": 1}
+	assert_eq(battle.settle_poison(0).damage, 7)
+	assert_eq(ball.hp, 93)
+	assert_true(ball.statuses.is_empty())
+	ball.statuses[27] = {"value": 19, "stacks": 2, "remaining": 1}
+	assert_eq(battle.settle_poison(0).damage, 3)
+	assert_eq(ball.hp, 90)
+	assert_true(ball.statuses.is_empty())
+	assert_eq(battle.settle_poison(0).damage, 0)
+	battle.balls[0] = {}
+	assert_eq(battle.settle_poison(0).damage, 0)
+
+
+func test_native_lethal_poison_only_penalizes_first_death() -> void:
+	var battle := Battle.new(_battle_enemies(), _battle_party())
+	var ball: Dictionary = battle.balls[3]
+	ball.hp = 10
+	ball.feel = 100
+	for base in [100, 10]:
+		ball.statuses[27] = {"value": base, "stacks": 1, "remaining": 1}
+		assert_eq(battle.settle_poison(3).damage, base / 10)
+		assert_eq(ball.hp, 0)
+		assert_eq(ball.feel, 80)
+
+
+## Param_atkIsRUNAWAY:13–56，比较敌方最高等级，逐只累计逃跑被动。
+func test_native_flee_thresholds() -> void:
+	for sample in [[4, 70], [-3, 50], [3, 50], [-7, 30], [-4, 30], [-8, 10], [0, 75]]:
+		for roll in [sample[1] - 1, sample[1]]:
+			var random := func(limit: int) -> int: return roll % limit
+			var battle := Battle.new([_ball(93, 1), _ball(99, 20), _ball(13, 2)], _battle_party(), random)
+			battle.actor = 3
+			battle.allow_flee = true
+			battle.hero_level = 20 + sample[0]
+			var events := []
+			battle.passive_activated.connect(func(owner: int, effect: int): events.append([owner, effect]))
+			for i in [3, 4, 5]:
+				battle.balls[i].passives[63] = 0
+			if sample[0] == 0:
+				battle.balls[3].passives[63] = 10
+				battle.balls[4].passives[63] = 15
+			var outcome := battle.flee()
+			assert_eq(outcome.escaped, roll < sample[1])
+			assert_eq(battle.result == "escaped", roll < sample[1])
+			if sample[0] == 0:
+				assert_eq(events, [[3, 63], [4, 63]])
+
+
+## Battle_Capture_Action_IsCapture:33–128。先判定能力，再取整到百分比，最终严格小于千分阈值。
+func test_native_capture_ability_breakpoints() -> void:
+	for ability in [0, 1, 30, 31]:
+		for roll in [9, 10, 19, 20]:
+			var rating := Battle.capture_rating({"grade": 2, "attribute": 0}, {}, roll, ability, 1, 1)
+			var expected := 20
+			if ability == 31 and roll < 20:
+				expected = 24
+			elif roll < 10:
+				expected = 23
+			assert_eq(rating, expected)
+
+
+func test_native_capture_grade_and_level() -> void:
+	for grade in 6:
+		_check_capture_threshold([600, 500, 200, 0, -230, -250][grade], grade)
+	for sample in [[39, 200], [40, 210], [79, 210], [80, 220]]:
+		_check_capture_threshold(sample[1], 2, sample[0])
+
+
+func test_native_capture_attributes_and_health() -> void:
+	for sample in [[91, 200], [90, 230], [81, 230], [80, 260], [10, 470], [1, 470]]:
+		_check_capture_threshold(sample[1], 2, 1, sample[0])
+	_check_capture_threshold(340, 2, 1, 90, 5, 1)
+	_check_capture_threshold(230, 2, 1, 90, 5, 2)
+	_check_capture_threshold(220, 2, 1, 100, 5, 0, false, 0, [210])
+	_check_capture_threshold(200, 2, 1, 100, 5, 0, false, 1, [210])
+
+
+func test_native_capture_special_ball_before_awakening() -> void:
+	_check_capture_threshold(440, 2, 1, 100, 7, 6)
+	_check_capture_threshold(560, 2, 1, 100, 7, 7)
+	_check_capture_threshold(50, 2, 1, 100, 7, 6, true)
+
+
+func _check_capture_threshold(threshold: int, grade: int, level := 1, hp := 100,
+		kind := 5, index := 0, awakened := false, preferred := 1, rolls := []) -> void:
+	if rolls.is_empty():
+		rolls = [threshold - 1, threshold] if threshold > 0 else [0]
+	for roll in rolls:
+		var random := func(limit: int) -> int: return roll if limit == 1000 else limit - 1
+		var battle := Battle.new(_battle_enemies(), _battle_party(), random)
+		battle.actor = 3
+		battle.allow_flee = true
+		battle.standard_level = level
+		battle.preferred_mastery = preferred
+		var target: Dictionary = battle.balls[0]
+		target.grade = grade
+		target.attribute = 0
+		target.hp = hp
+		target.max_hp = 100
+		target.feel_state = 3 if awakened else 0
+		var stock := [2]
+		var consume := func(id: int, count: int) -> bool:
+			stock[0] -= count
+			return id == kind * 1000 + index
+		var result := battle.capture({"id": kind * 1000 + index, "type": kind, "index": index}, 0, consume)
+		assert_eq(result.rating * 10, threshold)
+		assert_eq(result.caught, roll < threshold)
+		assert_eq(stock[0], 1)
+
+
+## Battle_Target_Next:8–10 与 Battle_Menu_Auto:8–76。
+func test_native_guard_delay() -> void:
+	var battle := Battle.new(_battle_enemies(), _battle_party())
+	battle.actor = 3
+	battle.balls[3].speed = 250
+	var action := battle.act("guard", 0, {}, {}, true)
+	assert_true(action.ok)
+	assert_true(action.steps[0].statuses.has(StatusEffect.Code.DEFENCE))
+	assert_eq(battle.balls[3].speed, 50)
+
+
+func test_native_removed_actor_waits() -> void:
+	var battle := Battle.new(_battle_enemies(), _battle_party())
+	battle.actor = 1
+	battle.balls[1] = {}
+	assert_true(battle.auto_action().is_empty())
+
+
+func test_native_enemy_choice_precedence() -> void:
+	for roll in [0, 1]:
+		var battle := Battle.new(_battle_enemies(), _battle_party(),
+			func(limit: int) -> int: return roll % limit)
+		battle.actor = 0
+		var ball: Dictionary = battle.balls[0]
+		ball.sp = 10
+		ball.ai_target_group = 0
+		assert_eq(battle.auto_action().action, ["attack", "skill"][roll])
+		ball.ai_target_group = 1
+		assert_eq(battle.auto_action().action, "attack")
+		ball.ai_target_group = 0
+		ball.sp = 0
+		assert_eq(battle.auto_action().action, "attack")
+		ball.sp = 10
+		ball.statuses[StatusEffect.Code.SEAL] = {"remaining": 3}
+		assert_eq(battle.auto_action().action, "attack")
+		ball.statuses.clear()
+		ball.statuses[StatusEffect.Code.CONFUSION] = {"remaining": 3}
+		assert_eq(battle.auto_action().action, ["attack", "guard"][roll])
+		ball.statuses[StatusEffect.Code.CHARM] = {"remaining": 3}
+		assert_eq(battle.auto_action().action, ["attack", "skill"][roll])
+
+
+func test_native_forced_party_attack() -> void:
+	var battle := Battle.new(_battle_enemies(), _battle_party(), func(limit: int) -> int: return limit - 1)
+	for slot in [3, 4, 5]:
+		battle.actor = slot
+		battle.balls[slot].sp = 10
+		assert_eq(battle.auto_action(true).action, "attack")
+		battle.balls[slot].priority = 100
+		battle.balls[slot].designated_target = 1
+		assert_true(battle.forced_auto())
+		assert_eq(battle.auto_action(true).action, "attack")
+
+
+func test_native_opening_probability() -> void:
+	for roll in [29, 30]:
+		var enemies := _battle_enemies()
+		var party := _battle_party()
+		for ball in enemies + party:
+			ball.passives[59] = 0
+		party[1].passives[59] = 30
+		var battle := Battle.new(enemies, party, func(limit: int) -> int: return roll % limit)
+		assert_eq(battle.balls[4].priority, 100 if roll == 29 else 0)
+		if roll == 29:
+			assert_true(battle.balls[4].designated_target in [0, 1, 2])
+
+
+## Param_passiveSet:11–65 逐槽赋值。零级槽跳过，后置的有效槽覆盖相同效果。
+func test_native_passive_level_per_slot() -> void:
+	var data := Fixtures.battle_catalog()
+	data.passives.append(Fixtures.passive({"id": 8, "effect": 2, "base": 7, "increment": 3}))
+	for slot in 6:
+		for level in [0, 1, 3]:
+			var slots := [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]
+			slots[slot] = [8, level]
+			var ball := Battle.make_ball(data, [49, 10, -1, 0, 0, 0, 0, 0, -1, -1], 0, slots)
+			assert_eq(ball.passives[2], {0: 0, 1: 7, 3: 13}[level])
+
+
+func test_native_passive_duplicate_effect() -> void:
+	var data := Fixtures.battle_catalog()
+	data.passives.append(Fixtures.passive({"id": 8, "effect": 2, "base": 7, "increment": 3}))
+	for level in [1, 0]:
+		var slots := [[8, 3], [0, 0], [0, 0], [0, 0], [0, 0], [8, level]]
+		var ball := Battle.make_ball(data, [49, 10, -1, 0, 0, 0, 0, 0, -1, -1], 0, slots)
+		assert_eq(ball.passives[2], 7 if level == 1 else 13)
+
+
+func test_native_effective_stats_with_nickname() -> void:
+	for index in 4:
+		var ball := _ball(49, 10)
+		ball.stats[index] = 101
+		ball.nickname = index + 1
+		ball.percentages[index] = index % 2
+		assert_eq(Battle.effective_stat(ball, index), 106 if index % 2 == 0 else 108)
+
+
+func test_native_defeat_full_revival() -> void:
+	var battle := Battle.new(_battle_enemies(), _battle_party())
+	for ball in battle.balls.slice(3):
+		ball.max_hp = 100
+		ball.max_sp = 100
+		ball.stats[5] = 100
+		ball.hp = 0
+		ball.sp = 1
+		ball.speed = 1
+		ball.ai_target_group = 1
+	battle.select_actor()
+	assert_eq(battle.result, "lost")
+	assert_true(battle.revive())
+	for ball in battle.balls.slice(3):
+		assert_eq([ball.hp, ball.sp, ball.speed, ball.ai_target_group], [100, 100, 100, 0])
+
+
+## Battle_Capture_Action_mRun:100–129。判断失败后按品级和该目标累计失败次数再判逃走。
+func test_native_capture_failure_escape() -> void:
+	for sample in [[29, true], [30, false]]:
+		var battle := Battle.new(_battle_enemies(), _battle_party(),
+			func(limit: int) -> int: return sample[0] if limit == 100 else limit - 1)
+		battle.allow_flee = true
+		battle.balls[0].grade = 5
+		battle.actor = 3
+		var answer := battle.capture({"id": 5000, "type": 5, "index": 0}, 0,
+			func(_id: int, _amount: int) -> bool: return true)
+		assert_false(answer.caught)
+		assert_eq(battle.balls[0].is_empty(), sample[1])
+		assert_false(battle.is_captured(0))
+		assert_eq(battle.settlement_enemy(0).species, 93)
+		if not sample[1]:
+			assert_eq(battle.balls[0].get("capture_failures", 0), 1)
+
+
+func test_native_capture_failure_saturation() -> void:
+	var battle := Battle.new(_battle_enemies(), _battle_party(), func(limit: int) -> int: return limit - 1)
+	battle.allow_flee = true
+	battle.balls[0].grade = 5
+	for attempt in [1, 2, 3]:
+		battle.actor = 3
+		var answer := battle.capture({"id": 5000, "type": 5, "index": 0}, 0,
+			func(_id: int, _amount: int) -> bool: return true)
+		assert_false(answer.caught)
+		assert_eq(battle.balls[0].is_empty(), attempt == 3)
+		assert_false(battle.is_captured(0))
+
+
+func test_native_ally_skill_skips_accuracy_roll() -> void:
+	var rolls := []
+	var battle := Battle.new(_battle_enemies(), _battle_party(), func(limit: int) -> int:
+		if limit == 1000:
+			rolls.append(999)
+		return limit - 1)
+	battle.actor = 3
+	battle.balls[3].species = 32
+	battle.balls[3].level = 10
+	battle.balls[4].level = 40
+	var response := battle.act("skill", 4, {32: {AniAction.Clip.SKILL: 20}})
+	assert_true(response.ok)
+	assert_true(battle.balls[4].statuses.has(12))
+	assert_true(rolls.is_empty())

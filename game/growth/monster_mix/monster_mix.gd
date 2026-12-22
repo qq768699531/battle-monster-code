@@ -126,3 +126,73 @@ static func _scan(catalog: GameplayData, target_group: int, target_grade: int,
 			secondary_count += 1
 	return {"candidates": candidates, "family_count": family_count,
 		"total": primary_position + secondary_position}
+
+
+## `Ball_stdSet(&r0_, v15, r2_0, -1, brain, feel, v51, 0, 0, -1, nickname)` 的记录映射：
+## 等级／brain／feel 取两只的平均，觉醒只有两只都觉醒才置 1，昵称按原生取一只或随机掷。
+static func child_record(species: int, primary: Dictionary, secondary: Dictionary, roll: Callable) -> Dictionary:
+	var level := (int(primary.get("level", 0)) + int(secondary.get("level", 0))) / 2
+	var brain := (int(primary.get("brainCurrent", 0)) + int(secondary.get("brainCurrent", 0))) / 2
+	var feel := (int(primary.get("feel", 0)) + int(secondary.get("feel", 0))) / 2
+	var awakened := BattleModel.record_awakened(primary) and BattleModel.record_awakened(secondary)
+	return {"species": species, "level": level,
+		"nativeArguments": [species, level, int(awakened), -1, 0],
+		"nickname": _child_nickname(primary, secondary, roll), "experience": 0,
+		"feel": feel, "food": ItemEffect.FOOD_MAX,
+		"brainCurrent": brain, "brainLimit": BattleModel.BRAIN_LIMIT}
+
+
+## `_Proc` 第 79–115 行：两只都有昵称时 `rand() % 2` 取一只，否则取非 0 的那只；
+## 都没有时按 `Ball_stdSet` 的缺省规则掷一次（`BattleModel.roll_nickname`，`EFC_mainGetRAND() % 7`）。
+static func _child_nickname(primary: Dictionary, secondary: Dictionary, roll: Callable) -> int:
+	var first := int(primary.get("nickname", -1))
+	var second := int(secondary.get("nickname", -1))
+	if first > 0 and second > 0:
+		if roll.call(2) == 0:
+			return first
+		return second
+	if first > 0:
+		return first
+	if second > 0:
+		return second
+	return BattleModel.roll_nickname(roll)
+
+
+## Game_Monster_Mix_Proc:122–181、662–663 先扫主位再扫副位。
+## Game_Monster_Mix_Passive_Proc:14–74 对相同效果只保留更强的技能，
+## _Sort:22–30 按品级、等级降序，完全相同的保留先遇到的槽。
+static func inherited_passives(catalog: GameplayData, primary: Dictionary, secondary: Dictionary) -> Array:
+	var best: Array[Dictionary] = []
+	for parent: Dictionary in [primary, secondary]:
+		for slot: Array in BattleModel.member_passive_slots(parent):
+			var level := int(slot[1])
+			if level <= 0:
+				continue
+			var id := int(slot[0])
+			var passive := catalog.passive(id)
+			var book := catalog.item(ItemKind.id_of(ItemKind.Kind.SKILL_BOOK, id))
+			if passive == null or book == null:
+				push_error("合成亲代被动技能资料缺失：%d" % id)
+				return []
+			var entry := {"slot": slot, "effect": passive.effect, "grade": book.grade_index, "level": level}
+			var index := best.find_custom(func(other: Dictionary) -> bool: return other.effect == passive.effect)
+			if index < 0 and best.size() == 2:
+				index = 1
+			if index < 0:
+				best.append(entry)
+			elif _stronger(entry, best[index]):
+				best[index] = entry
+			if best.size() == 2 and _stronger(best[1], best[0]):
+				best.reverse()
+	var slots: Array = []
+	for entry: Dictionary in best:
+		slots.append(entry.slot)
+	while slots.size() < ItemEffect.PASSIVE_SLOT_COUNT:
+		slots.append([0, 0])
+	return slots
+
+
+static func _stronger(left: Dictionary, right: Dictionary) -> bool:
+	if left.grade != right.grade:
+		return left.grade > right.grade
+	return left.level > right.level

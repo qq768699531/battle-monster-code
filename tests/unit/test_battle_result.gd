@@ -320,12 +320,15 @@ func test_network_defeat_uses_native_message_and_finishes_after_confirmation() -
 class WildDefeatView extends FixtureBattleView:
 	var resumed := false
 
+	func _next() -> void:
+		phase = "command"
+
 	func _state_25() -> void:
 		resumed = true
 		phase = "position"
 
 
-func _wild_defeat_view() -> WildDefeatView:
+func _wild_defeat_view(roll := 0) -> WildDefeatView:
 	var view := WildDefeatView.new()
 	var window := DefeatWindow.new()
 	window.name = "Defeat"
@@ -342,7 +345,7 @@ func _wild_defeat_view() -> WildDefeatView:
 	var catalog: GameplayData = Fixtures.battle_catalog()
 	var enemy := Battle.make_ball(catalog, [93, 41, -1, 0, 0, 0, 0, 0, -1, -1], 0)
 	var party := Battle.make_ball(catalog, [49, 66, -1, 0, 0, 0, 0, 0, -1, -1], 0)
-	view.battle = Battle.new([enemy, {}, {}], [party, {}, {}], func(_limit: int) -> int: return 0)
+	view.battle = Battle.new([enemy, {}, {}], [party, {}, {}], func(limit: int) -> int: return roll % limit)
 	view.battle.allow_flee = true
 	view.battle.balls[3].hp = 0
 	view.battle.balls[3].sp = 0
@@ -631,3 +634,90 @@ func test_drop_list_scrolls_with_up_down() -> void:
 	assert_eq(int(result.scroll), 0, "顶部夹住")
 	result.handle_key("ArrowUp")
 	assert_eq(int(result.scroll), 0, "到顶后不越界")
+
+
+## Battle_Run_mRun:12–38。选择、关闭和确认分开，只有结果窗关闭后才允许退出。
+func test_native_flee_routes() -> void:
+	for choice in ["cancel", "success", "failure"]:
+		var view := _wild_defeat_view(99 if choice == "failure" else 0)
+		var window := DefeatWindow.new()
+		window.name = "Flee"
+		view.add_child(window)
+		view.battle.revive()
+		view.battle.actor = 3
+		view.phase = "flee"
+		var outcomes := []
+		view.completed.connect(func(outcome: Dictionary): outcomes.append(outcome.result))
+		view._flee_chosen(choice != "cancel")
+		view._flee_transition_finished(false)
+		assert_true(outcomes.is_empty())
+		if choice == "cancel":
+			assert_eq(view.phase, "command")
+			assert_eq(view.battle.turns, 0)
+		else:
+			assert_eq(window.message, "8 " if choice == "success" else "9 ")
+			view._flee_confirmed()
+			assert_true(outcomes.is_empty())
+			view._flee_transition_finished(false)
+			if choice == "success":
+				assert_eq(outcomes, ["escaped"])
+			else:
+				assert_true(outcomes.is_empty())
+				assert_eq(view.phase, "position")
+		view.free()
+
+
+class InfoRequest extends Control:
+	var species := -1
+
+	func open_monster(ball: Dictionary, _presentation: Variant) -> void:
+		species = ball.species
+
+
+func test_native_info_skips_delay() -> void:
+	var view := _wild_defeat_view()
+	view.battle.revive()
+	view.battle.actor = 3
+	view.battle.balls[3].speed = 250
+	var info := InfoRequest.new()
+	info.name = "Info"
+	view.add_child(info)
+	view.selected_action = "info"
+	view.target = 0
+	view.phase = "target_exit"
+	view._target_accepted(0)
+	assert_eq(view.phase, "info")
+	assert_eq(info.species, 93)
+	assert_eq(view.battle.balls[3].speed, 250)
+	assert_eq(view.battle.turns, 0)
+	view.free()
+
+
+func test_native_defeat_confirmation() -> void:
+	for decision in ["exit", "revive"]:
+		var view := _wild_defeat_view()
+		view._progress = {"parameter": {"moneyBalance": 0}, "inventory": {}}
+		var outcomes := []
+		view.completed.connect(func(outcome: Dictionary): outcomes.append(outcome.result))
+		view._open_defeat()
+		view._defeat_transition_finished(true)
+		assert_true(outcomes.is_empty())
+		assert_false(view.resumed)
+		if decision == "exit":
+			view._defeat_chosen(false)
+			view._defeat_transition_finished(true)
+			assert_true(outcomes.is_empty())
+			view._defeat_chosen(true)
+		else:
+			view._defeat_chosen(true)
+			assert_false(view.resumed)
+			view._defeat_confirmed()
+		assert_true(outcomes.is_empty())
+		view._defeat_transition_finished(false)
+		if decision == "exit":
+			assert_eq(outcomes, ["lost"])
+			assert_false(view.resumed)
+		else:
+			assert_eq(view.phase, "position")
+			assert_true(outcomes.is_empty())
+		view.free()

@@ -348,6 +348,25 @@ func test_network_purchase_checks_event_item_goal() -> void:
 
 ## 原生 `Menu_Network_mKeyPressed` 组 1 的 −5：先开付款确认窗（光标停在「否」），
 ## 选「是」才交给宿主入包，随后换「购买完毕」的确定页。
+func test_native_cash_cancel_keeps_selection_without_granting_items() -> void:
+	var host := FakeHost.new()
+	add_child_autofree(host)
+	var screen: Control = NetworkScene.instantiate()
+	host.add_child(screen)
+	host.selected_network_index = 1
+	screen._confirm()
+	var confirm: Box = screen.get_node("Confirm")
+	assert_true(confirm.visible)
+	assert_eq(confirm.selection(), 1)
+	confirm.window.advance_transition(1.0)
+	confirm.accept()
+	confirm.window.advance_transition(1.0)
+	await get_tree().process_frame
+	assert_true(host.bought.is_empty())
+	assert_eq(host.selected_network_index, 1)
+	assert_true(host.network_navigation_open)
+
+
 func test_screen_confirm_opens_payment_then_buys() -> void:
 	var host := FakeHost.new()
 	add_child_autofree(host)

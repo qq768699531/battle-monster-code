@@ -5,6 +5,7 @@ class_name BattleModel
 
 signal evolution_requested(species: int, nickname: int)
 signal passive_activated(owner: int, effect: int)
+signal capture_save_requested
 
 const Passives = preload("res://game/battle/combat/passives/passives.gd")
 const BattleActionProfile = preload("res://game/battle/combat/battle_action_profile/battle_action_profile.gd")
@@ -14,8 +15,9 @@ const MemberState = preload("res://game/monsters/battle_member_state/battle_memb
 
 ## BattleData 的战斗类型，公会与联网战胜利后由 Battle_Win_mRun 回满队伍。
 enum Kind {
-	STANDARD = 0, GUILD = 3, GUILD_EVENT = 4,
+	STANDARD = 0, WILD = 2, GUILD = 3, GUILD_EVENT = 4,
 	QUICK = 5, RANKED = 6, FRIENDLY = 7, CHALLENGE = 8, REMATCH = 9,
+	ISLAND = 10,
 }
 
 ## 战斗里真正会被读到的被动效果编号。原生把效果号当 `extended_state + 468 + 编号` 的字节下标
@@ -82,7 +84,7 @@ const INFLICT_PASSIVES := [[25, 27, 48], [26, 38, 49], [27, 9, 50], [28, 7, 53],
 ##   才连状态一起跳过，池子 > 0 也只附状态、不扣血。
 ##   两支的其余副作用只有 `Param_atkPASSIVE(受方, 0, 46／52)` 的「被动发动」提示（纯显示）。
 const MODELED_STATUS := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18,
-	19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 35, 38, 39, 40]
+	19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 35, 38, 39, 40]
 ## 技能码 1 的受方反弹被动：`Param_dmg2SKILL` 的 `case 1` 掷受方 `ext[514]`（`0x7a23e`）。
 const REFLECT_SKILL_1_PASSIVE := 46
 ## 技能码 6 的受方反弹被动：同函数的 `case 6` 掷受方 `ext[520]`（`0x7a360`）。
@@ -116,11 +118,10 @@ const FLIP_DIRECTION := 49
 ## `Param_dmgPOISON` 的等级 → 百分比表（行 = 三段槽 27／28／29，列 = |槽 id| 1／2／3）：
 ## 第一段 10／30／50、第二段 20／40／60、第三段 20／40／70。
 const POISON_PERCENT := [[10, 30, 50], [20, 40, 60], [20, 40, 70]]
-## `Param_def1ACTIVE`／`Param_def2ACTIVE` 里「按 |槽 id| 查表」的两张 rodata：
-## 槽 18／19／20 是**加受伤**（`0x643F4C00` → 0／76／63／100%），槽 24／25／26 是**减受伤**
-## （`0x1E140100`／`0x28210200`／`0x322A0400` → 0／1／20／30、0／2／33／40、0／4／42／50%）。
-const TAKEN_UP_TABLE := [0, 76, 63, 100]
-const TAKEN_DOWN_TABLE := [[0, 1, 20, 30], [0, 2, 33, 40], [0, 4, 42, 50]]
+## Param_def1ACTIVE:21–62／Param_def2ACTIVE:30–71，按小端字节取防御增减百分比。
+## 槽 18–20 用 0x643C1E00，槽 24–26 分别用 0x1E140A00、0x281E1400、0x32281E00。
+const TAKEN_UP_TABLE := [0, 30, 60, 100]
+const TAKEN_DOWN_TABLE := [[0, 10, 20, 30], [0, 20, 30, 40], [0, 30, 40, 50]]
 ## `Param_dmgFREEZE`：正伤害池会清掉槽 2–5 和护盾 9–11；槽 2–5 按层数增加伤害池。
 ## 防御槽 33 无论伤害池是否为零都清除。
 const FROZEN_SLOTS := [2, 3, 4, 5, 9, 10, 11]
@@ -212,6 +213,9 @@ var balls: Array[Dictionary] = []
 var opening_passive_owner: int = NO_TARGET
 ## 捕获从在场槽移到这里，保留原体力供结算；只有阵亡者留在场上显示墓碑。
 var _captured_enemies: Dictionary[int, Dictionary] = {}
+var _capture_save_pending := false
+## 逃走与捕获都只移除战场对象，Battle_Win_SetResult 仍读取原敌人记录。
+var _escaped_enemies: Dictionary[int, Dictionary] = {}
 var actor := -1
 var result: Variant = null
 var turns := 0
@@ -272,7 +276,7 @@ static func passive_slot_table(args: Array, slots: Array) -> Array:
 	return table
 
 
-## `Param_passiveSet`：把 0–5 槽重算成 66 项效果表，只算等级 > 0 的槽，同效果累加。
+## `Param_passiveSet`：把 0–5 槽重算成 66 项效果表，同效果取最后一个等级 > 0 的槽。
 static func make_ball(catalog: GameplayData, args: Array, nickname: int,
 		passive_slots: Array = [], parameter: Dictionary = {}) -> Dictionary:
 	# 原生对 `nickname_code` 是「照存 + 消费方回落」（`Ball_stdNickAbils` 越界取第 0 行、
@@ -349,9 +353,8 @@ static func make_ball(catalog: GameplayData, args: Array, nickname: int,
 
 	var hp_base := stats[4] + 30 + int(nickname_values[4]) * int(stats[4] / 20)
 	var max_hp := hp_base + int((hp_base * hp_percent + 99) / 100)
-	var max_sp: int = passives[22] + 5
-	if awakening == 3:
-		max_sp += 10
+	# Ball_stdSPS:5–8 觉醒时基础 SP 从 5 变为 10。
+	var max_sp: int = passives[22] + (10 if awakening == 3 else 5)
 	var feel_state := ItemEffect.FeelState.NORMAL
 	if awakened == 1:
 		feel_state = ItemEffect.FeelState.AWAKENED
@@ -408,6 +411,8 @@ func is_captured(index: int) -> bool:
 func settlement_enemy(index: int) -> Dictionary:
 	if is_captured(index):
 		return _captured_enemies[index]
+	if _escaped_enemies.has(index):
+		return _escaped_enemies[index]
 	return balls[index]
 
 
@@ -415,7 +420,10 @@ func bind_party(progress: Dictionary, order: Array) -> void:
 	if not unavailable.is_empty():
 		return
 	for slot in order.size():
-		MemberState.bind(balls[slot + ENEMY_SLOTS], progress.monsters[int(order[slot])])
+		# Battle_Capture_Sort:7–16，某个位置没有战斗对象时仍保留后续位置的原始下标。
+		var index := slot + ENEMY_SLOTS
+		if index < balls.size() and not balls[index].is_empty():
+			MemberState.bind(balls[index], progress.monsters[int(order[slot])])
 
 
 ## 胜利时先写回当前 HP／SP，公会与联网战由结算按最终上限回满。允许败北的流程可直接回满。
@@ -502,10 +510,23 @@ func use_item(item: Dictionary, target: int) -> Dictionary:
 	var slots: Array = ball.passive_slots.duplicate(true)
 	var feel_passive := int(ball.passives[ItemEffect.FEEL_PASSIVE]) > 0
 	var response: Dictionary = ItemEffect.apply(ball, item, _awaken, {"catalog": catalog})
+	if response.get("ok", false) and item_starts_action(int(response.get("code", -1))):
+		# Battle_Target_mKeyPressed:94 的类型 1 复活只清除技能目标组。
+		if response.code == ItemEffect.Code.REVIVED:
+			ball.ai_target_group = AiTargetGroup.NONE
+		# Battle_Target_Next:15–17，进入 ITEM2 时消耗使用者的行动。
+		if int(balls[actor].priority) == 0:
+			_tick_statuses(actor, 5)
+		_delay(balls[actor])
 	if bool(response.get("ok", false)) and feel_passive and \
 			int(response.get("code", -1)) in [ItemEffect.Code.FEEL_GOOD, ItemEffect.Code.FEEL_BAD]:
 		response["passive_slots_before"] = slots
 	return response
+
+
+static func item_starts_action(code: int) -> bool:
+	return code in [ItemEffect.Code.HP, ItemEffect.Code.SP, ItemEffect.Code.BOTH, ItemEffect.Code.REVIVED,
+		ItemEffect.Code.CURED, ItemEffect.Code.FEEL_GOOD, ItemEffect.Code.FEEL_BAD, ItemEffect.Code.FOOD_RESTORED]
 
 
 ## 只在实际战斗觉醒时发事件；菜单预演也调用 awaken_ball，但不能由预演入队。
@@ -738,10 +759,16 @@ func forced_auto() -> bool:
 ## 原生 `Battle_Menu_Auto`：诱惑优先随机技能／普攻；否则混乱随机防御／普攻，
 ## 玩家 AUTO 或立即行动直接普攻，敌方按技能条件随机选招。
 func auto_action(player_controlled := false) -> Dictionary:
+	# Battle_Menu_Auto:8–10，行动者可能已在指令轮盘入场期间离场。
+	if actor < 0 or actor >= balls.size() or balls[actor].is_empty():
+		return {}
 	var ball: Dictionary = balls[actor]
 	var charmed: bool = ball.statuses.has(StatusEffect.Code.CHARM)
 	if not charmed and ball.statuses.has(StatusEffect.Code.CONFUSION):
 		var confused_targets := action_targets("attack")
+		if confused_targets.is_empty():
+			skip_missing_target()
+			return {}
 		var confused_action := "attack"
 		if _roll(2) != 0:
 			confused_action = "guard"
@@ -754,10 +781,20 @@ func auto_action(player_controlled := false) -> Dictionary:
 	if may_cast and _roll(2) != 0:
 		action = "skill"
 	var candidates := action_targets(action)
+	if candidates.is_empty():
+		skip_missing_target()
+		return {}
 	return {
 		"action": action,
 		"target": candidates[_roll(candidates.size())],
 	}
+
+
+## Battle_Target_init:234–237，候选全部离场时动作码 9 直接回位。
+## 调用方与行动者已离场的路径共用 select_actor，不能再从空表抽取。
+func skip_missing_target() -> void:
+	_delay(balls[actor])
+	turns += 1
 
 
 func _strength(attacker: Dictionary, defender: Dictionary) -> int:
@@ -773,7 +810,8 @@ func _strength(attacker: Dictionary, defender: Dictionary) -> int:
 ## 原生按 `|id|` 直接索引 rodata 表，这里夹到 `0..3`（表长 4），避免异常 id 越界。
 static func _slot_count(ball: Dictionary, code: int) -> int:
 	var statuses: Dictionary = ball.get("statuses", {})
-	if statuses.has(code):
+	# Param_atk1ACTIVE、Param_atk2ACTIVE 先检查强度非零，残留层数不能单独生效。
+	if statuses.has(code) and int(statuses[code].get("remaining", 1)) != 0:
 		return int(statuses[code].stacks)
 	return 0
 
@@ -813,8 +851,8 @@ func _active_attack(ball: Dictionary, skill: bool) -> int:
 
 
 ## `Param_def1ACTIVE`／`Param_def2ACTIVE`：防御力百分比（普攻与技能读同一批槽）。
-## 槽 9／10／11 每层 `−50／−60／−70`，18／19／20 按 `|id|` 查 `TAKEN_UP_TABLE` 加受伤，
-## 24／25／26 按 `|id|` 查 `TAKEN_DOWN_TABLE` 减受伤，30／31／32 每层 `−50／−60／−70`，
+## 槽 9／10／11 每层 `−50／−60／−70`，18／19／20 按 `|id|` 查 `TAKEN_UP_TABLE` 加防御，
+## 24／25／26 按 `|id|` 查 `TAKEN_DOWN_TABLE` 减防御，30／31／32 每层 `−50／−60／−70`，
 ## 槽 33（防御）每层 `+100`。
 func _active_defense(ball: Dictionary) -> int:
 	var percent := 100 - 50 * _slot_count(ball, 9) - 60 * _slot_count(ball, 10) - \
@@ -1157,7 +1195,10 @@ func _passive_status(attacker_index: int, target_index: int, damage: int,
 
 ## 原生 `Param_dmgNUMBER`：扣血后 HP 归零、且原来非 0 时 `Ball_stdFeel(ball, -20)`。
 ## 同一函数还带一个「对战类型 − 4 > 5」的闸（联网／公会战不扣心情），本工程没有那些类型。
-static func _feel_on_death(ball: Dictionary, previous_hp: int) -> void:
+func _feel_on_death(ball: Dictionary, previous_hp: int) -> void:
+	# Param_dmgNUMBER:20，类型 4–9 的战斗不扣阵亡心情。
+	if kind >= Kind.GUILD_EVENT and kind <= Kind.REMATCH:
+		return
 	if previous_hp > 0 and int(MemberState.value(ball, "hp")) == 0:
 		MemberState.set_value(ball, "feel", maxi(0, int(MemberState.value(ball, "feel", 0)) - 20))
 
@@ -1179,8 +1220,11 @@ static func _apply_slot(ball: Dictionary, code: int, id: int, value := 0) -> voi
 
 func _status_hit(attacker_index: int, target_index: int, code: int, poison_power := -1) -> Dictionary:
 	if SLOW_CODES.has(code):
-		var slow: int = SLOW_VALUES[SLOW_CODES.find(code)]
-		balls[target_index].speed = maxi(0, int(balls[target_index].speed) - slow)
+		# Ball_stdSPEED:13 按速度上限的百分比扣减，展示层只回放实际减少量。
+		var target: Dictionary = balls[target_index]
+		var percent: int = SLOW_VALUES[SLOW_CODES.find(code)]
+		var slow := mini(int(target.speed), int(target.stats[5]) * percent / 100)
+		target.speed -= slow
 		return {"target": target_index, "damage": 0, "critical": false, "speed_loss": slow,
 			"status": code, "statuses": balls[target_index].statuses.duplicate(true)}
 	if code == CLEAR_STATUS:
@@ -1192,7 +1236,7 @@ func _status_hit(attacker_index: int, target_index: int, code: int, poison_power
 	var ball: Dictionary = balls[receiver]
 	# 友方增益 12–17 固定 id 1，18–20 固定 id 3；其他状态按相性取档。
 	var status_id := -3
-	if code >= 12 and code <= 17:
+	if (code >= 12 and code <= 17) or code == StatusEffect.Code.DEFENCE:
 		status_id = 1
 	elif code >= 18 and code <= 20:
 		status_id = 3
@@ -1499,6 +1543,8 @@ func flee() -> Dictionary:
 ## 原生 `Battle_Capture_Action_IsCapture` 的 `v26` 表：品级 0–5 的基础值，
 ## `v4 = v26[品级] - 30`。
 const CAPTURE_BASE := [90, 80, 50, 30, 7, 5]
+## Battle_Capture_Action_mRun:104–119，首次有机会逃走的累计失败次数。
+const CAPTURE_ESCAPE_START := [8, 7, 6, 5, 2, 1]
 ## 同一函数里 `v16` 那 48 字节栈表的 8 行（`6 * v13 + 品级 - 6`，`v13 = (能力 - 1) / 30 + 1`）。
 const CAPTURE_BONUS := [[5, 4, 3, 2, 1, 1], [6, 5, 4, 3, 1, 1], [7, 6, 5, 4, 2, 2],
 	[8, 7, 6, 5, 2, 2], [9, 8, 7, 6, 3, 3], [10, 9, 8, 7, 3, 3],
@@ -1517,8 +1563,6 @@ const CAPTURE_FAILURE_FRAMES := 29
 const CAPTURE_SUCCESS_FRAMES := 32
 ## 成功时 `Ball_stdAddEx` 在结果子状态第 21 帧执行（入包、图鉴登记与 fxt478 提示）。
 const CAPTURE_OBTAINED_FRAME := 21
-## `Ball_stdGradeINDEX` 的品级 → 行内换色码（原生 0x9C208..0x9C21C 的六个 4 字节串）：
-## 品级 0 → `#CB`、1 → `#CA`、2..5 → `#CC`..`#CF`；`Ball_stdAddEx` 把它拼在性格名之前。
 
 ## 结果演出里的 `Param_atkEFFECT` 动作号（`Battle_Capture_Action_mRun` 子状态 2／3 第 0 帧）：
 ## 成功 37、失败 38，都是 `obj/b_effect` 的动作。
@@ -1668,21 +1712,49 @@ func capture(item: Dictionary, target_index: int, consume_item: Callable) -> Dic
 		_tick_statuses(actor, CAPTURE_ACTION_TYPE)
 	_delay(balls[actor])
 	var caught: bool = _roll(1000) < 10 * rating
+	# Battle_Capture_Action_IsCapture:99–124 仅第 7 组的 6、7 号球设置保存标志。
+	var special := int(item.type) == ItemKind.Kind.GROUP_7 and \
+		int(item.index) in [CaptureBall.Index.NORMAL, CaptureBall.Index.STRONG]
+	_capture_save_pending = special and caught
 	var record: Dictionary = {}
 	if caught:
 		record = capture_record(target)
 	var steps: Array[Dictionary] = capture_timeline(target_index, caught)
+	var escaped := false
 	if caught:
 		_captured_enemies[target_index] = target
 		balls[target_index] = {}
+	else:
+		var failures := int(target.get("capture_failures", 0)) + 1
+		target.capture_failures = failures
+		var grade := clampi(int(target.grade), 0, CAPTURE_ESCAPE_START.size() - 1)
+		var chance := 30 * (failures + 1 - int(CAPTURE_ESCAPE_START[grade]))
+		if chance >= 90:
+			chance = 100
+		# Battle_Capture_Action_mRun:117–119，失败也要先记下扣球，再掷逃走概率。
+		if special:
+			capture_save_requested.emit()
+		escaped = _roll(100) < chance
+		if escaped:
+			_escaped_enemies[target_index] = target
+			balls[target_index] = {}
 	var outcome: String = "失败"
 	if caught:
 		outcome = "成功"
+	elif escaped:
+		outcome = "失败，目标逃走"
 	log.append("%d 捕获%s" % [int(balls[actor]["species"]), outcome])
 	turns += 1
 	select_actor()
-	return {"ok": true, "caught": caught, "steps": steps,
+	return {"ok": true, "caught": caught, "escaped": escaped, "steps": steps,
 		"record": record, "rating": rating}
+
+
+## Battle_Capture_Action_mRun:47–52，成功时入包并更新图鉴后才保存。
+func finish_capture_grant() -> void:
+	if _capture_save_pending:
+		_capture_save_pending = false
+		capture_save_requested.emit()
 
 
 ## 捕获演出的分镜表：一帧一步，`capture.stage` 是 `CaptureStage`、`capture.frame` 是该分镜内的
@@ -2083,10 +2155,12 @@ func _resolve_action_hits(context: Dictionary, pending_hits: Array, sounds: Arra
 	var skill: bool = context.skill
 	var pool: Dictionary = context.pool
 	var healing_pool: Dictionary = context.healing_pool
+	# Param_dmg1SKILL:12–17，演出期间战斗对象可能已经移除。
+	var source := int(context.actor)
+	if source < 0 or source >= balls.size() or balls[source].is_empty():
+		return hits
 	for hit: Dictionary in pending_hits:
-		var recorded_skill_code := 0
-		if skill:
-			recorded_skill_code = BattleActionProfile.skill_code(hit)
+		var recorded_skill_code := BattleActionProfile.skill_code(hit)
 		var skill_code := recorded_skill_code
 		if recorded_skill_code == BattleActionProfile.SKILL_CODE_UNRECORDED:
 			skill_code = int(context.status_code)
@@ -2096,8 +2170,17 @@ func _resolve_action_hits(context: Dictionary, pending_hits: Array, sounds: Arra
 		else:
 			hit_targets = [int(context.target)]
 		for hit_target: int in hit_targets:
+			if hit_target < 0 or hit_target >= balls.size() or balls[hit_target].is_empty():
+				continue
 			var resolved: Array = []
 			var succeeded := false
+			# Param_dmg1SKILL:43–52、Param_dmg2SKILL:82–85、260–261。
+			# 无效效果不能消费伤害池或触发命中音效。
+			if (not skill and skill_code not in [0, FLIP_DIRECTION]) or \
+					(skill and (skill_code == 34 or skill_code > FLIP_DIRECTION)):
+				if bool(hit.get("miss_sound", false)):
+					sounds.append(HIT_FAILURE_SOUND)
+				continue
 			if MODELED_STATUS.has(skill_code):
 				var status_hit := _skill_status_hit(int(context.actor), hit_target, skill_code,
 					recorded_skill_code, int(pool.get(hit_target, 0)))
@@ -2109,7 +2192,7 @@ func _resolve_action_hits(context: Dictionary, pending_hits: Array, sounds: Arra
 				succeeded = not resolved.is_empty() and bool(resolved[0]["native_success"])
 			else:
 				var attack_hit := _attack_hit(int(context.actor), hit_target, int(hit["percent"]),
-					pool, bool(hit["behind"]))
+					pool, bool(hit["behind"]) or skill_code == FLIP_DIRECTION)
 				resolved.append(attack_hit)
 				succeeded = int(attack_hit.damage) > 0
 			hits.append_array(resolved)

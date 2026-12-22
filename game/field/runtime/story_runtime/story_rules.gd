@@ -507,6 +507,22 @@ static func island_day(unix_seconds: float) -> int:
 	return floori((unix_seconds + rules.day_shift_seconds) / float(rules.day_seconds))
 
 
+## Map_boxSetExist:9–20。存档保存缺失集合，重复设置不能产生重复项。
+static func set_box_exists(progress: Dictionary, map_id: int, value: int) -> void:
+	var boxes: Array = progress.get("openedBoxes", [])
+	if value == 1:
+		boxes.erase(map_id)
+	elif not boxes.has(map_id):
+		boxes.append(map_id)
+		boxes.sort()
+	progress["openedBoxes"] = boxes
+
+
+## Map_warpSetPASS:8–21。通过记录与开放记录相互独立。
+static func set_warp_passed(progress: Dictionary, map_id: int, value: int) -> void:
+	progress["warpPassed"][str(map_id)] = value == 1
+
+
 ## 地图号是否落在未知岛岛群（m97..m121）里；每日宝箱位图只覆盖这个范围。
 static func is_island_map(map_id: int) -> bool:
 	var rules: IslandRulesConfig = _island_config()
@@ -520,9 +536,18 @@ static func is_island_location(map_id: int) -> bool:
 
 ## 岛上只更新角色进度；地图、演员、镜头和曲目必须一起沿用原槽，避免读档混入岛上现场。
 ## 手动／自动存档与宝箱事务共用；不修改现场快照或原槽。
-static func with_saved_location(state: Dictionary, saved: Dictionary) -> Dictionary:
+static func with_saved_location(state: Dictionary, saved: Dictionary, visiting := false) -> Dictionary:
 	var result := state.duplicate(true)
-	for key: String in ["mapId", "player", "actors", "camera", "music"]:
+	var keys := ["mapId", "player", "actors", "camera", "music"]
+	# Game_saveGET:14–29 仅网络入口 25/26 使用本土快照，终章不能回滚事件进度。
+	if visiting:
+		keys.append_array(["warpEnabled", "warpPassed", "openedBoxes", "islandStock",
+			"eventId", "cursor", "quest", "questProgress", "extraNpcs", "eventObjects", "moveRects"])
+		# Game_saveGET:30–46 保存进岛前的公会槽及十个支线槽。完成记录属于玩家。
+		if result.has("quests"):
+			var home: Dictionary = saved.get("quests", QuestLogModel.empty_dict())
+			result.quests.slots = home.slots.duplicate(true)
+	for key: String in keys:
 		if saved.has(key):
 			var value: Variant = saved[key]
 			if value is Dictionary or value is Array:
@@ -595,6 +620,22 @@ static func add_money_to(progress: Dictionary, amount: int) -> void:
 	if not parameter is Dictionary:
 		return
 	parameter["moneyBalance"] = clampi(money_of(progress) + amount, 0, MONEY_MAX)
+
+
+## Ball_stdDels:21–52、201–203 按基础物种移除首个允许删除的成员。
+## 觉醒档与物种号分开存储，直接匹配物种，避免把独立扩展物种 1049 误作 49。
+static func remove_monster_by_species(progress: Dictionary, species: int, allow_party := false) -> bool:
+	var monsters: Variant = progress.get("monsters")
+	var order: Variant = progress.get("partyOrder", [])
+	if species < 0 or not monsters is Array or not order is Array:
+		return false
+	for index in monsters.size():
+		var member: Variant = monsters[index]
+		if not member is Dictionary or member.get("species") != species:
+			continue
+		if allow_party or not order.has(index):
+			return not remove_monster_at(progress, index).is_empty()
+	return false
 
 
 ## 原生 `Ball_stdDel`：把球袋里的第 index 只取出并返回它的记录。出战队伍不参与上架
@@ -680,7 +721,7 @@ static func enable_island_cluster(progress: Dictionary) -> void:
 	enabled[str(rules.interior_map_id)] = true
 
 ## 原生 `Map_boxSetData`：进岛时用下发的 25 位覆盖 97..121 的宝箱状态（bit=1 = 已取走），
-## 岛群以外的地图保持本地记录。岛主自己的位图也是这样从服务器回来的。
+## 岛群以外的地图保持本地记录。只在导入时强制 100、101、102 缺失。
 static func apply_island_boxes(progress: Dictionary, bits: int) -> void:
 	var rules: IslandRulesConfig = _island_config()
 	var kept: Array = []
@@ -689,10 +730,25 @@ static func apply_island_boxes(progress: Dictionary, bits: int) -> void:
 		if map_id < rules.map_first or map_id > rules.map_last:
 			kept.append(map_id)
 	for index in range(rules.map_last - rules.map_first + 1):
-		if (bits >> index) & 1:
-			kept.append(rules.map_first + index)
+		var map_id := rules.map_first + index
+		if ((bits >> index) & 1) != 0 or map_id in rules.forced_missing_box_ids:
+			kept.append(map_id)
 	kept.sort()
 	progress["openedBoxes"] = kept
+
+
+## 访问回包的货架来自其他玩家，必须先验证物品类别和购买资格。
+static func apply_island_visit(progress: Dictionary, request: Dictionary, items: Array) -> void:
+	enable_island_cluster(progress)
+	var bits := int(request.get("boxes", -1))
+	if bits >= 0:
+		apply_island_boxes(progress, bits)
+	var stock: Variant = normalize_integer_types(request.get("stock"))
+	if stock is Dictionary and _valid_island_stock(stock) and not items.is_empty() and \
+			_island_stock_matches(stock, items, _island_config()):
+		progress["islandStock"] = {"equipment": stock.get("equipment", []), "books": stock.get("books", [])}
+
+
 ## 未知岛货架取货：原生 `Field_Item_Buy_SetList` 在 97 号地图上把装备（`+1..+5`）与技能书（`+11..+15`）
 ## 逐条 `Item_stdSet`。这里的 `group` 是**货架组号**（`shops.tres` / `buy_groups()`：1 = 装备、3 = 技能书），
 ## 不是道具的 `type`（2／4）；其它组返回空数组。
@@ -712,7 +768,7 @@ static func island_shelf(stock: Dictionary, group: int) -> Array:
 
 
 ## 原生 `Map_boxGetData`：25 位（id 97..121 → bit 0..24，低位先），bit=1 表示该图宝箱
-## 「已取走／不存在」。`Map_boxSetData` 对 100/101/102 强制记成不存在，这里照拄。
+## 「已取走／不存在」。导出只读取当前状态。
 static func island_box_bitmap(progress: Dictionary) -> int:
 	var rules: IslandRulesConfig = _island_config()
 	var opened: Dictionary = {}
@@ -721,7 +777,7 @@ static func island_box_bitmap(progress: Dictionary) -> int:
 	var bits := 0
 	for index in range(rules.map_last - rules.map_first + 1):
 		var map_id := rules.map_first + index
-		if opened.has(map_id) or map_id in rules.forced_missing_box_ids:
+		if opened.has(map_id):
 			bits |= 1 << index
 	return bits
 

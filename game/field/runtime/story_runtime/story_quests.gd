@@ -85,8 +85,9 @@ func _check_event_item_quest(item_id: int) -> void:
 			int(params[0]) != item_id:
 		return
 	var required := int(params[1])
-	_announce_progress(int(_story.progress["quest"]),
-		mini(SaveData.item_count(_story.progress, item_id), required), true)
+	# Evt_stdCHECK:12–16 先更新存档进度，入包后即使尚未轮询也可保存。
+	_story.quest_progress = mini(SaveData.item_count(_story.progress, item_id), required)
+	_announce_progress(int(_story.progress["quest"]), _story.quest_progress, true)
 
 
 ## 原生 `Qst_chtKeyPress@0x943A0:72-80`：接取后按任务自己的 `goal_kind` 现场清点一次，

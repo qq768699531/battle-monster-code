@@ -5,7 +5,6 @@ const TransactionSlot = preload("res://game/save/transaction_slot/transaction_sl
 ## 联网对局的请求顺序与存档日志。开始对局和上报战果都先确认服务，
 ## 挑战赛还须校时。只接受当前步骤对应的回执，重复登记不能再创建一次对局。
 ## 画面交接与场内战斗由入口和 BattleSession 负责。
-const SaveData = preload("res://game/save/save_data/save_data.gd")
 const MarketTransaction = preload("res://game/save/market_transaction/market_transaction.gd")
 const BattleTransaction = preload("res://game/save/battle_transaction/battle_transaction.gd")
 const BattleTransactionRuntime = preload("res://game/prime/network/battle_transaction_runtime/battle_transaction_runtime.gd")
@@ -132,7 +131,7 @@ func send(username: String, time_delta: int) -> void:
 	if pending.phase == "create":
 		phase = Phase.TEAM
 		_client.request_json("battle-create-team", HTTPClient.METHOD_PUT,
-			"/battles/team", {"team": SaveData.party_monsters(progress)})
+			"/battles/team", {"team": BattleTransactionRuntime.registration_team(progress)})
 		return
 	var method: int = HTTPClient.METHOD_GET
 	var body := {}
@@ -241,6 +240,6 @@ static func _register_team(slot: int, store: RefCounted, client: Node) -> void:
 	if saved.get("status") != "ready":
 		push_error("无法读取出战队伍的存档。")
 		return
-	var team := SaveData.party_monsters(saved.progress)
+	var team := BattleTransactionRuntime.registration_team(saved.progress)
 	client.request_json("battle-team-register", HTTPClient.METHOD_PUT,
 		"/battles/team", {"team": team})

@@ -333,3 +333,100 @@ func test_ring_rotates_during_enchant_and_resets_before_repeating() -> void:
 	view._confirm()
 	view.run_player.advance(0.3)
 	assert_almost_eq(view.ring.rotation, TAU * 0.3 / 1.25, 0.001, "再次强化仍从头旋转")
+
+
+class NoticeCollector:
+	extends Control
+
+	var messages: Array[String] = []
+
+	func push(_icon: int, text: String) -> void:
+		messages.append(text)
+
+
+func test_m086_no_target_to_enchant() -> void:
+	var view := _view()
+	var story := FakeStory.new()
+	story.progress = {"monsters": [], "inventory": {}, "partyOrder": [],
+		"monsterCapacity":20, "itemCapacity":[1,1,1,1,1,1], "parameter":{"moneyBalance":100}}
+	view.present(story, AssetCatalog)
+	view.stop_transition()
+	view.handle_key("Enter")
+	assert_eq(view.sub_state, view.Phase.MONSTER)
+	assert_eq(story.progress.parameter.moneyBalance, 100)
+	assert_eq(view.success_percent(), 0)
+
+
+func test_m087_m090_material_and_fee_guard() -> void:
+	var stack := preload("res://engine/ui/message_stack/message_stack.gd")
+	var previous: Node = stack.active
+	var collector := NoticeCollector.new()
+	add_child_autofree(collector)
+	stack.active = collector
+	for v in [[99,true], [100,false], [100,true]]:
+		var view := _view()
+		view._story.progress.parameter.moneyBalance = v[0]
+		if not v[1]:
+			view._story.progress.inventory.clear()
+			assert_eq(view.success_percent(), 100)
+		view.handle_key("Enter")
+		view.handle_key("ArrowDown")
+		view.handle_key("Enter")
+		if v[0] == 99:
+			assert_eq(collector.messages, [stack.resolve(Msg.SOURCE, 79)])
+		assert_eq(view.sub_state, view.Phase.RUNNING if v == [100,true] else view.Phase.CONFIRM)
+		if not v[1]:
+			view._story.progress.monsters[0].species = -1
+			assert_eq(view.success_percent(), 0)
+	stack.active = previous
+
+
+func test_m098_enchant_consumes_required_items() -> void:
+	var directory := "user://native-enchant-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
+	var store := preload("res://engine/data/save_store/save_store.gd").new(directory,
+		Callable(StoryRuntime, "initial_progress"), Callable(StoryRuntime, "validate_progress"),
+		Callable(StoryRuntime, "save_summary"))
+	assert_eq(store.check_storage(), OK)
+	var species := AssetCatalog.load_gameplay_catalog().monster(1)
+	var primary := MonsterGrowth.attribute_enhancer_id(species, AssetCatalog.default_enhancer_item_indexes())
+	for roll in [89, 90]:
+		var view := _view()
+		var progress := StoryRuntime.initial_progress(0, 0)
+		progress.monsters = [{"species":1, "level":2, "nickname":0, "brainCurrent":20,
+			"brainLimit":99, "nativeArguments":[1,2,0,-1,0]}]
+		progress.parameter.moneyBalance = 150
+		progress.inventory = {str(primary):25, "7000":2}
+		var story := StoryRuntime.new(null, progress,
+			preload("res://game/field/runtime/story_battle/story_battle.gd"))
+		view.present(story, AssetCatalog)
+		view.stop_transition()
+		var rolls := [99, roll]
+		view.random_roll = func() -> int: return rolls.pop_front()
+		for key in ["Enter", "Enter", "Enter", "Escape", "ArrowDown", "Enter"]:
+			view.handle_key(key)
+		assert_eq(view.sub_state, view.Phase.RUNNING)
+		view.run_player.advance(5.0)
+		assert_eq(view.orb_index, -1)
+		assert_false(view.selected_super)
+		assert_eq(store.save(0, story.progress), OK)
+		var saved: Dictionary = store.load_slot(0).progress
+		assert_eq(saved.parameter.moneyBalance, 50)
+		assert_eq(saved.inventory, {str(primary):4, "7000":1})
+		var member: Dictionary = saved.monsters[0]
+		assert_eq([member.brainCurrent, member.brainLimit], [21,99] if roll == 89 else [20,20])
+		story.dispose()
+	_cleanup(directory)
+
+
+func test_m089_special_enhancer_consumes_one_at_level_four() -> void:
+	var view := _view()
+	var progress: Dictionary = view._story.progress
+	progress.monsters[0].brainCurrent = 4
+	progress.inventory = {"7019":1}
+	for key in ["Enter", "Enter", "Enter", "Escape", "ArrowDown", "Enter"]:
+		view.handle_key(key)
+	assert_true(view.selected_super)
+	assert_eq(view.sub_state, view.Phase.RUNNING)
+	view.run_player.advance(5.0)
+	assert_eq(progress.inventory.get("7019", 0), 0)
+	assert_eq(progress.parameter.moneyBalance, 100)

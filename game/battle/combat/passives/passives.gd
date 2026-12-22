@@ -15,6 +15,6 @@ static func effect_table(catalog: GameplayData, slots: Array) -> Array[int]:
 			continue
 		var found: PassiveDefinition = catalog.passive(int(entry[0]))
 		var effect := found.effect
-		passives[effect] = (passives[effect] + found.base +
-			(level - 1) * found.increment) & 255
+		# Param_passiveSet:18–64 按槽位顺序写入效果字节，后一个有效槽覆盖前一个。
+		passives[effect] = (found.base + (level - 1) * found.increment) & 255
 	return passives

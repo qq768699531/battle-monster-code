@@ -136,6 +136,43 @@ func test_network_entry_errors_preserve_pending_request() -> void:
 	assert_false(network.network_menu_open)
 
 
+func test_native_clock_correction_and_noon_boundary() -> void:
+	for delta in [-30, 1, 30]:
+		var context: RefCounted = Context.new()
+		context.scene = Context.NETWORK
+		var network: Object = context.network_runtime
+		network.network_entry_request = true
+		network.network_request_pending = true
+		var before := int(Time.get_unix_time_from_system())
+		var server: int = before + delta
+		assert_eq(network.complete_network_request(context, "server-time", 200,
+			{"server_time": server}), OK)
+		var after := int(Time.get_unix_time_from_system())
+		var offset: int = context.network_server_time_delta_seconds
+		assert_between(offset, server - after, server - before)
+		if before == after:
+			assert_eq(offset, delta)
+			assert_eq(Story.island_day(43170 + offset), 1 if delta == 30 else 0)
+			if delta == 1:
+				assert_eq(Story.island_day(43199 + offset), Story.island_day(42900) + 1)
+
+
+func test_native_market_price_cap() -> void:
+	var species := _species(0, 3, 16)
+	for sample in [[19999, 19999], [20000, 20000], [20001, 20000]]:
+		var context := _context(_progress([_monster(species), _monster(species), _monster(species)], [0]))
+		context.scene = Context.NETWORK
+		context._notices[Context.NETWORK] = []
+		var market: Object = context.market_runtime
+		market.dispatch(context, TouchCode.Key.OK)
+		market.dispatch(context, TouchCode.Key.OK)
+		market.finish_price_transition(context, true)
+		market.dispatch(context, TouchCode.Key.OK)
+		for digit in str(sample[0]):
+			market.dispatch(context, 100 + int(digit))
+		assert_eq(int(market.sell_price), sample[1])
+
+
 func test_network_entry_accepts_valid_server_time() -> void:
 	var context: RefCounted = Context.new()
 	context.scene = Context.NETWORK

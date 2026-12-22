@@ -110,6 +110,19 @@ func test_clicking_another_field_cancels_the_unconfirmed_draft() -> void:
 	assert_true(context._pending_effects.is_empty())
 
 
+func test_native_mail_money_does_not_exceed_balance() -> void:
+	for sample in [["149", 149], ["150", 150], ["151", 150]]:
+		var context := _context()
+		progress.parameter.moneyBalance = 150
+		var mail: RefCounted = context.network_runtime.mail_runtime
+		mail.selected = 1
+		_dispatch(mail, context, TouchCode.Key.OK)
+		_dispatch(mail, context, TouchCode.Pad.DOWN)
+		_digits(mail, context, sample[0])
+		assert_eq(mail.amount, sample[1])
+		assert_eq(progress.parameter.moneyBalance, 150)
+
+
 func test_money_form_caps_amount_and_skips_balance_focus() -> void:
 	var context := _context()
 	progress.parameter.moneyBalance = 245

@@ -111,6 +111,9 @@ static func enhancer_requirement(species: MonsterDefinition, brain_current: int,
 ## `Game_Monster_Enchant_IsProc`：持有量够不够这次消耗。
 static func is_ready(owned: Dictionary, species: MonsterDefinition, brain_current: int,
 		super_selected: bool, item_indexes_by_attribute: Array[int]) -> bool:
+	# Game_Monster_Enchant_IsProc:11–17 在材料检查前排除无效目标。
+	if species == null:
+		return false
 	var need := enhancer_requirement(species, brain_current, super_selected,
 		item_indexes_by_attribute)
 	return int(owned.get(int(need["id"]), 0)) >= int(need["count"])

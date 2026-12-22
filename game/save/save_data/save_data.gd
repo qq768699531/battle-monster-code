@@ -10,8 +10,9 @@ const InventoryRules = preload("res://game/inventory/item_inventory_rules/item_i
 
 ## 原生 `ItemData.bags` 的袋数（0 道具、1 装备、2 素材、3 技能书、4 精灵球、5 特殊球）。
 const BAG_COUNT := 6
-## 新建角色时写入的初值（原生 `ParamData.itemCapacity` 初值）。
-const INITIAL_ITEM_CAPACITY := 72
+## Item_bagSet:3–8 每类最多 72 格，新建角色时六类均按上限开放。
+const ITEM_CAPACITY_MAX := 72
+const INITIAL_ITEM_CAPACITY := ITEM_CAPACITY_MAX
 ## 新建角色时写入的初值（原生 `ParamData.monsterCapacity` 初值）。
 const INITIAL_MONSTER_CAPACITY := 20
 ## 怪物栏的硬上限：原生 `Ball_bagSet` 与 `Ball_bagPlus` 都把全局的
@@ -83,6 +84,55 @@ static func monsters(progress: Dictionary) -> Array[Dictionary]:
 
 static func monster_count(progress: Dictionary) -> int:
 	return monsters(progress).size()
+
+
+## 显式整理仓库。Ball_bagSort:34–59、194–250 按品级、定义号升序排列，
+## 再按原槽位重建队伍引用。存档使用紧凑数组，末尾空位由容量与实际数量之差表示。
+## 保留实例引用，先校验所有成员和出战下标，再一起更新。入库、交易均不自动调用。
+static func sort_monsters(progress: Dictionary, catalog: GameplayData) -> bool:
+	var records: Variant = progress.get("monsters")
+	var order: Variant = progress.get("partyOrder", [])
+	if not records is Array or not order is Array or order.size() > PARTY_SIZE or catalog == null:
+		return false
+	var entries: Array[Dictionary] = []
+	for index in records.size():
+		var member: Variant = records[index]
+		if not member is Dictionary:
+			return false
+		if member.is_empty():
+			continue
+		if not member.get("species") is int:
+			return false
+		var species := catalog.monster(member.species)
+		if species == null:
+			return false
+		var grade := species.attribute_entry
+		var definition_id := species.id
+		var args: Variant = member.get("nativeArguments")
+		if args is Array and args.size() > 2 and args[2] == 1:
+			grade = species.awakened_data.get("attribute_entry", grade)
+			definition_id += ItemKind.ID_SCALE
+		entries.append({"index": index, "grade": grade, "id": definition_id})
+	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if a.grade != b.grade:
+			return a.grade < b.grade
+		if a.id != b.id:
+			return a.id < b.id
+		return a.index < b.index)
+	var sorted: Array[Dictionary] = []
+	var positions := {}
+	for entry in entries:
+		positions[entry.index] = sorted.size()
+		sorted.append(records[entry.index])
+	var remapped: Array[int] = []
+	for index: Variant in order:
+		if not index is int or not positions.has(index) or remapped.has(positions[index]):
+			return false
+		remapped.append(positions[index])
+	records.assign(sorted)
+	if progress.has("partyOrder"):
+		order.assign(remapped)
+	return true
 
 
 static func monster_at(progress: Dictionary, index: int) -> Dictionary:

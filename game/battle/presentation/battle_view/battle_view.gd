@@ -188,6 +188,7 @@ var _capture_record: Dictionary = {}
 
 ## `_capture_caught` = 本次判定结果；`_capture_result_pending` = 动作播完要开结果窗。
 var _capture_caught := false
+var _capture_escaped := false
 var _capture_result_pending := false
 ## 原生状态 28 DIE 的 Box2 页（见 `DefeatPage`）；`_defeat_previous` 是「返回主菜单吗?」
 ## 选「否」时退回的那一页，`_defeat_after_close` 是关窗后要做的事（继续战斗／回标题）。
@@ -272,6 +273,7 @@ func start(model: RefCounted, resources: RefCounted = null, assets: Node = null,
 	_settlement_announced = false
 	_capture_record.clear()
 	_capture_caught = false
+	_capture_escaped = false
 	_capture_result_pending = false
 	_action.clear_effects()
 	_closed = false
@@ -728,6 +730,10 @@ func _wheel_intro_finished() -> void:
 		return
 	_auto_pending = false
 	_auto_choice = battle.auto_action(battle.get_manual())
+	if _auto_choice.is_empty():
+		battle.select_actor()
+		_next()
+		return
 	var action := String(_auto_choice.action)
 	_pending_command = action
 	phase = "command_exit"
@@ -753,8 +759,9 @@ func _choose(action: String) -> void:
 	selected_action = action
 	var candidates: Array[int] = battle.action_targets(action)
 	if candidates.is_empty():
-		_set_note("没有可用目标。")
-		_refresh_display()
+		battle.skip_missing_target()
+		battle.select_actor()
+		_next()
 		return
 	if action == "guard" or (action == "skill" and \
 			(BattleActionProfile.skill_target_flags(int(ball.species), Battle.is_awakened(ball)) & 0x60) == 0x40):
@@ -1017,9 +1024,7 @@ func _use_item() -> void:
 	# 原生 `Battle_Target_mKeyPressed` 是 `Game_infoInit` 的调用点之一。
 	_set_note(_item_message(code))
 	# 原生 switch 只处理 0..17；18（吃不下了）不推进状态，只弹 495，仍停在选目标。
-	if not [ItemEffect.Code.HP, ItemEffect.Code.SP, ItemEffect.Code.BOTH, ItemEffect.Code.REVIVED,
-			ItemEffect.Code.CURED, ItemEffect.Code.FEEL_GOOD, ItemEffect.Code.FEEL_BAD,
-			ItemEffect.Code.FOOD_RESTORED].has(code):
+	if not Battle.item_starts_action(code):
 		_refresh_display()
 		return
 	_begin_item_action(code)
@@ -1087,6 +1092,7 @@ func _run_capture() -> void:
 		return
 	_clear_buttons()
 	_capture_caught = bool(response.get("caught", false))
+	_capture_escaped = bool(response.get("escaped", false))
 	_action_kind = "capture"
 	_capture_result_pending = true
 	_display_balls = shown
@@ -1317,6 +1323,8 @@ func _show_capture_stage(stage: int, frame: int, target: int) -> void:
 		exclusive_effect_requested.emit(Sound.CAPTURE_START)
 	if stage == Battle.CaptureStage.RESULT and frame == 27 and not _capture_caught:
 		effect_requested.emit(Sound.CAPTURE_FAILURE)
+		if _capture_escaped:
+			_display_balls[target] = {}
 	if stage == Battle.CaptureStage.OBTAINED:
 		effect_requested.emit(Sound.CAPTURE_SUCCESS)
 		if target >= 0 and target < _display_balls.size() and battle.is_captured(target):
@@ -1340,6 +1348,8 @@ func _open_capture_result() -> void:
 	var message := Msg.Id.CAPTURE_FAILED
 	if _capture_caught:
 		message = Msg.Id.CAPTURE_SUCCEEDED
+	elif _capture_escaped:
+		message = Msg.Id.CAPTURE_ESCAPED
 	$CaptureBox.present(_assets.text_message(Msg.SOURCE, message), Box2Prompt.Form.OK)
 	$CaptureBox.show()
 	$CaptureBox.open_window()

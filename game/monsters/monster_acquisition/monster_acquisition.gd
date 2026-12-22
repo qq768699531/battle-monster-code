@@ -15,6 +15,29 @@ const QuestNotice = preload("res://game/field/quests/quest_notice/quest_notice.g
 enum Outcome { OBTAINED, BAG_FULL, INVALID_DATA }
 
 
+## Ball_bagFindEmpty:19–123。显式槽表仅含已开放的格，空字典表示空格。
+## 正常存档沿用紧凑数组，新增精灵仍走 obtain 的图鉴、任务和提示流程。
+static func first_empty_slot(rows: Array) -> int:
+	for index in rows.size():
+		if rows[index] is Dictionary and rows[index].is_empty():
+			return index
+	return -1
+
+
+## Ball_stdAdd:11–15、121–128 的不排序转移，只有成功后才清空来源。
+static func transfer_to_slots(rows: Array, source: Variant) -> int:
+	if not source is Dictionary or not source.get("species") is int or source.species < 0:
+		return -1
+	for row: Variant in rows:
+		if is_same(row, source):
+			return -1
+	var index := first_empty_slot(rows)
+	if index >= 0:
+		rows[index] = source.duplicate(true)
+		source.clear()
+	return index
+
+
 ## 不改存档的入包前检查；调用方可在产生其他副作用前先确认能入包。
 static func check(progress: Dictionary, record: Dictionary, catalog: GameplayData) -> Outcome:
 	if not record.get("species") is int:

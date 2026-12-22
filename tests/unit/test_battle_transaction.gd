@@ -93,6 +93,106 @@ func _attach_prime_view(entry: Entry) -> void:
 	entry._prime_view = view
 
 
+func test_native_team_registration_preserves_each_mastery() -> void:
+	const Exchange = preload("res://game/prime/network/battle_transaction_runtime/battle_exchange.gd")
+	const Setup = preload("res://game/prime/network/battle_setup/battle_setup.gd")
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var store := FixtureStore.new()
+	var client := FixtureClient.new()
+	store.progress = Story.initial_progress(0, 0)
+	store.progress.parameter.development.growth = [4, 5, 6, 7, 8, 9]
+	for species in [1, 24, 49]:
+		store.progress.monsters.append({"species": species, "level": 5,
+			"nativeArguments": [species, 5, 0, -1, 0], "nickname": 0})
+	store.progress.partyOrder = [2, 0, 1]
+	var original := store.progress.duplicate(true)
+	Exchange.query({"action": "battle-records", "slot": 0}, store, client)
+	var sent: Dictionary = client.requests.back()
+	client.free()
+	assert_eq(sent.operation, "battle-team-register")
+	assert_eq(sent.body.team.size(), 3)
+	var result := Setup.create(catalog, store.progress, sent.body.team, Session.KINDS.quick)
+	assert_true(result.ok)
+	if result.ok:
+		for i in 3:
+			assert_eq(result.battle.balls[i].species, [49, 1, 24][i])
+			assert_eq(result.battle.balls[i].stats, result.battle.balls[i + 3].stats)
+	assert_eq(store.progress, original)
+
+
+func test_native_network_zone_routes() -> void:
+	for selection in range(6):
+		var context := Prime.new()
+		var zone := context.battle_zone_runtime
+		zone.open(context, {})
+		zone.network_battle_selected = selection
+		zone.dispatch(context, TouchCode.Key.OK)
+		if selection == 3:
+			assert_eq(zone.page, zone.Page.CHALLENGE)
+		else:
+			assert_eq(context._pending_effects.back().action, ["battle-quick", "battle-ranked",
+				"battle-friendly", "", "battle-ranking", "battle-log"][selection])
+
+
+func test_native_network_target_modes_and_recovery() -> void:
+	const Setup = preload("res://game/prime/network/battle_setup/battle_setup.gd")
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var member := {"species": 49, "level": 5, "nativeArguments": [49, 5, 0, -1, 0],
+		"nickname": 0, "hp": 0, "sp": 0}
+	var progress := Story.initial_progress(0, 0)
+	progress.monsters = [member]
+	progress.partyOrder = [0]
+	for i in range(5):
+		var context := Prime.new()
+		var zone := context.battle_zone_runtime
+		zone.open(context, {})
+		zone.page = zone.Page.TARGET
+		zone.target_source = [zone.Page.HOME, zone.Page.RANKED, zone.Page.FRIENDLY,
+			zone.Page.CHALLENGE, zone.Page.LOG][i]
+		zone.target = {"username": "other"}
+		zone.dispatch(context, TouchCode.Key.OK)
+		var request: Dictionary = context._pending_effects.back()
+		assert_eq([request.action, request.mode, request.opponent],
+			["battle-start", ["quick", "ranked", "friendly", "challenge", "rematch"][i], "other"])
+		var result := Setup.create(catalog, progress, [member], Session.KINDS[request.mode])
+		assert_true(result.ok, str(result.get("error", "")))
+		if not result.ok:
+			continue
+		assert_eq(int(result.battle.kind), i + 5)
+		for slot in [0, 3]:
+			var ball: Dictionary = result.battle.balls[slot]
+			assert_eq([ball.hp, ball.sp], [ball.max_hp, ball.max_sp])
+			assert_true(result.battle.balls[slot + 1].is_empty())
+		assert_eq([member.hp, member.sp], [0, 0])
+
+
+func test_native_friend_and_record_targets() -> void:
+	for name in ["01123456789", "01", "01987654321"]:
+		var context := Prime.new()
+		var zone := context.battle_zone_runtime
+		zone.open(context, {"username": "01123456789"})
+		zone.friend_name = name
+		zone.submit_friend_name(context)
+		assert_eq(zone.modal_subject, name if name == "01987654321" else "")
+	for source in ["FRIENDLY", "RANKED", "LOG"]:
+		var context := Prime.new()
+		var zone := context.battle_zone_runtime
+		zone.open(context, {})
+		zone.page = zone.Page[source]
+		zone.entries = [{"username": "other", "opponent": "other"}]
+		zone.dispatch(context, TouchCode.Key.OK)
+		var request: Dictionary = context._pending_effects.back()
+		assert_eq([request.action, request.username], ["battle-target", "other"])
+	var context := Prime.new()
+	var zone := context.battle_zone_runtime
+	zone.open(context, {})
+	zone.page = zone.Page.FRIENDLY
+	zone.entries = [{"username": "first"}, {"username": "second"}]
+	zone.selected = 1
+	zone.dispatch(context, 48)
+	assert_eq([zone.modal_action, zone.modal_subject], ["battle-friend-delete", "second"])
+
+
 func test_authentication_failure_never_retries_or_changes_transaction() -> void:
 	var client: FixtureClient = FixtureClient.new()
 	var entry: FixtureEntry = FixtureEntry.new()
@@ -220,6 +320,7 @@ func test_failed_create_save_does_not_send_team_or_encounter() -> void:
 
 
 func test_network_battle_uses_shared_transition_before_opening_view() -> void:
+	var previous_position: Vector2 = Messages.message_position
 	var member := {"species": 49, "level": 5, "nativeArguments": [49, 5, 0, -1, 0],
 		"nickname": 0, "hp": 1, "sp": 1}
 	var store := FixtureStore.new()
@@ -261,6 +362,9 @@ func test_network_battle_uses_shared_transition_before_opening_view() -> void:
 		assert_null(entry._battle_transition)
 		entry._battle_session.queue_free()
 		entry._battle_session = null
+		# 等本场退出树并恢复全局提示位置，再建立下一场。
+		await get_tree().process_frame
+		assert_eq(Messages.message_position, previous_position)
 	BigScenes.bind_menu([])
 	BigScenes.enter_menu()
 
@@ -711,6 +815,7 @@ func test_challenge_victory_previews_next_opponent_and_allows_leaving() -> void:
 
 
 func test_challenge_runs_ten_saved_battles_and_acknowledgements() -> void:
+	var previous_position: Vector2 = Messages.message_position
 	var member := {"species": 49, "level": 5, "nativeArguments": [49, 5, 0, -1, 0],
 		"nickname": 0}
 	var store := FixtureStore.new()
@@ -761,6 +866,8 @@ func test_challenge_runs_ten_saved_battles_and_acknowledgements() -> void:
 		assert_eq(store.progress[Journal.KEY].phase, "result")
 		entry._battle_session = session
 		entry._close_network_battle("win", "", 0)
+		await get_tree().process_frame
+		assert_eq(Messages.message_position, previous_position)
 		assert_eq(client.requests.back().operation, "battle-service-health")
 		entry._on_service_response("battle-service-health", 200, health)
 		entry._on_service_response("battle-service-time", 200, {"server_time": 2000000000})

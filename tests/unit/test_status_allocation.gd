@@ -1,7 +1,7 @@
 extends "res://tests/unit/gut_case.gd"
 
 ## 状态页能力分配：确认窗是标准 Box2 选择页（默认「否」），模型按原生
-## `Param_abilPlus`／`Param_abilApply` 的规则一次一点、上限 239；
+## `Param_abilPlus`／`Param_abilApply` 的规则一次一点、上限 240；
 ## 真实菜单里的全流程（进分配 → 加点 → 确认窗 → 应用／取消，含鼠标路径）也在这一份里。
 ## （原先拆在 `test_status_allocation.gd` 与 `test_status_allocation_flow.gd`，这里并成一份。）
 
@@ -52,9 +52,14 @@ func test_preview_spends_one_point_and_apply_writes_it_back() -> void:
 func test_preview_stops_at_the_native_cap() -> void:
 	var progress: Dictionary = Story.initial_progress(0, 2)
 	progress["parameter"]["development"]["points"] = 1
-	progress["parameter"]["development"]["allocated"][0] = Menu.STATUS_ATTRIBUTE_MAX
+	progress["parameter"]["development"]["allocated"][0] = 239
+	var preview := Menu.status_allocation_preview(progress, [0, 0, 0], 0)
+	assert_true(preview.ok)
+	assert_true(Menu.apply_status_allocation(progress, preview.pending).ok)
+	assert_eq(progress.parameter.development.allocated[0], 240)
+	progress.parameter.development.points = 1
 	assert_false(Menu.status_allocation_preview(progress, [0, 0, 0], 0).ok,
-		"已分配值到 239 后不能再加")
+		"已分配值到 240 后不能再加")
 
 
 func test_allocation_flow_in_the_real_menu() -> void:

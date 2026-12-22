@@ -97,7 +97,7 @@ func objects_paused() -> bool:
 
 ## 原生 `Evt_stdPROC:465` 对 `EvtData+0x28` 的整字节写入点。
 func _set_pause_objects(value: int) -> void:
-	_story._pause_objects = value == PAUSE_OBJECTS_ON
+	_story._pause_objects = (value & 0xff) == PAUSE_OBJECTS_ON
 	_story._emit("objects-paused", {"paused": _story._pause_objects})
 
 

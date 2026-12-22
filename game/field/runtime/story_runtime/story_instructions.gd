@@ -117,10 +117,8 @@ func _op_screen_effect(p: Array) -> bool:
 		if MapEffectCatalog.is_graded(int(_story._map_effect["tier"])):
 			_story._events._gate("map-effect", map_effect_id)
 	elif p[0] == ScreenEffect.DIALOGUE_BACKDROP:
-		if p[2] not in [0, 1]:
-			push_error("对白黑底参数无效：%d" % p[2])
-			return false
-		_story._emit("dialogue-backdrop", {"enabled": p[2] == 1})
+		# Evt_stdPROC:120–124 原值写入，Evt_stdPAINT1:7 只有值 1 绘制黑底。
+		_story._emit("dialogue-backdrop", {"state": p[2], "enabled": p[2] == 1})
 	elif p[0] == ScreenEffect.SHAKE:
 		_story._events._schedule(&"shake", {
 			"kind": "shake",
@@ -228,7 +226,7 @@ func _op_move_actor(p: Array) -> bool:
 	var actor: Dictionary = _story._actor_pool._actor(p[0])
 	if actor.is_empty():
 		return true
-	if int(p[2]) > CameraMode.PAN_FAST:
+	if int(p[2]) > CameraMode.PAN_SLOW:
 		push_error("剧情演员跟随镜头模式 %d 尚未接通。" % int(p[2]))
 		return false
 	# 原生 `Object_objARRIVE` 只写对象自己的 start/dest 四个字段，一个对象同时只有
@@ -328,7 +326,7 @@ func _op_load_map(p: Array) -> bool:
 		s["player"] = {"x": 246, "y": 246}
 	_story._actor_pool._apply_population(population)
 	if p[1] > 0:
-		s["warpPassed"][str(p[0])] = true
+		set_warp_passed(s, p[0], 1)
 	_story._emit("map", {"mapId": p[0], "map": _story.map})
 	_story._emit("map-name", {"text": _story.map.info.name_text})
 	_story._actor_pool._actors()
@@ -388,7 +386,7 @@ func _op_remove_item(p: Array) -> bool:
 	return _story._inventory._delete_inventory_item(p[0], STORY_ITEM_REMOVAL_LIMIT)
 
 
-## 定点镜头模式 2／3 等待到位；未被剧情使用的模式 4 尚未接通。
+## 定点镜头模式 2／3 平移，模式 4 按整数像素收敛，均等待到位。
 ## `Evt_stdPROC` case 0x13 → `Evt_camSET(x, y, 0, p[1])`：`p[0]` 是
 ## `瓦片 x * 100 + 瓦片 y`，`p[1]` 是 `CameraMode` 的模式号（不是帧数）。
 func _op_camera(p: Array) -> bool:
@@ -397,9 +395,6 @@ func _op_camera(p: Array) -> bool:
 	if camera_mode > CameraMode.HALF_CONVERGE:
 		# 原生 `Map_posFOCUS` 只认 1–4，其余取值两支都不置 `+32`，事件永远停在这一条。
 		push_error("原指令 %d 的镜头模式 %d 在原版里永不释放" % [Op.CAMERA, camera_mode])
-		return false
-	if camera_mode == CameraMode.HALF_CONVERGE:
-		push_error("剧情定点镜头模式 %d 尚未接通。" % camera_mode)
 		return false
 	if camera_mode <= CameraMode.FOLLOW:
 		s["camera"] = null
@@ -413,7 +408,7 @@ func _op_camera(p: Array) -> bool:
 			position = s["player"]
 		_story._emit("focus", {"position": position, "mode": camera_mode})
 	else:
-		# 模式 2／3 只写 `+10`／`+14`／`+26`，`+32` 留给到位回调；
+		# 模式 2–4 只写 `+10`／`+14`／`+26`，`+32` 留给到位回调；
 		# 收敛判定要用视口与地图尺寸，只有 field 侧知道，所以由它回调 `complete_camera`。
 		_story._events._gate("camera", _story._emit("camera-pan",
 			{"position": s["camera"], "mode": camera_mode}))

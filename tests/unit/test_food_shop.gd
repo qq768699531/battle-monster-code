@@ -91,3 +91,32 @@ func test_missing_materials() -> void:
 	var story: FakeStory = page._story
 	assert_eq(story.progress.parameter.moneyBalance, 1000, "失败不扣钱")
 	assert_false(story.progress.inventory.has("1025"), "失败不产出产品")
+
+
+## W112–114，Field_Item_Food_Proc。
+func test_world_food_money_and_material_checks() -> void:
+	for money in [99, 100]:
+		var page := _page(money, {})
+		assert_eq(page.call("craft"), 79 if money == 99 else 88)
+		assert_eq(page._story.progress.parameter.moneyBalance, money)
+		page.free()
+	for key in ["3024", "3012", "3018"]:
+		var inventory := {"3024": 3, "3012": 4, "3018": 2}
+		inventory[key] -= 1
+		var page := _page(100, inventory)
+		assert_eq(page.call("craft"), 88)
+		assert_eq(page._story.progress.inventory, inventory)
+		assert_eq(page._story.progress.parameter.moneyBalance, 100)
+		page.free()
+	var original: Resource = AssetCatalog.food_recipes
+	var custom := FoodRecipes.new()
+	var recipe: Dictionary = (original as FoodRecipes).entries[0].duplicate(true)
+	recipe.materials = [{"id": 3024, "count": 2}, {"id": 3025, "count": 3}]
+	custom.entries.append(recipe)
+	AssetCatalog.food_recipes = custom
+	var ready_page := _page(100, {"3024": 2, "3025": 3})
+	AssetCatalog.food_recipes = original
+	assert_eq(ready_page.call("craft"), -1)
+	assert_eq(ready_page._story.progress.parameter.moneyBalance, 0)
+	assert_eq(ready_page._story.progress.inventory, {"3024": 0, "3025": 0, "1025": 1})
+	ready_page.free()

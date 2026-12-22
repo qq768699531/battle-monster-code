@@ -69,6 +69,88 @@ static func stack_slots(kind: int, index: int, quantity: int) -> int:
 	return int((quantity + maximum - 1) / maximum)
 
 
+## Item_bagIndex:11–112。按引用识别道具行，不能使用按内容比较的 Array.find。
+static func row_index(rows: Array, item: Variant) -> int:
+	if item is Dictionary:
+		for slot in rows.size():
+			if is_same(rows[slot], item):
+				return slot
+	return -1
+
+
+## Item_stdAdd。传入同一袋的道具行，空字典表示空格。允许部分转入，源保留余量。
+static func transfer_to_slots(rows: Array, source: Dictionary) -> bool:
+	var id: int = source.get("id", -1)
+	var remaining: int = source.get("quantity", 0)
+	var kind := ItemKind.kind_of(id)
+	var index := ItemKind.index_of(id)
+	if remaining <= 0 or bag_of(kind, index) < 0 or row_index(rows, source) >= 0:
+		return false
+	var maximum := max_stack(kind, index)
+	for use_empty in [false, true]:
+		for row: Dictionary in rows:
+			if row.is_empty() != use_empty:
+				continue
+			if use_empty:
+				row.merge(source)
+				row["quantity"] = 0
+			elif row.get("id") != id:
+				continue
+			var moved := mini(remaining, maxi(0, maximum - int(row.quantity)))
+			row.quantity += moved
+			remaining -= moved
+			if remaining == 0:
+				source.clear()
+				return true
+	source.quantity = remaining
+	return false
+
+
+## Item_stdAddEx 先试放到同编号的剩余空间。整堆不会再接收，存档只需展开尾堆和可用空格。
+static func fits_quantity(item_id: int, held: int, quantity: int, slots: int) -> bool:
+	var kind := ItemKind.kind_of(item_id)
+	var index := ItemKind.index_of(item_id)
+	var maximum := max_stack(kind, index)
+	var occupied := stack_slots(kind, index, held)
+	if slots < occupied:
+		return false
+	var rows: Array[Dictionary] = []
+	if held % maximum != 0:
+		rows.append({"id": item_id, "quantity": held % maximum})
+	for slot in mini(slots - occupied, stack_slots(kind, index, quantity)):
+		rows.append({})
+	return transfer_to_slots(rows, {"id": item_id, "quantity": quantity})
+
+
+## Item_stdDels / Item_stdDel 从尾部扣到请求量用尽，不排序。返回未扣除的份数。
+static func take_from_slots(rows: Array, item_id: int, quantity: int) -> int:
+	if quantity <= 0:
+		return 0
+	for slot in range(rows.size() - 1, -1, -1):
+		var row: Dictionary = rows[slot]
+		if row.get("id") != item_id or int(row.get("quantity", 0)) <= 0:
+			continue
+		var taken := mini(quantity, row.quantity)
+		row.quantity -= taken
+		quantity -= taken
+		if row.quantity == 0:
+			row.clear()
+		if quantity == 0:
+			break
+	return quantity
+
+
+## 存档每个编号一行。调用方已校验实际键名，整批消费在调用前另做足量检查。
+static func take_from_inventory(inventory: Dictionary, key: String, item_id: int, quantity: int) -> int:
+	var row := {"id": item_id, "quantity": inventory[key]}
+	var missing := take_from_slots([row], item_id, quantity)
+	if row.is_empty():
+		inventory.erase(key)
+	else:
+		inventory[key] = row.quantity
+	return missing
+
+
 ## 保留一个零，并避免把超出整数范围的存档键转换成整数。
 static func canonical_numeric_key(value: String) -> String:
 	var stripped := value.lstrip("0")
@@ -101,9 +183,22 @@ static func inventory_key(inventory: Dictionary, item_id: int) -> Variant:
 
 
 static func item_row(entry: ItemDefinition) -> Dictionary:
-	var row := {"id": entry.id, "type": entry.type, "index": entry.index,
+	var row := {}
+	read_item_row(entry, row)
+	return row
+
+
+## Item_datBasic:27–31。先清空接收行，读取失败时不保留上次的详情。
+static func read_item_row(entry: ItemDefinition, output: Variant) -> bool:
+	if not output is Dictionary or output.is_read_only():
+		return false
+	var row: Dictionary = output
+	row.clear()
+	if entry == null:
+		return false
+	row.assign({"id": entry.id, "type": entry.type, "index": entry.index,
 		"name": "原道具 %d:%d" % [entry.type, entry.index],
-		"grade_index": entry.grade_index, "icon": entry.icon}
+		"grade_index": entry.grade_index, "icon": entry.icon})
 	if not entry.name_record.is_empty():
 		row["name_record"] = entry.name_record
 	if not entry.result_name_record.is_empty():
@@ -114,7 +209,20 @@ static func item_row(entry: ItemDefinition) -> Dictionary:
 		row["purchase_price"] = entry.purchase_price
 	if not entry.detail_slots.is_empty():
 		row["detail_slots"] = entry.detail_slots.duplicate()
-	return row
+	return true
+
+
+## Item_datDetail:5–8。运行时行也可能引用资源的数组，写入时先复制。
+static func add_detail_value(row: Variant, slot: int, amount: int) -> bool:
+	if not row is Dictionary or row.is_read_only() or slot < 0 or slot >= 14:
+		return false
+	var values: Variant = row.get("detail_slots")
+	if not values is Array or slot >= values.size() or not values[slot] is int:
+		return false
+	var updated: Array = values.duplicate()
+	updated[slot] += amount
+	row["detail_slots"] = updated
+	return true
 
 
 ## 同编号的存档键合并数量，已知项按目录顺序，未解析项按编号升序排在末尾。

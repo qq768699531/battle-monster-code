@@ -47,7 +47,8 @@ const PARTY_MEMBER_MAX := 3
 ## 组队等级差上限（`Ball_stdIsPartyOn` 的 `n104->level > player_progress.level + 5`，
 ## 越界即 `msg 559`「不可与比主人公高5级以上的组队」）。
 const PARTY_LEVEL_GAP := 5
-const STATUS_ATTRIBUTE_MAX := 239
+## Param_abilPlus:13–14 在加点前检查合计值 <= 0xEF，239 仍可再加一点。
+const STATUS_ATTRIBUTE_MAX := 240
 ## 动作号即 `common/msg.fxt` 的记录号（`Menu_List_Set`）。
 const ITEM_ACTION_USE := 176
 const ITEM_ACTION_MIX := 177

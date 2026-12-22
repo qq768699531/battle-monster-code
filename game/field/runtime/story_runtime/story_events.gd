@@ -135,6 +135,8 @@ func _next_event() -> bool:
 	var successor: int = _story.progress["eventId"] + 1
 	if not _story._has_event(successor):
 		_end_chain(successor)
+		# Evt_stdNEXT:16–24 后继无事件且任务已清除，按当前开放状态重建传送点。
+		_story._instruction(Op.REFRESH, [])
 		return true
 	var next := _records(successor)
 	if next.is_empty():
@@ -410,7 +412,8 @@ func event_drop_for(species: int) -> int:
 	if int(trigger["kind"]) != Trigger.ITEM_COUNT:
 		return -1
 	var p: Array = trigger["arguments"]
-	if int(p[2]) != species:
+	# Evt_stdSET:18 匹配基础物种，双方均去掉千位前缀。
+	if int(p[2]) % 1000 != species % 1000:
 		return -1
 	if SaveData.item_count(_story.progress, p[0]) >= p[1]:
 		return -1

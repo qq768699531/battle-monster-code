@@ -487,7 +487,7 @@ static func _upgrade_passives(subject: Dictionary, index: int) -> Dictionary:
 		occupied += 1
 		if level >= PASSIVE_LEVEL_MAX:
 			continue
-		slots[slot] = [int(entry[0]), level + 1]
+		change_passive_level(slots, slot, 1)
 		upgraded += 1
 	if upgraded > 0:
 		return {"ok": true, "code": Code.PASSIVE_UPGRADE_DONE, "consumed": true,
@@ -495,6 +495,15 @@ static func _upgrade_passives(subject: Dictionary, index: int) -> Dictionary:
 	if occupied > 0:
 		return {"ok": true, "code": Code.PASSIVE_UPGRADE_MAX, "consumed": false}
 	return {"ok": true, "code": Code.PASSIVE_UPGRADE_NONE, "consumed": false}
+
+
+## Ball_stdPassivePlus 只调整已生效的被动，不改变技能编号。
+static func change_passive_level(slots: Array, slot: int, delta: int) -> void:
+	if slot < 0 or slot >= PASSIVE_SLOT_COUNT or slot >= slots.size():
+		return
+	var entry: Variant = slots[slot]
+	if entry is Array and entry.size() == 2 and int(entry[1]) > 0:
+		slots[slot] = [int(entry[0]), clampi(int(entry[1]) + delta, 0, PASSIVE_LEVEL_MAX)]
 
 
 ## 第 7 组 21（`Ball_stdUse:1092-1117`）：等级 > 0 的槽写回 `[0, 0]`，本来空的槽不动；
@@ -723,6 +732,18 @@ static func _feed(subject: Dictionary, feel_gain: int, code: int,
 	# 负的被动 21 不参与心情累加（`0x86ed6`／`0x87178`）。
 	if passives is Array and FEEL_PASSIVE < passives.size() and int(passives[FEEL_PASSIVE]) > 0:
 		feel_gain += int(passives[FEEL_PASSIVE])
+	var changed := change_feel(subject, feel_gain, on_awaken)
+	if not changed.ok:
+		return changed
+	MemberState.set_value(subject, "food", mini(FOOD_MAX,
+		int(MemberState.value(subject, "food", FOOD_MAX)) + 100))
+	return {"ok": true, "code": code, "consumed": true, "evolved": changed.evolved,
+		"feel": int(MemberState.value(subject, "feel")), "food": int(MemberState.value(subject, "food"))}
+
+
+static func change_feel(subject: Variant, feel_gain: int, on_awaken: Callable = Callable()) -> Dictionary:
+	if not subject is Dictionary or subject.is_empty():
+		return {"ok": true, "evolved": false}
 	var feel := int(MemberState.value(subject, "feel", 0))
 	var evolved := false
 	if feel + feel_gain >= FEEL_MAX and \
@@ -738,7 +759,4 @@ static func _feed(subject: Dictionary, feel_gain: int, code: int,
 	else:
 		# `Ball_stdFeel` 的 `n999 < 0` 支把 `feel_value` 写 0。
 		MemberState.set_value(subject, "feel", maxi(0, feel + feel_gain))
-	MemberState.set_value(subject, "food", mini(FOOD_MAX,
-		int(MemberState.value(subject, "food", FOOD_MAX)) + 100))
-	return {"ok": true, "code": code, "consumed": true, "evolved": evolved,
-		"feel": int(MemberState.value(subject, "feel")), "food": int(MemberState.value(subject, "food"))}
+	return {"ok": true, "evolved": evolved}

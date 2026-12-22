@@ -143,9 +143,14 @@ func is_walkable(cell: Vector2i) -> bool:
 
 ## 原版脚点矩形使用整数中心和包含末像素的瓦片范围。
 func actor_footprint_clear(center: Vector2i) -> bool:
-	var first := center - Vector2i(8, 8)
-	var last := first + Vector2i(15, 15)
-	if first.x < 0 or first.y < 0:
+	return movement_rect_clear(Rect2i(center - Vector2i(8, 8), Vector2i(16, 16)))
+
+
+## Map_tileIsMoveRect:20–129，扫描矩形覆盖的全部格，右边和下边不包含末端坐标。
+func movement_rect_clear(rect: Rect2i) -> bool:
+	var first := rect.position
+	var last := rect.end - Vector2i.ONE
+	if not rect.has_area() or first.x < 0 or first.y < 0 or not has_cell(last / 16):
 		return false
 	for y: int in range(first.y / 16, last.y / 16 + 1):
 		for x: int in range(first.x / 16, last.x / 16 + 1):

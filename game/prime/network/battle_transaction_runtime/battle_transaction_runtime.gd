@@ -6,6 +6,26 @@ const Market = preload("res://game/save/market_transaction/market_transaction.gd
 const Island = preload("res://game/save/island_box_transaction/island_box_transaction.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const Challenge = preload("res://game/save/battle_challenge/battle_challenge.gd")
+const SaveData = preload("res://game/save/save_data/save_data.gd")
+
+
+## Online_Basic_List_mKeyPressed:26–59 对每只出战副本写入本人的对应流派等级。
+## 一级沿用旧协议的默认值。副本不改变存档中的觉醒位和原始构造参数。
+static func registration_team(progress: Dictionary) -> Array[Dictionary]:
+	var team := SaveData.party_monsters(progress).duplicate(true)
+	var levels: Array = progress.get("parameter", {}).get("development", {}).get("growth", [])
+	if levels.size() != 6:
+		return team
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	for member: Dictionary in team:
+		member.erase("battleMastery")
+		var species := catalog.monster(int(member.species))
+		if species == null or species.attribute_group not in range(1, 7):
+			continue
+		var level: int = levels[species.attribute_group - 1]
+		if level > 1:
+			member["battleMastery"] = level
+	return team
 
 
 static func prepare(progress: Dictionary, service_id: String, username: String,
@@ -40,11 +60,7 @@ static func activate(progress: Dictionary, status: int, receipt: Variant) -> Dic
 	var encounter: Dictionary = receipt.encounter
 	var own: Variant = Story.normalize_integer_types(encounter.get("own_team"))
 	var enemy: Variant = Story.normalize_integer_types(encounter.get("team"))
-	var party := []
-	for index: Variant in progress.get("partyOrder", []):
-		if not index is int or index < 0 or index >= progress.monsters.size():
-			return {"ok": false, "error": "出战队伍的存档下标无效。"}
-		party.append(progress.monsters[index])
+	var party := registration_team(progress)
 	if not Market._matches_json(party, own) or not enemy is Array:
 		return {"ok": false, "error": "对局快照与本地队伍不一致。"}
 	var next := progress.duplicate(true)

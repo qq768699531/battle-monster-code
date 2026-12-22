@@ -32,12 +32,15 @@ class FixtureStore extends RefCounted:
 
 
 class FixtureClient extends Node:
+	var on_request: Callable
 	var token := "token"
 	var base_url := "https://service.example/api/v1"
 	var requests: Array = []
 
 	func request_json(operation: String, method: int, path: String, body: Dictionary = {},
 			key: String = "", encoded: String = "", service_id: String = "") -> bool:
+		if on_request.is_valid():
+			on_request.call(operation)
 		requests.append({"operation": operation, "method": method, "path": path,
 			"body": body, "key": key, "encoded": encoded, "service_id": service_id})
 		return true
@@ -249,6 +252,10 @@ func test_sale_animation_survives_the_next_tick_and_settles_once() -> void:
 	store.progress.monsters = [_monster(1), _monster(2)]
 	store.progress.partyOrder = [0]
 	var client: FixtureClient = autofree(FixtureClient.new())
+	var at_publish := []
+	client.on_request = func(operation: String) -> void:
+		if operation == "market-create":
+			at_publish.append(store.load_slot(0).progress)
 	var entry: Node = autofree(_entry(store, client))
 	var context: RefCounted = entry._runtime
 	entry._prime_view = context.view
@@ -306,6 +313,9 @@ func test_sale_animation_survives_the_next_tick_and_settles_once() -> void:
 	_health(entry)
 	assert_eq(client.requests.back().operation, "market-create")
 	var pending: Dictionary = store.progress[Transaction.KEY]
+	assert_eq(at_publish.size(), 1)
+	assert_eq(at_publish[0].monsters, [_monster(1)])
+	assert_eq(at_publish[0][Transaction.KEY].removed_monster, _monster(2))
 	var listing := {"id": LISTING, "status": "active", "seller": USER, "price": 25,
 		"monster": pending.removed_monster}
 	entry._on_service_response("market-create", 201, _receipt(pending, {"listing": listing}))
