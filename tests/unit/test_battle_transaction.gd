@@ -99,7 +99,7 @@ func test_authentication_failure_never_retries_or_changes_transaction() -> void:
 	entry._service_client = client
 	entry._runtime = Prime.new()
 	entry._pending_service_action = {"action": "mail-claim", "slot": 0}
-	entry._mail_request_inflight = true
+	entry._mail.inflight = true
 	entry._market_request_inflight = true
 	entry._battle_request_inflight = true
 	entry._island_box_inflight = true
@@ -110,7 +110,7 @@ func test_authentication_failure_never_retries_or_changes_transaction() -> void:
 	assert_true(client.requests.is_empty())
 	assert_eq(client.token, "token")
 	assert_eq(entry._pending_service_action, {"action": "mail-claim", "slot": 0})
-	assert_true(entry._mail_request_inflight and entry._market_request_inflight and \
+	assert_true(entry._mail.inflight and entry._market_request_inflight and \
 		entry._battle_request_inflight and entry._island_box_inflight)
 	assert_eq(entry._runtime.warning_kind, 0)
 	entry.free()

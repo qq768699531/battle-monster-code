@@ -26,7 +26,7 @@ const SaveStore = preload("res://engine/data/save_store/save_store.gd")
 const SaveData = preload("res://game/save/save_data/save_data.gd")
 const MarketTransaction = preload("res://game/save/market_transaction/market_transaction.gd")
 const MailTransaction = preload("res://game/save/mail_transaction/mail_transaction.gd")
-const MailTransactionRuntime = preload("res://game/prime/network/mail_transaction_runtime/mail_transaction_runtime.gd")
+const MailSession = preload("res://game/prime/network/mail_transaction_runtime/mail_session.gd")
 const IslandBoxTransaction = preload("res://game/save/island_box_transaction/island_box_transaction.gd")
 const IslandProgressTransaction = preload("res://game/save/island_progress_transaction/island_progress_transaction.gd")
 const BattleTransaction = preload("res://game/save/battle_transaction/battle_transaction.gd")
@@ -116,9 +116,7 @@ var _pending_service_action := {}
 var _market_service_id := ""
 var _market_recovering := false
 var _market_request_inflight := false
-var _mail_service_id := ""
-var _mail_recovering := false
-var _mail_request_inflight := false
+var _mail := MailSession.new()
 var _battle_recovering := false
 var _battle_service_id := ""
 var _battle_request_inflight := false
@@ -725,9 +723,7 @@ func _begin_service_action(action: Dictionary) -> void:
 		if _slot_network_blocked(int(action.slot)):
 			return
 	_pending_service_action = action.duplicate(true)
-	_mail_service_id = ""
-	_mail_recovering = false
-	_mail_request_inflight = false
+	_mail = MailSession.new()
 	_market_service_id = ""
 	_market_recovering = false
 	_island_box_recovering = false
@@ -753,7 +749,7 @@ func _begin_service_action(action: Dictionary) -> void:
 		_start_market_health()
 		return
 	if str(action.get("action", "")) in MailTransaction.ACTIONS:
-		_service_client.request_json("mail-service-health", HTTPClient.METHOD_GET, "/health")
+		_mail.begin(_pending_service_action, _save_store, _slot_progress, event_scripts, _service_client)
 		return
 	# 不探 /health、也不尝试拉起服务：直接发请求，连不上就由客户端的看门狗回错误。
 	_begin_service_auth()
@@ -900,7 +896,7 @@ func _send_service_action() -> void:
 		"mail-present":
 			_service_client.request_json(action, HTTPClient.METHOD_GET, "/mailbox/present")
 		"mail-send", "mail-claim", "mail-delete":
-			_send_mail_transaction()
+			_mail.send(_service_island_id, _service_client, _runtime)
 		"battle-records":
 			_register_battle_team(slot)
 		"battle-recovery", "battle-start":
@@ -1033,61 +1029,12 @@ func _on_service_response(operation: String, status: int, payload: Variant) -> v
 	if payload is Dictionary and payload.get("error") == "request_timeout":
 		_network_timeout_message = str(payload.get("message", "网络请求超时。"))
 	if operation == "mail-service-health":
-		if status != 200 or not payload is Dictionary or payload.get("mail_transactions") != true or \
-				not MarketTransaction._hex(payload.get("service_id"), 32):
-			push_error("无法确认支持事务恢复的邮箱服务，未发送交易。")
-			return
-		_mail_service_id = payload.service_id
-		var paid_required := int(_pending_service_action.get("price", 0)) > 0
-		if _mail_recovering:
-			var saved: Dictionary = _save_store.load_slot(int(_pending_service_action.get("slot", -1)))
-			var progress: Variant = saved.get("progress")
-			if saved.get("status") != "ready" or not progress is Dictionary or \
-					not MailTransaction.valid(progress.get(MailTransaction.KEY)) or \
-					progress[MailTransaction.KEY].service_id != _mail_service_id:
-				push_error("邮箱事务所属服务不匹配，存档未更改。")
-				return
-			var body: Variant = JSON.parse_string(progress[MailTransaction.KEY].body_json)
-			paid_required = body is Dictionary and int(body.get("price", 0)) > 0
-		if paid_required and payload.get("mail_paid_gifts") != true:
-			push_error("服务不支持要求付款的邮件交易，未发送请求。")
-			return
-		_begin_service_auth()
+		if _mail.check_health(status, payload):
+			_begin_service_auth()
 		return
-	if _mail_request_inflight and operation == str(_pending_service_action.get("action", "")):
-		var slot := int(_pending_service_action.get("slot", -1))
-		var saved: Dictionary = _save_store.load_slot(slot)
-		if saved.get("status") != "ready":
-			push_error("无法读取邮箱事务存档。")
-			return
-		var claim_resources: Object = null
-		var pending_mail: Variant = saved.progress.get(MailTransaction.KEY)
-		if _mail_claim_needs_resources(status, pending_mail):
-			claim_resources = WorldResources.new()
-			if not claim_resources.initialize(AssetCatalog, event_scripts):
-				return
-		if not payload is Dictionary:
-			push_error("邮箱事务回执不是对象。")
-			return
-		var settled: TransactionSettlement = MailTransactionRuntime.settle(saved.progress, status,
-			payload, claim_resources)
-		if not _settlement_confirmed(settled):
-			return
-		var save_error: int = _save_store.save(slot, settled.progress)
-		if save_error != OK:
-			push_error("邮箱回执已确认，但存档写入失败：%s。" % error_string(save_error))
-			return
-		_mail_request_inflight = false
-		if slot >= 0 and slot < _slot_progress.size():
-			_slot_progress[slot] = settled.progress
-		RewardGrant.present_effects(settled.gain_effects)
-		payload = settled.result
-		if _mail_recovering:
-			_mail_recovering = false
-			_pending_service_action = {"action": "network-time", "slot": slot}
-			if status >= 400:
-				_runtime.set_warning(1, "邮箱事务已恢复：%s" % str(payload.get("message", "")))
-			_send_service_action()
+	if operation in MailTransaction.ACTIONS:
+		payload = _mail.receive(operation, status, payload, _settlement_confirmed)
+		if payload == null:
 			return
 	if operation == "battle-service-health":
 		if not _battle_recovering:
@@ -1307,9 +1254,6 @@ func _on_service_response(operation: String, status: int, payload: Variant) -> v
 		if _battle_recovering:
 			push_error("对局原账户登录失败，未创建新账户。")
 			return
-		if _mail_recovering:
-			push_error("邮箱事务原账户登录失败，未创建新账户。")
-			return
 		operation = str(_pending_service_action.get("action", "local-account"))
 	elif operation == "download-save" and status >= 200 and status < 300:
 		var slot: int = int(_pending_service_action.get("slot", -1))
@@ -1400,13 +1344,6 @@ func _settlement_confirmed(settled: TransactionSettlement) -> bool:
 	if settled.status == TransactionSettlement.Status.REJECTED:
 		_runtime.set_warning(1, settled.rejection)
 	return settled.status == TransactionSettlement.Status.SETTLED
-
-
-static func _mail_claim_needs_resources(status: int, pending_mail: Variant) -> bool:
-	if status != 200 or not pending_mail is Dictionary or not pending_mail.get("deferred_claim", false):
-		return false
-	var body: Variant = JSON.parse_string(str(pending_mail.get("body_json", "")))
-	return body is Dictionary and body.get("gift") is Dictionary and body.gift.get("kind") != "money"
 
 
 func _configure_challenge_after_records(response_slot: int) -> void:
@@ -1596,64 +1533,6 @@ func _slot_network_blocked(slot: int) -> bool:
 		return false
 	var discarded: TransactionSettlement = _discard_legacy_if_needed(slot, progress)
 	return discarded.status != TransactionSettlement.Status.SETTLED
-
-
-func _send_mail_transaction() -> void:
-	var slot := int(_pending_service_action.get("slot", -1))
-	var saved: Dictionary = _save_store.load_slot(slot)
-	if saved.get("status") != "ready":
-		push_error("无法读取邮箱事务的存档。")
-		return
-	var progress: Dictionary = saved.progress
-	var action := str(_pending_service_action.get("action", ""))
-	var pending: Variant = progress.get(MailTransaction.KEY)
-	if pending == null:
-		if _mail_recovering:
-			push_error("待恢复的邮箱事务已不存在。")
-			return
-		var resources: Object = null
-		var gift: Variant = _pending_service_action.get("gift")
-		if gift is Dictionary and (action == "mail-claim" and gift.get("kind") != "money" or \
-				action == "mail-send" and gift.get("kind") == "monster"):
-			resources = WorldResources.new()
-			if not resources.initialize(AssetCatalog, event_scripts):
-				return
-		var id := Crypto.new().generate_random_bytes(16).hex_encode()
-		var prepared: TransactionPreparation = MailTransactionRuntime.prepare(progress, action,
-			_pending_service_action, _mail_service_id, _service_island_id, id, resources)
-		if prepared.status == TransactionPreparation.Status.TECHNICAL_ERROR:
-			return
-		if prepared.status == TransactionPreparation.Status.REJECTED:
-			_runtime.network_request_pending = false
-			_runtime.set_warning(1, prepared.rejection)
-			_pending_service_action.clear()
-			return
-		var error: int = _save_store.save(slot, prepared.progress)
-		if error != OK:
-			push_error("无法保存邮箱事务：%s；未发送请求。" % error_string(error))
-			return
-		saved = _save_store.load_slot(slot)
-		if saved.get("status") != "ready":
-			push_error("邮箱事务已写入，但无法重新读取。")
-			return
-		progress = saved.progress
-		pending = progress.get(MailTransaction.KEY)
-	if not MailTransaction.valid(pending) or pending.action != action or \
-			pending.service_id != _mail_service_id or \
-			pending.username != _service_island_id:
-		push_error("邮箱事务的账户或服务身份不匹配，未发送请求。")
-		return
-	if slot >= 0 and slot < _slot_progress.size():
-		_slot_progress[slot] = progress
-	var path := "/mailbox"
-	if action != "mail-send":
-		var endpoint := "delete"
-		if action == "mail-claim":
-			endpoint = "claim"
-		path += "/%s/%s" % [pending.mail_id, endpoint]
-	_mail_request_inflight = true
-	_service_client.request_json(action, HTTPClient.METHOD_POST, path, {}, pending.id,
-		pending.body_json, pending.service_id)
 
 
 ## 未知岛进模块：把自己的等级进度当快照发上去（`PUT /island`），回执就是信息卡的数据。

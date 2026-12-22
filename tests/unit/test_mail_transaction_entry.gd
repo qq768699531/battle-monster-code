@@ -91,7 +91,7 @@ func test_failed_save_does_not_send_and_lost_reply_is_preserved() -> void:
 	assert_eq(client.requests.back().key, pending.id)
 	entry._on_service_response("mail-send", 0, {"error": "request_timeout"})
 	assert_push_error("邮箱事务回执无法确认")
-	assert_true(entry._mail_request_inflight)
+	assert_true(entry._mail.inflight)
 	assert_eq(entry._runtime.warning_kind, 0)
 	assert_true(store.progress.has(Transaction.KEY))
 	var request_count: int = client.requests.size()
