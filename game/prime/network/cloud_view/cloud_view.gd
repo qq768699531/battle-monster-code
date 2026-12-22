@@ -19,6 +19,7 @@ var _catalog: Object
 var _host: WeakRef
 var _state: Runtime
 var _slots: Node
+var _dialogs: Node
 var pressed_digit := -1
 
 
@@ -29,10 +30,18 @@ func _ready() -> void:
 
 func bind(context: RefCounted, slots: Node, dialogs: Node) -> void:
 	_host = weakref(context)
-	_state = context.cloud_runtime
 	_slots = slots
-	if not _state.prompt_changed.is_connected(dialogs.set_message_override):
-		_state.prompt_changed.connect(dialogs.set_message_override)
+	_dialogs = dialogs
+	if _state != null and _state != context.cloud_runtime:
+		_state.prompt_changed.disconnect(_on_prompt_changed)
+		_state = null
+	if _state == null:
+		_state = context.cloud_runtime
+		_state.prompt_changed.connect(_on_prompt_changed)
+
+
+func _on_prompt_changed(text: String, single: bool) -> void:
+	_dialogs.set_message_override(text, single)
 
 
 func configure(catalog: Object) -> bool:

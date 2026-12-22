@@ -229,6 +229,19 @@ func test_cloud_has_distinct_target_and_localized_message_ids() -> void:
 	TranslationServer.remove_translation(translation)
 
 
+func test_rebinding_cloud_view_releases_previous_prompt_connection() -> void:
+	var previous := Context.new()
+	var current := Context.new()
+	var view := previous.view
+	current.use_view(view)
+	view.bind_runtime(current)
+	current.cloud_runtime.prompt_changed.emit("current", true)
+	previous.cloud_runtime.prompt_changed.emit("stale", false)
+	assert_eq(view._dialogs.message_override, "current")
+	assert_true(previous.cloud_runtime.prompt_changed.get_connections().is_empty())
+	assert_eq(current.cloud_runtime.prompt_changed.get_connections().size(), 1)
+
+
 func test_bound_cloud_selection_updates_hits_without_a_new_paint() -> void:
 	var context := Context.new()
 	context.scene = Context.CLOUD_SAVE
