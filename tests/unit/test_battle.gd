@@ -639,14 +639,14 @@ func test_status_snapshots_follow_freeze_and_reflection() -> void:
 	var frozen: Dictionary = battle._skill_status_hit(3, 0, 2, 2, 10)
 	action._apply_hit(frozen)
 	assert_true(display[0].statuses.has(2), "冻结命中时立即显示状态")
-	var damage: Dictionary = battle._hit(3, 0, false, 100, {0: 10}, false)
+	var damage: Dictionary = battle._attack_hit(3, 0, 100, {0: 10}, false)
 	action._apply_hit(damage)
 	assert_false(display[0].statuses.has(2), "受到伤害解除冻结时同步移除效果")
 	battle.balls[3].passives[25] = 100
 	battle.balls[0].passives[48] = 100
-	var reflected: Dictionary = battle._hit(3, 0, false, 100, {0: 10, 3: 10}, false)
+	var reflected: Dictionary = battle._attack_hit(3, 0, 100, {0: 10, 3: 10}, false)
 	action._apply_hit(reflected)
-	reflected = battle._hit(3, 0, false, 100, {0: 10, 3: 10}, false)
+	reflected = battle._attack_hit(3, 0, 100, {0: 10, 3: 10}, false)
 	action._apply_hit(reflected)
 	assert_true(display[3].statuses.has(StatusEffect.Code.POISON_HIGH), "反弹状态显示在攻击者")
 	assert_eq(events.slice(-4), [{"owner": 3, "effect": 25}, {"owner": 0, "effect": 48},
@@ -1088,7 +1088,7 @@ func test_legacy_suite() -> void:
 		func(_limit: int) -> int: return 0)
 	dying.balls[0].feel = 50
 	dying.balls[0].hp = 1
-	dying._hit(3, 0, false, 100, {0: 999}, false)
+	dying._attack_hit(3, 0, 100, {0: 999}, false)
 	assert_eq(int(dying.balls[0].feel), 30, "a defeated monster loses 20 feel")
 	# 饱食度 0 时 `atk1/atk2` 与 `def1/def2` 的百分比减半（`Param_dmg1BASIC`／`Param_dmg2BASIC`）。
 	var hungry := Battle.new(_battle_enemies(), _battle_party(),
@@ -1241,7 +1241,7 @@ func test_legacy_suite() -> void:
 		"passive 25 inflicts poison, the 48 resistance rebounds it, and a lethal hit carries none")
 	# 同一份名单要随命中结果交给界面（`battle_view` 据此推 556「发动」）。
 	passive_events.clear()
-	var landing: Dictionary = inflicting._hit(3, 0, false, 100,
+	var landing: Dictionary = inflicting._attack_hit(3, 0, 100,
 		{0: int(inflicting.balls[0].hp) / 2}, false)
 	assert_eq(passive_events, [{"owner": 3, "effect": 25}],
 		"the landed hit carries the passive owner for the 556 notice")
@@ -1427,8 +1427,14 @@ func test_skill_drain_is_settled_on_hit() -> void:
 	battle.balls[3].hp = 1000
 	battle.balls[0].max_hp = 10000
 	battle.balls[0].hp = 10000
-	var result: Dictionary = battle.act("skill", 0, {117: {AniAction.Clip.SKILL: 16}})
+	var result: Dictionary = battle.act("skill", 0, {117: {AniAction.Clip.SKILL: 16}}, {}, true)
 	assert_true(result.ok, str(result.get("error", "")))
+	var critical := false
+	for step: Dictionary in result.steps:
+		for hit: Dictionary in battle.resolve_action_step(step):
+			if hit.target == 0 and hit.damage > 0:
+				critical = critical or bool(hit.critical)
+	assert_true(critical, "固定掷点下，技能伤害通过实际命中步骤产生暴击")
 	assert_true(int(battle.balls[3].hp) > 1000, "命中后按比例消费施术者的治疗池")
 	assert_true(int(battle.balls[0].hp) < 10000, "吸血技能仍对目标造成伤害")
 	var reflected := Battle.new(_battle_enemies(), _battle_party(),
@@ -1587,7 +1593,7 @@ func test_freeze_changes_damage_pool_not_hp() -> void:
 	target.statuses = {2: {"stacks": 1}, 9: {"stacks": 1}, 24: {"stacks": 1},
 		StatusEffect.Code.DEFENCE: {"stacks": 1}}
 	var pool := {0: 100}
-	var hit: Dictionary = battle._hit(3, 0, false, 50, pool, false)
+	var hit: Dictionary = battle._attack_hit(3, 0, 50, pool, false)
 	assert_eq(int(hit.damage), 75, "槽 2 增加整份伤害池，再消费 50%")
 	assert_eq([int(target.hp), int(pool[0])], [9925, 75])
 	assert_false(target.statuses.has(2))
@@ -1701,12 +1707,12 @@ func test_petrify_caps_damage_at_one() -> void:
 	var battle = Battle.new(_battle_enemies(), _battle_party(),
 		func(_limit: int) -> int: return 0)
 	battle.balls[0].statuses[StatusEffect.Code.PETRIFY] = {"stacks": 1, "remaining": 3}
-	var pool := {}
-	for index in battle.balls.size():
-		pool[index] = 100000
-	assert_eq([int(battle._hit(3, 0, false, 100, pool, false).damage),
-		int(battle._hit(3, 0, true, 100, pool, false).damage)], [1, 1],
-		"石化把普攻与技能伤害都压到 1")
+	battle.actor = 3
+	var hit := {"percent": 100, "all": false, "behind": false, "sound": 129}
+	assert_true(battle.act("attack", 0, {}, {}, true, [hit]).ok)
+	var step := {"pending_hits": [hit], "sounds": []}
+	var attack: Array = battle.resolve_action_step(step)
+	assert_eq([attack[0].damage, attack[0].skill, step.sounds], [1, false, [129]])
 	var split := Battle.new(_battle_enemies(), _battle_party(),
 		func(limit: int) -> int: return limit - 1)
 	split.balls[3].attribute = 0
@@ -1715,12 +1721,21 @@ func test_petrify_caps_damage_at_one() -> void:
 	split.balls[0].passives[40] = 100
 	var budget := split._base_damage(split.balls[3], split.balls[0], true)
 	assert_eq(budget, 1, "石化在初始化时将普通技能池设为 1，跳过属性免疫")
-	var split_pool := {0: budget}
+	split.actor = 3
+	split.balls[3].species = 1
 	var before := int(split.balls[0].hp)
-	split._percent_hp_hit(3, 0, 0, 50, split_pool, {})
-	assert_eq([int(split.balls[0].hp), int(split_pool[0])], [before, 1])
-	split._percent_hp_hit(3, 0, 0, 100, split_pool, {})
-	assert_eq(int(split.balls[0].hp), before - 1)
+	var partial := {"percent": 50, "all": false, "behind": false, "sound": 130, "skill_code": 0, "miss_sound": true}
+	var last := partial.duplicate()
+	last.percent = 100
+	assert_true(split.act("skill", 0, {}, {}, true, [partial, last]).ok)
+	step = {"pending_hits": [partial], "sounds": []}
+	split.resolve_action_step(step)
+	assert_eq([int(split.balls[0].hp), step.sounds], [before, [Battle.HIT_FAILURE_SOUND]])
+	step = {"pending_hits": [last], "sounds": []}
+	var hits := split.resolve_action_step(step)
+	assert_eq([int(split.balls[0].hp), hits[0].damage, hits[0].skill, step.sounds],
+		[before - 1, 1, true, [130]])
+
 
 ## 诱惑（槽 8）：原生 Battle_objARMY／ENEMY 把目标翻到自己一侧（±3）。
 func test_charm_redirects_targets_to_the_same_side() -> void:

@@ -1060,7 +1060,7 @@ static func _absorb_drain(ball: Dictionary) -> void:
 	MemberState.set_value(ball, "hp", mini(int(ball.max_hp), int(MemberState.value(ball, "hp")) + pool))
 
 
-func _hit(attacker_index: int, target_index: int, skill: bool, percent: int,
+func _attack_hit(attacker_index: int, target_index: int, percent: int,
 		pool: Dictionary, reverse: bool) -> Dictionary:
 	var attacker: Dictionary = balls[attacker_index]
 	var defender: Dictionary = balls[target_index]
@@ -1079,14 +1079,12 @@ func _hit(attacker_index: int, target_index: int, skill: bool, percent: int,
 	# 原生 `Param_dmgBASIC1` 只在满命中（`n100 == 100`）且本次伤害 > 0 时抽查被动附状态；
 	# 技能的附加状态来自物种定义中的 `_procSkill` 返回值，不走这一条。
 	var passive_status: Dictionary = {}
-	if not skill and percent == 100:
+	if percent == 100:
 		passive_status = _passive_status(attacker_index, target_index, portion,
 			int(pool.get(attacker_index, attacker.get("pending", 0))))
 	var damage := portion
 	if critical:
 		var critical_percent := 50
-		if skill:
-			critical_percent = 20
 		if int(attacker_passives[60]) > 0:
 			_notice_passive(attacker, 60)
 		damage += int(portion * (critical_percent + int(attacker_passives[60])) / 100)
@@ -1101,7 +1099,7 @@ func _hit(attacker_index: int, target_index: int, skill: bool, percent: int,
 	# `skill` 随命中带出去：相克提示只有技能那一支会推（原生 `Param_dmg2BASIC`
 	# 的 `0x79056`，而它只被 `Battle_Skill_init` 调用；普攻走 `Param_dmg1BASIC`）。
 	var hit := {"target": target_index, "damage": damage, "critical": critical, "speed_loss": 0,
-		"strength": strength, "skill": skill, "statuses": defender.statuses.duplicate(true)}
+		"strength": strength, "skill": false, "statuses": defender.statuses.duplicate(true)}
 	if not passive_status.is_empty():
 		hit["passive_status"] = passive_status
 	return hit
@@ -2111,7 +2109,7 @@ func _resolve_action_hits(context: Dictionary, pending_hits: Array, sounds: Arra
 					int(hit["percent"]), pool, healing_pool)
 				succeeded = not resolved.is_empty() and bool(resolved[0]["native_success"])
 			else:
-				var attack_hit := _hit(int(context.actor), hit_target, false, int(hit["percent"]),
+				var attack_hit := _attack_hit(int(context.actor), hit_target, int(hit["percent"]),
 					pool, bool(hit["behind"]))
 				resolved.append(attack_hit)
 				succeeded = int(attack_hit.damage) > 0
