@@ -19,6 +19,8 @@ var operation := ""
 var key := ""
 var _path: String
 var _finish_path: String
+var _claim_path: String
+var _writing_path: String
 var _original: Dictionary
 var _store: RefCounted
 var _retry_finish := false
@@ -50,7 +52,25 @@ func begin(store: RefCounted, server: String, target: int, id: String, upload: b
 	_receipt = receipt_path(store.directory, server)
 	var base: String = store.directory.path_join("cloud-" + server.sha256_text().left(16) + "-" + id)
 	_finish_path = base + ".finish"
+	_claim_path = base + "-" + str(slot) + ".claim"
+	_writing_path = base + ".writing"
 	_retry_finish = FileAccess.file_exists(_finish_path)
+	if not _retry_finish and FileAccess.file_exists(_writing_path):
+		var intent: Variant = JSON.parse_string(FileAccess.get_file_as_string(_writing_path))
+		if not intent is Dictionary or not intent.get("key") is String or not intent.get("before") is String or not intent.get("after") is String:
+			return _done(Outcome.KEY_INVALID)
+		if intent.get("slot") != slot or upload:
+			return _done(Outcome.SLOT_CHANGED)
+		key = intent.key
+		if key.length() != 32 or not key.is_valid_hex_number(false) or not FileAccess.file_exists(_claim_path) or FileAccess.get_file_as_string(_claim_path) != key:
+			return _done(Outcome.KEY_INVALID)
+		var current := _snapshot(_original)
+		if current == intent.after:
+			_retry_finish = true
+			return _prepare_finish()
+		if current != intent.before:
+			return _done(Outcome.SLOT_CHANGED)
+		# 尚未写入时继续使用原凭据；保留意图，防止再次中断后误覆盖。
 	if _retry_finish:
 		_path = _finish_path
 		operation = "finish"
@@ -81,7 +101,7 @@ func receive(status: int, payload: Variant) -> Dictionary:
 			payload.get("key") != key or (operation != "claim" and payload.get("action") != operation):
 		if operation == "finish":
 			return _done(Outcome.FINISH_FAILED)
-		if status in [400, 404, 409]:
+		if status in [400, 404, 409] and not FileAccess.file_exists(_writing_path):
 			DirAccess.remove_absolute(_path)
 		if status == 404:
 			return _done(Outcome.NOT_FOUND)
@@ -89,7 +109,10 @@ func receive(status: int, payload: Variant) -> Dictionary:
 			return _done(Outcome.CONFLICT)
 		return _done(Outcome.TRANSFER_FAILED)
 	if operation == "finish":
-		DirAccess.remove_absolute(_path)
+		if FileAccess.file_exists(_writing_path) and DirAccess.remove_absolute(_writing_path) != OK:
+			return _done(Outcome.FINISH_FAILED)
+		if DirAccess.remove_absolute(_path) != OK:
+			return _done(Outcome.FINISH_FAILED)
 		return _done(Outcome.FINISH_RETRIED if _retry_finish else Outcome.DOWNLOAD_DONE)
 	var current: Dictionary = _store.load_slot(slot)
 	if current.status != _original.status or (current.status == "ready" and current.progress != _original.progress):
@@ -110,10 +133,41 @@ func receive(status: int, payload: Variant) -> Dictionary:
 	if not progress is Dictionary:
 		return _done(Outcome.VALIDATION_FAILED)
 	progress.slot = slot
+	if not _record_write(progress):
+		return _done(Outcome.KEY_WRITE_FAILED)
 	if _store.save(slot, progress) != OK:
 		return _done(Outcome.WRITE_FAILED)
-	if DirAccess.rename_absolute(_path, _finish_path) == OK:
-		_path = _finish_path
+	return _prepare_finish()
+
+
+## 在目标槽写入之前原子发布意图。只记录目标槽和内容摘要，不复制整份玩家存档。
+static func _snapshot(saved: Dictionary) -> String:
+	if saved.status == "empty":
+		return "empty"
+	return JSON.stringify(saved.progress, "", true, true).sha256_text()
+
+
+func _record_write(progress: Dictionary) -> bool:
+	var data := JSON.stringify({"slot": slot, "key": key, "before": _snapshot(_original),
+		"after": _snapshot({"status": "ready", "progress": progress})})
+	if FileAccess.file_exists(_writing_path):
+		return FileAccess.get_file_as_string(_writing_path) == data
+	var pending := _writing_path + ".tmp"
+	var file := FileAccess.open(pending, FileAccess.WRITE)
+	if file == null:
+		return false
+	var written := file.store_string(data)
+	file.close()
+	return written and FileAccess.get_file_as_string(pending) == data and \
+		DirAccess.rename_absolute(pending, _writing_path) == OK
+
+
+## 只有 finish 凭据已就位才允许确认。改名失败时保留原键和意图，重启后只补确认。
+func _prepare_finish() -> Dictionary:
+	if DirAccess.rename_absolute(_claim_path, _finish_path) != OK:
+		return _done(Outcome.FINISH_FAILED)
+	_path = _finish_path
+	DirAccess.remove_absolute(_writing_path)
 	operation = "finish"
 	return {"operation": operation, "body": {"id": identifier, "key": key}}
 

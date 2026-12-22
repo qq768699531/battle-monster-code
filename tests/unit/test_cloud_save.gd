@@ -50,6 +50,36 @@ func test_transfer_roundtrip_and_lost_ack() -> void:
 	_cleanup(directory)
 
 
+func test_download_interrupted_before_and_after_slot_write() -> void:
+	var directory := "user://cloud-interrupt-%d" % Time.get_ticks_usec()
+	var store := Store.new(directory, Callable(Story, "initial_progress"),
+		Callable(Story, "validate_progress"), Callable(Story, "save_summary"))
+	assert_eq(store.check_storage(), OK)
+	var incoming := Story.initial_progress(1)
+	incoming.networkId = ID
+	var transfer := Transfer.new()
+	var claim := transfer.begin(store, "test", 1, ID, false)
+	assert_true(transfer._record_write(incoming))
+	transfer = Transfer.new()
+	assert_eq(transfer.begin(store, "test", 1, ID, false), claim)
+	var response: Dictionary = claim.body.duplicate()
+	response.data = incoming
+	# 用同名目录制造凭据改名失败，存档此时已经落盘。
+	var blocked := ProjectSettings.globalize_path(transfer._finish_path)
+	assert_eq(DirAccess.make_dir_absolute(blocked), OK)
+	assert_eq(transfer.receive(200, response).outcome, Transfer.Outcome.FINISH_FAILED)
+	assert_eq(DirAccess.remove_absolute(blocked), OK)
+	assert_eq(Transfer.new().begin(store, "test", 0, ID, false).outcome, Transfer.Outcome.SLOT_CHANGED)
+	var changed := incoming.duplicate(true)
+	changed.parameter.moneyBalance = 735
+	assert_eq(store.save(1, changed), OK)
+	assert_eq(Transfer.new().begin(store, "test", 1, ID, false).outcome, Transfer.Outcome.SLOT_CHANGED)
+	assert_eq(store.load_slot(1).progress, changed)
+	assert_eq(store.save(1, incoming), OK)
+	assert_eq(Transfer.new().begin(store, "test", 1, ID, false), {"operation": "finish", "body": claim.body})
+	_cleanup(directory)
+
+
 func _advance(context: RefCounted) -> void:
 	context.advance_phases(0.5)
 	context.cloud_runtime.run(context)
