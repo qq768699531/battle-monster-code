@@ -348,6 +348,44 @@ func test_network_purchase_checks_event_item_goal() -> void:
 
 ## 原生 `Menu_Network_mKeyPressed` 组 1 的 −5：先开付款确认窗（光标停在「否」），
 ## 选「是」才交给宿主入包，随后换「购买完毕」的确定页。
+func test_cash_interrupt_invalidates_pending_grant_and_allows_retry() -> void:
+	for interrupt in ["pause", "hide"]:
+		var host := FakeHost.new()
+		add_child_autofree(host)
+		var screen: Control = NetworkScene.instantiate()
+		host.add_child(screen)
+		screen.show()
+		host.selected_network_index = 2
+		var confirm: Box = screen.get_node("Confirm")
+		screen._confirm()
+		confirm.window.advance_transition(1.0)
+		confirm.set_selection(0)
+		confirm.accept()
+		assert_false(screen._pending_grant.is_empty(), interrupt)
+		host.notice = "上一笔购买失败"
+		if interrupt == "pause":
+			screen.notification(NOTIFICATION_APPLICATION_PAUSED)
+		else:
+			screen.hide()
+			screen.show()
+		confirm.window.advance_transition(1.0)
+		await get_tree().process_frame
+		assert_true(host.bought.is_empty(), interrupt)
+		assert_false(confirm.visible, interrupt)
+		assert_eq(host.notice, "", interrupt)
+		assert_true(screen._pending_grant.is_empty(), interrupt)
+		assert_eq(host.selected_network_index, 2)
+		screen._confirm()
+		confirm.window.advance_transition(1.0)
+		confirm.set_selection(0)
+		confirm.accept()
+		confirm.window.advance_transition(1.0)
+		await get_tree().process_frame
+		assert_eq(host.bought.size(), 1, interrupt)
+		host.hide()
+		remove_child(host)
+
+
 func test_native_cash_cancel_keeps_selection_without_granting_items() -> void:
 	var host := FakeHost.new()
 	add_child_autofree(host)

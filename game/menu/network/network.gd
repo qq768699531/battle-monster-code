@@ -8,6 +8,20 @@ var _offers: Array[Dictionary]
 var _confirm_armed := false
 ## 正在付款确认的那一格（原生 `Game_Cash_init` 把 `purchase_parameter_bits` 记下来）。
 var _paying: Dictionary = {}
+## 模拟支付只在本次收窗正常结束时发货，中断后清除待发商品。
+var _pending_grant: Dictionary = {}
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_EXIT_TREE:
+		_pending_grant = {}
+	elif what == NOTIFICATION_APPLICATION_PAUSED or \
+			(what == NOTIFICATION_VISIBILITY_CHANGED and not is_visible_in_tree()):
+		if not _pending_grant.is_empty():
+			_pending_grant = {}
+			host.notice = ""
+			$Confirm.hide()
+			$Confirm.stop_transition()
 
 
 func _ready() -> void:
@@ -16,6 +30,7 @@ func _ready() -> void:
 	_offers = host.Menu.native_network_offers()
 	$Confirm.chosen.connect(_on_payment_choice)
 	$Confirm.confirmed.connect(_close_payment)
+	$Confirm.transition_finished.connect(_finish_payment)
 	$OfferGrid.focused.connect(_on_offer_focused)
 	$OfferGrid.activated.connect(_on_offer_activated)
 
@@ -112,10 +127,16 @@ func _on_payment_choice(accepted: bool) -> void:
 	if not accepted:
 		_close_payment()
 		return
-	var offer: Dictionary = _paying
+	_pending_grant = _paying
 	_paying = {}
 	$Confirm.close_window()
-	await $Confirm.transition_finished
+
+
+func _finish_payment(opened: bool) -> void:
+	if opened or _pending_grant.is_empty():
+		return
+	var offer := _pending_grant
+	_pending_grant = {}
 	if not is_inside_tree() or $Confirm.visible:
 		return
 	var bought: Error = host.buy_network_offer(offer)
