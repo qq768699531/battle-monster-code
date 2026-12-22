@@ -11,16 +11,28 @@ from service_common import (
     _valid_island_id, _valid_monster, _valid_name,
 )
 
+# Compatibility policy. Expiration ends buying only, never the seller's
+# ability to recover a monster. A missing timestamp permits recovery only.
+LISTING_LIFETIME = 7 * 24 * 60 * 60
+
+
+def _expires_at(listing: dict[str, Any]) -> int:
+    created = listing.get("created_at")
+    return created + LISTING_LIFETIME if type(created) is int and created >= 0 else 0
+
+
 class MarketRoutes:
     def _market_rows(self, viewer: str, params: dict[str, list[str]]) -> list[dict[str, Any]]:
         rows = []
+        now = _now()
         for item in self.state["listings"]:
             if not isinstance(item, dict) or item.get("status") not in ("active", "sold", "cancelled") \
                     or not _valid_name(item.get("seller")):
                 raise ServiceError(409, "invalid_listing", "Stored market listing is invalid.")
             if item["status"] == "active" and item["seller"] != viewer:
                 _require_market_listing(item)
-                rows.append(item)
+                if now < _expires_at(item):
+                    rows.append(item)
         species = _query_int(params, "species", -1)
         attribute = _query_int(params, "attr", 0)
         if species >= 0:
@@ -45,7 +57,7 @@ class MarketRoutes:
             seller = self.state["users"].get(item["seller"])
             if not isinstance(seller, dict) or not _valid_island_id(seller.get("island_id")):
                 raise ServiceError(409, "invalid_listing", "Market seller has no valid public ID.")
-            listings.append({**item, "seller_id": seller["island_id"]})
+            listings.append({**item, "seller_id": seller["island_id"], "expires_at": _expires_at(item)})
         return {"total": len(rows), "page": page, "limit": limit,
                 "listings": listings}
 
@@ -62,6 +74,7 @@ class MarketRoutes:
 
     def _market_mine(self, username: str, params: dict[str, list[str]]) -> dict[str, Any]:
         rows = []
+        now = _now()
         for item in self.state["listings"]:
             if not isinstance(item, dict) or item.get("status") not in ("active", "sold", "cancelled") \
                     or not _valid_name(item.get("seller")):
@@ -81,7 +94,9 @@ class MarketRoutes:
                     raise ServiceError(409, "invalid_listing", "Market seller has no valid public ID.")
                 listings.append({**item, "seller_id": seller_id})
             else:
-                listings.append(item)
+                # Keep "active" for the original cancel/restore transaction.
+                deadline = _expires_at(item)
+                listings.append({**item, "expired": now >= deadline, "expires_at": deadline})
         return {"total": len(rows), "page": page, "limit": limit,
                 "listings": listings}
 
@@ -131,17 +146,21 @@ class MarketRoutes:
             if listing.get("collected"):
                 raise ServiceError(409, "already_collected", "This listing was already collected.")
             listing["collected"] = True
+            # The client credits the full price. Also cover older uncollected sales.
+            listing["fee"] = 0
+            listing["proceeds"] = listing["price"]
         else:
             if listing["seller"] == username:
                 raise ServiceError(400, "self_purchase", "You cannot buy your own listing.")
-            if listing["status"] != "active":
+            now = _now()
+            if listing["status"] != "active" or now >= _expires_at(listing):
                 raise ServiceError(409, "listing_closed", "This listing is no longer active.")
             if transactional and (type(body.get("expected_price")) is not int or
                                   body["expected_price"] != listing["price"]):
                 raise ServiceError(409, "price_changed", "Market listing price does not match.")
             listing["status"] = "sold"
             listing["buyer"] = username
-            listing["sold_at"] = _now()
+            listing["sold_at"] = now
         return 200, {"listing": listing}
 
     def _request_market(

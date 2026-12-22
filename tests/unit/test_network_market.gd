@@ -524,6 +524,30 @@ func test_buy_list_reentry_checks_live_listings_instead_of_cached_counts() -> vo
 
 
 ## 我的出售列表：取消出售把精灵放回球袋、收取货款把钱加进存档金币。
+func test_expired_listing_can_only_be_reclaimed() -> void:
+	var context := _context(_progress([], [], 0))
+	var market: Object = context.market_runtime
+	market.selected = 2
+	market.dispatch(context, TouchCode.Key.OK)
+	var listing := {"id": "aaaaaaaaaaaaaaaa", "seller": "01123456789", "price": 120,
+		"status": "active", "expired": true, "monster": _monster(_species(0, 3, 16))}
+	var payload := {"total": 1, "page": 1, "limit": 6, "listings": [listing]}
+	market.complete(context, "market-mine", 200, payload)
+	var row: Dictionary = market.my_rows[0]
+	assert_true(row.get("expired", false))
+	assert_false(row.on_sale)
+	market.dispatch(context, TouchCode.Key.OK)
+	assert_eq(int(market.modal_id), Msg.Id.MARKET_CANCEL_CONFIRM)
+	context.advance_phases(0.2)
+	context.modal_selection = 0
+	market.dispatch_modal(context, TouchCode.Key.OK)
+	context.advance_phases(0.2)
+	market.run(context)
+	assert_eq(context._pending_effects.back().action, "market-cancel")
+	payload.limit = MarketRuntime.BUY_PAGE_SIZE
+	assert_null(MarketRuntime._rows(payload, true))
+
+
 func test_sell_list_cancel_and_collect() -> void:
 	var species := _species(0, 3, 16)
 	var progress := _progress([], [], 0)
@@ -989,6 +1013,8 @@ func test_sell_list_batches_shared_rows_and_formats_the_footer() -> void:
 	listings[1].status = "sold"
 	listings[1].seller_id = "01123456789"
 	listings[1].buyer = "01987654321"
+	listings[2].expired = true
+	listings[2].on_sale = false
 	var paint := {"scene": 15, "network_market_open": true, "network_market_page": 5,
 		"window_state": 4, "window_geometry_phase": 4.0, "window_transition_alpha": 1.0,
 		"network_market_mine_rows": listings,
@@ -1017,6 +1043,7 @@ func test_sell_list_batches_shared_rows_and_formats_the_footer() -> void:
 		assert_eq(Rect2i(sell.rows[index].get_global_rect()), layout.rows[index],
 			"批量条目布局与命中区一致")
 	assert_eq(sell.rows[0].price_label.text, "8888")
+	assert_eq(sell.rows[2].status_label.text, "已过期")
 	assert_true(sell.rows[0].status_label.visible, "在售条目保持出售中文字")
 	assert_false(sell.rows[1].status_label.visible, "已售出条目隐藏状态文字")
 	assert_true(sell.rows[1].buyer_heading.visible, "已售出条目显示 BUYER 图标")

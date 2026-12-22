@@ -927,6 +927,8 @@ static func _rows(payload: Dictionary, buying: bool) -> Variant:
 				seen.has(entry.id) or not entry.get("seller") is String or entry.seller.is_empty() or \
 				not entry.get("price") is int or entry.price <= 0 or entry.price > 1000000 or \
 				entry.get("status") not in allowed_status or \
+				not entry.get("expired", false) is bool or \
+				(entry.get("expired", false) and (buying or entry.status != "active")) or \
 				(entry.status == "sold" and \
 				(not entry.get("buyer") is String or entry.buyer.is_empty())) or \
 				not Story.valid_monster(entry.get("monster")):
@@ -945,7 +947,8 @@ static func _rows(payload: Dictionary, buying: bool) -> Variant:
 			"seller": entry.seller,
 			"seller_id": seller_id,
 			"status": entry.status,
-			"on_sale": entry.status != "sold",
+			"expired": entry.get("expired", false),
+			"on_sale": entry.status == "active" and not entry.get("expired", false),
 			"buyer": str(entry.get("buyer", "")),
 			"species": monster.species,
 			"level": monster.level,

@@ -150,9 +150,11 @@ func present(paint: Dictionary) -> void:
 			continue
 		var listing: Dictionary = listings[index]
 		var on_sale := bool(listing.get("on_sale", str(listing.get("status", "")) != "sold"))
-		if on_sale:
+		var expired := bool(listing.get("expired", false))
+		if on_sale or expired:
 			row.present(int(listing.get("level", 0)), int(listing.get("brain_current", 0)),
-				int(listing.get("brain_limit", 0)), _on_sale, int(listing.get("price", 0)), index == selected)
+				int(listing.get("brain_limit", 0)), "已过期" if expired else _on_sale,
+				int(listing.get("price", 0)), index == selected)
 		else:
 			row.present_buyer(int(listing.get("level", 0)), int(listing.get("brain_current", 0)),
 				int(listing.get("brain_limit", 0)), IslandId.masked(listing["seller_id"]),
