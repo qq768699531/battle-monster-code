@@ -35,7 +35,7 @@ const UI_THEME = preload("res://engine/ui/native_label/ui_theme.tres")
 const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
 
 ## `DrawMessage` 只画正文，不接受确认或取消。
-enum Form { OK, SELECT, MESSAGE }
+enum Footer { OK, YES_NO, NONE }
 
 ## 窗宽：原生 `Menu_win_Box2_DrawSelect(&width__0, …)` 的 160；正文按 `宽 − 16` 折行。
 @export var width := 160
@@ -87,7 +87,7 @@ var kind: int:
 		if window != null:
 			window.kind = value
 
-var _form := Form.OK
+var _form := Footer.OK
 var _body := ""
 var _selected := 1
 var _neutral := false
@@ -176,9 +176,20 @@ func _on_window_transition_finished(opened: bool) -> void:
 	_sequence.transition_finished(opened)
 
 
+## 页脚随正文一起排队。无按钮、单键和双选共用相同的开合与命中逻辑。
+func present_dialog(text: String, footer: Footer, selected: int = 1) -> void:
+	match footer:
+		Footer.NONE:
+			_request_presentation(text, footer, 0, false, text)
+		Footer.OK:
+			_request_presentation(text, footer, 0)
+		Footer.YES_NO:
+			_request_presentation(text, footer, selected, selected < 0)
+
+
 ## 原生 `Menu_win_Box2_DrawOk`：一段正文 + 点线 + 确定键。
 func present_message(text: String) -> void:
-	_request_presentation(text, Form.OK, 0)
+	present_dialog(text, Footer.OK)
 
 
 ## 原生 `Menu_win_Box2_DrawMessage`：纯正文，供网络连接、加载等尚未完成的操作使用。
@@ -186,25 +197,25 @@ func present_status(text: String, indicator: String = "") -> void:
 	var displayed := text
 	if not indicator.is_empty():
 		displayed = "%s %s" % [text, indicator]
-	_request_presentation(displayed, Form.MESSAGE, 0, false, text)
+	_request_presentation(displayed, Footer.NONE, 0, false, text)
 
 
 ## 原生 `Menu_win_Box2_DrawSelect`：一段正文 + 点线 + 是／否。`selected` 默认落在「否」。
 func present_select(text: String, selected: int = 1) -> void:
-	_request_presentation(text, Form.SELECT, selected)
+	present_dialog(text, Footer.YES_NO, selected)
 
 
 ## 原生 `Field_Item_DrawSelect` 的数量相位：是／否两颗画出来但都不选中（光标还不在框里）。
 func present_neutral(text: String) -> void:
-	_request_presentation(text, Form.SELECT, 1, true)
+	present_dialog(text, Footer.YES_NO, -1)
 
 
 ## 等待动画只更新当前消息的文字，不请求独立提示框。
 func set_status_indicator(indicator: String) -> void:
-	if _form != Form.MESSAGE:
+	if _form != Footer.NONE:
 		push_error("Cannot update the indicator of a non-status dialog.")
 		return
-	_present("%s %s" % [_status_base, indicator], Form.MESSAGE, 0)
+	_present("%s %s" % [_status_base, indicator], Footer.NONE, 0)
 
 
 ## 数量步骤和选择高亮属于同一个交互，不请求独立确认框。
@@ -214,7 +225,7 @@ func set_neutral_selection(neutral: bool, selected: int = 1) -> void:
 	_refresh_choices()
 
 
-func _request_presentation(text: String, form: Form, selected: int,
+func _request_presentation(text: String, form: Footer, selected: int,
 		neutral: bool = false, status_base: String = "") -> void:
 	_sequence.present({"text": text, "form": form, "selected": selected, "width": width,
 		"neutral": neutral, "status_base": status_base})
@@ -231,7 +242,7 @@ func _apply_presentation(content: Dictionary) -> void:
 
 ## 方向盘左右换是／否（原生选择页只有两颗键：0 是、1 否）。
 func move_selection(change: int) -> void:
-	if _form != Form.SELECT or is_transitioning():
+	if _form != Footer.YES_NO or is_transitioning():
 		return
 	_selected = posmod(_selected + change, 2)
 	_refresh_choices()
@@ -255,9 +266,9 @@ func set_choice_mouse_enabled(enabled: bool) -> void:
 
 ## OK／触控确认：确定页直接回报，选择页把当前光标当答案。
 func accept() -> void:
-	if _form == Form.MESSAGE or is_transitioning():
+	if _form == Footer.NONE or is_transitioning():
 		return
-	if _form == Form.OK:
+	if _form == Footer.OK:
 		confirmed.emit()
 	else:
 		chosen.emit(_selected == 0)
@@ -266,15 +277,15 @@ func accept() -> void:
 ## CLR：选择页等价于「否」（原生 `Battle_Run_mKeyPressed` 的 answer = 0 走回 MENU）；
 ## 确定页与 OK 同义（`Battle_Run_mKeyPressed` 的子状态 1 把 CLR 和 OK 都当推进）。
 func cancel() -> void:
-	if _form == Form.MESSAGE or is_transitioning():
+	if _form == Footer.NONE or is_transitioning():
 		return
-	if _form == Form.SELECT:
+	if _form == Footer.YES_NO:
 		chosen.emit(false)
 	else:
 		confirmed.emit()
 
 
-func form() -> Form:
+func form() -> Footer:
 	return _form
 
 
@@ -322,8 +333,10 @@ func selection() -> int:
 ## 按稳态窗口矩形提供按键命中区，供外部输入宿主使用。
 func choice_rects(rect: Rect2i) -> Array[Rect2i]:
 	var result: Array[Rect2i] = []
+	if _form == Footer.NONE:
+		return result
 	var buttons: Array[Button] = []
-	if _form == Form.OK:
+	if _form == Footer.OK:
 		buttons.append(_confirm)
 	else:
 		buttons.assign([_yes, _no])
@@ -338,14 +351,14 @@ func choice_rects(rect: Rect2i) -> Array[Rect2i]:
 
 ## 宿主直接指定光标（原生各页的 cursor 与确认框共用同一个值）。
 func set_selection(index: int) -> void:
-	if _form != Form.SELECT:
+	if _form != Footer.YES_NO:
 		return
 	_selected = int(index != 0)
 	_refresh_choices()
 
 
 ## 仅在窗口未显示或旧窗完成收拢后绑定独立消息；同框状态更新使用专用接口。
-func _present(text: String, form: Form, selected: int) -> void:
+func _present(text: String, form: Footer, selected: int) -> void:
 	_form = form
 	_neutral = false
 	_body = text
@@ -366,7 +379,7 @@ func _present(text: String, form: Form, selected: int) -> void:
 		else:
 			rich_lines.append({})
 	if not header:
-		if form == Form.MESSAGE:
+		if form == Footer.NONE:
 			window.window_size = ConfirmLayout.message_size(width, lines.size())
 		else:
 			window.window_size = ConfirmLayout.select_size(width, lines.size())
@@ -376,13 +389,13 @@ func _present(text: String, form: Form, selected: int) -> void:
 	for index in range(1, _lines.get_child_count()):
 		var row: Control = _lines.get_child(index)
 		row.custom_minimum_size.x = 0.0
-	_divider.visible = form != Form.MESSAGE
-	_confirm.visible = form == Form.OK
-	_yes.visible = form == Form.SELECT
-	_no.visible = form == Form.SELECT
-	if form == Form.OK:
+	_divider.visible = form != Footer.NONE
+	_confirm.visible = form == Footer.OK
+	_yes.visible = form == Footer.YES_NO
+	_no.visible = form == Footer.YES_NO
+	if form == Footer.OK:
 		_confirm.get_node("Choice").present(_assets.text_message(Msg.SOURCE, Msg.Id.CONFIRM_OK), true)
-	elif form == Form.SELECT:
+	elif form == Footer.YES_NO:
 		_refresh_choices()
 
 
@@ -429,7 +442,7 @@ func _refresh_choices() -> void:
 ## 触控/鼠标按下某一颗键：光标不在它上面时只把光标移过去（原生按光标分配触控键），
 ## 光标已经在的那颗才是确认；数量阶段的中性态（`_neutral`）同样先移光标。
 func _choose(accepted: bool) -> void:
-	if _form != Form.SELECT or is_transitioning():
+	if _form != Footer.YES_NO or is_transitioning():
 		return
 	var index := int(not accepted)
 	if _neutral or index != _selected:

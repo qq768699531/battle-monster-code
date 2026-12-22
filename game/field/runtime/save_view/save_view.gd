@@ -44,7 +44,7 @@ func open(texts: Dictionary, message_id: int = Msg.Id.FIELD_SAVE_IN_PROGRESS,
 	show()
 	if saves:
 		_window.hide()
-		_saving_window.present(_text(message_id), Box2Prompt.Form.MESSAGE)
+		_saving_window.present(_text(message_id), Box2Prompt.Footer.NONE)
 		_saving_window.show()
 		_saving_window.open_window()
 	else:
@@ -87,7 +87,7 @@ func result_text() -> String:
 
 
 func _present_done(message: String) -> void:
-	_window.present_fitted(message, Box2Prompt.Form.OK)
+	_window.present_fitted(message, Box2Prompt.Footer.OK)
 	_window.show()
 	_window.open_window()
 

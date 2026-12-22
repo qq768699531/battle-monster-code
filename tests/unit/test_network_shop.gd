@@ -428,7 +428,7 @@ func test_screen_confirm_opens_payment_then_buys() -> void:
 	await get_tree().process_frame
 	assert_eq(host.bought.size(), 1)
 	assert_eq(int(host.bought[0]["id"]), int(screen._offers[2]["id"]), "买的是光标那一格")
-	assert_eq(confirm.form(), Box.Form.OK, "付款后换「购买完毕」的确定页")
+	assert_eq(confirm.form(), Box.Footer.OK, "付款后换「购买完毕」的确定页")
 
 
 func test_owned_green_offer_shows_native_warning() -> void:
@@ -443,7 +443,7 @@ func test_owned_green_offer_shows_native_warning() -> void:
 			break
 	screen._confirm()
 	var confirm: Box = screen.get_node("Confirm")
-	assert_true(confirm.visible and confirm.form() == Box.Form.OK, "已拥有时开原版警告框而非付款框")
+	assert_true(confirm.visible and confirm.form() == Box.Footer.OK, "已拥有时开原版警告框而非付款框")
 	assert_true(host.bought.is_empty())
 
 

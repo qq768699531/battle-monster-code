@@ -1350,7 +1350,7 @@ func _open_capture_result() -> void:
 		message = Msg.Id.CAPTURE_SUCCEEDED
 	elif _capture_escaped:
 		message = Msg.Id.CAPTURE_ESCAPED
-	$CaptureBox.present(_assets.text_message(Msg.SOURCE, message), Box2Prompt.Form.OK)
+	$CaptureBox.present(_assets.text_message(Msg.SOURCE, message), Box2Prompt.Footer.OK)
 	$CaptureBox.show()
 	$CaptureBox.open_window()
 	_refresh_display()

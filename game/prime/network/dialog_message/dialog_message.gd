@@ -1,6 +1,7 @@
 extends Node2D
 ## Prime 模态与警告复用共用 Box2 确认框；状态机只请求相位，窗口播放器负责动画。
 
+const ConfirmBox = preload("res://engine/ui/confirm_box/confirm_box.gd")
 const ConfirmLayout = preload("res://engine/ui/confirm_layout/confirm_layout.gd")
 const WindowGeometry = preload("res://engine/ui/window_transition/window_geometry.gd")
 const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
@@ -50,10 +51,7 @@ func open_message(layout: Dictionary, state: int, single: bool, selected: int) -
 	show()
 	var text: String = "\n".join(layout.lines)
 	_box.width = layout.rect.size.x
-	if single:
-		_box.present_message(text)
-	else:
-		_box.present_select(text, selected)
+	_box.present_dialog(text, ConfirmBox.Footer.OK if single else ConfirmBox.Footer.YES_NO, selected)
 	_box.show()
 	_box.present_player_phase(state)
 

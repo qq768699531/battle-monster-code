@@ -4,7 +4,6 @@ const BoxScene = preload("res://engine/ui/confirm_box/confirm_box.tscn")
 const Box = preload("res://engine/ui/confirm_box/confirm_box.gd")
 const PromptScene = preload("res://game/field/runtime/box2_prompt/box2_prompt.tscn")
 const Prompt = preload("res://game/field/runtime/box2_prompt/box2_prompt.gd")
-const Msg = preload("res://engine/ui/msg/msg.gd")
 const FieldScene = preload("res://game/field/runtime/field_runtime/field_runtime.tscn")
 const FieldRuntime = preload("res://game/field/runtime/field_runtime/field_runtime.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
@@ -113,15 +112,50 @@ func test_mounted_confirmation_buttons_receive_pointer_input() -> void:
 	assert_eq(answers, [true] as Array[bool])
 
 
-func test_ok_form_swaps_to_the_single_confirm_key() -> void:
-	_box.present_message("全部复活了")
-	var confirm: Button = _box.get_node("WindowFrame/Bounds/Content/Layout/ConfirmBody/Confirm")
-	assert_eq([_box.form(), _box.get_node("WindowFrame/Bounds/Content/Layout/ConfirmBody/Yes").visible,
-		_box.get_node("WindowFrame/Bounds/Content/Layout/ConfirmBody/Confirm").visible], [Box.Form.OK, false, true],
-		"确定页只留确定键")
-	assert_eq(confirm.get_node("Choice/Caption").text,
-		_box.get_node("/root/AssetCatalog").text_message(Msg.SOURCE, Msg.Id.CONFIRM_OK),
-		"确定键文案取原生 85／86 之外的 OK")
+## Box2 的正文按钮由 DrawMessage、DrawOk、DrawSelect 分别设置，
+## Menu_win_Box4_DrawWindow:76 才调用通用 DrawKeyInfo。
+func test_box2_forms_only_accept_their_own_actions() -> void:
+	for form in [Box.Footer.NONE, Box.Footer.OK, Box.Footer.YES_NO]:
+		var viewport := SubViewport.new()
+		viewport.size = Vector2i(400, 240)
+		add_child_autofree(viewport)
+		var dialog := BoxScene.instantiate()
+		viewport.add_child(dialog)
+		watch_signals(dialog)
+		dialog.present_dialog("继续？", form)
+		dialog.open_window()
+		dialog.window.advance_transition(1.0)
+		assert_eq(dialog.form(), form)
+		assert_eq(dialog.window.phase, Box.WindowTransition.BoxPhase.STABLE)
+		for slot in [Box.WindowTransition.FooterSlot.LEFT, Box.WindowTransition.FooterSlot.RIGHT]:
+			assert_false(dialog.window.footer_available(slot))
+		var areas: Array[Rect2i] = dialog.choice_rects(Rect2i(dialog.window.window_rect()))
+		match form:
+			Box.Footer.NONE:
+				assert_eq(areas.size(), 0)
+				dialog.accept()
+				dialog.cancel()
+				assert_signal_not_emitted(dialog, "chosen")
+				assert_signal_not_emitted(dialog, "confirmed")
+			Box.Footer.OK:
+				assert_eq(areas.size(), 1)
+				_tap_point(viewport, Vector2(areas[0].get_center()))
+				assert_signal_emit_count(dialog, "confirmed", 1)
+				assert_signal_not_emitted(dialog, "chosen")
+			Box.Footer.YES_NO:
+				assert_eq(areas.size(), 2)
+				_tap_point(viewport, Vector2(areas[0].get_center()))
+				assert_eq(dialog.selection(), 0)
+				assert_signal_not_emitted(dialog, "chosen")
+				_tap_point(viewport, Vector2(areas[0].get_center()))
+				assert_signal_emitted_with_parameters(dialog, "chosen", [true])
+				_tap_point(viewport, Vector2(areas[1].get_center()))
+				_tap_point(viewport, Vector2(areas[1].get_center()))
+				assert_signal_emitted_with_parameters(dialog, "chosen", [false])
+				assert_signal_emit_count(dialog, "chosen", 2)
+				assert_signal_not_emitted(dialog, "confirmed")
+		dialog.close_window()
+		dialog.window.advance_transition(1.0)
 
 
 func test_status_matches_native_message_geometry_and_has_no_actions() -> void:
@@ -278,11 +312,11 @@ func test_message_prompt_closes_before_showing_next_message() -> void:
 	add_child_autofree(prompt)
 	var transitions: Array[bool] = []
 	prompt.transition_finished.connect(func(opened: bool) -> void: transitions.append(opened))
-	prompt.present("正在保存", Prompt.Form.MESSAGE)
+	prompt.present("正在保存", Prompt.Footer.NONE)
 	prompt.open_window()
 	_assert_opening_bar(prompt.window)
 	prompt.window.advance_transition(1.0)
-	prompt.present("保存完成", Prompt.Form.OK)
+	prompt.present("保存完成", Prompt.Footer.OK)
 	assert_eq(prompt.body_text(), "正在保存")
 	assert_true(prompt.is_transitioning())
 	prompt.window.advance_transition(1.0)
@@ -295,13 +329,13 @@ func test_message_prompt_closes_before_showing_next_message() -> void:
 func test_prompt_fitted_width_is_scoped_to_the_queued_message() -> void:
 	var prompt: Control = PromptScene.instantiate()
 	add_child_autofree(prompt)
-	prompt.present("A", Prompt.Form.MESSAGE)
+	prompt.present("A", Prompt.Footer.NONE)
 	prompt.open_window()
 	prompt.window.advance_transition(1.0)
 	assert_eq(prompt.window.window_size, Vector2i(160, 31))
 	assert_false(prompt.confirm_visible())
-	prompt.present_fitted("A".repeat(160), Prompt.Form.OK)
-	prompt.present("B", Prompt.Form.MESSAGE)
+	prompt.present_fitted("A".repeat(160), Prompt.Footer.OK)
+	prompt.present("B", Prompt.Footer.NONE)
 	assert_eq(prompt.window.window_size, Vector2i(160, 31))
 	prompt.window.advance_transition(1.0)
 	assert_eq(prompt.window.window_size.x, Box.ConfirmLayout.FIT_MAX_WIDTH)
@@ -329,7 +363,7 @@ func test_inn_result_is_a_second_animated_dialog() -> void:
 	inn.handle_key("Enter")
 	assert_eq(field.inn_view, inn, "收窗期间不能退出旅店")
 	inn.window.advance_transition(1.0)
-	assert_eq(inn.form(), Box.Form.OK)
+	assert_eq(inn.form(), Box.Footer.OK)
 	assert_ne(inn.body_text(), first)
 	assert_true(inn.is_transitioning(), "结果框从开窗动画开始")
 	inn.window.advance_transition(1.0)

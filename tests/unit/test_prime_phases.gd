@@ -169,7 +169,7 @@ func test_prime_dialog_uses_shared_confirmation_and_matching_hit_regions() -> vo
 	dialog.open_message(layout, 1, false, 1)
 	dialog.advance_transition(0.2)
 	var box: ConfirmBox = dialog._box
-	assert_eq(box.form(), ConfirmBox.Form.SELECT)
+	assert_eq(box.form(), ConfirmBox.Footer.YES_NO)
 	assert_eq(box.selection(), 1)
 	assert_eq(box._yes.mouse_filter, Control.MOUSE_FILTER_IGNORE, "输入由 Prime 命中区统一派发")
 	assert_eq(dialog.presentation_phase().x, 4)
@@ -210,7 +210,7 @@ func test_network_error_uses_shared_window_clock_and_button_region() -> void:
 	assert_eq(context.window_state, 4, "入口错误由确认框播放器推进到稳态")
 	var request: Node = context.view._request
 	var box: ConfirmBox = request._box
-	assert_eq(box.form(), ConfirmBox.Form.OK)
+	assert_eq(box.form(), ConfirmBox.Footer.OK)
 	assert_eq(box.body_text(), "[color=#ff0000]连接失败[/color]")
 	var region: Dictionary = context.view.regions[0]
 	assert_eq(Rect2i(region.x, region.y, region.width, region.height), Rect2i(box._confirm.get_global_rect()))

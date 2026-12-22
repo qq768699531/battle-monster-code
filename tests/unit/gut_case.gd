@@ -10,6 +10,24 @@ const BusyFixtureScene = preload("res://engine/ui/busy_overlay/busy_overlay.tscn
 var _menu_fixture_stories: Array[StoryRuntime] = []
 
 
+func _tap_footer(window: Control, slot: int, touch: bool = false) -> void:
+	_tap_point(window.get_viewport(), Vector2(window.footer_rect(slot).get_center()), touch)
+
+
+func _tap_point(viewport: Viewport, point: Vector2, touch: bool = false) -> void:
+	for pressed: bool in [true, false]:
+		var event: InputEvent
+		if touch:
+			event = InputEventScreenTouch.new()
+		else:
+			event = InputEventMouseButton.new()
+			event.button_index = MOUSE_BUTTON_LEFT
+			event.global_position = point
+		event.position = point
+		event.pressed = pressed
+		viewport.push_input(event, true)
+
+
 func add_entry_overlay_fixture(entry: Node2D) -> void:
 	var content := Node2D.new()
 	content.name = "DynamicContent"
