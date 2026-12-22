@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlsplit
 from service_common import (
-    API_PREFIX, ISLAND_DEFAULTS, ISLAND_PROGRESS_MAX, MAX_BATTLE_RATING, MAX_PASSWORD,
+    API_PREFIX, ISLAND_DEFAULTS, ISLAND_LOCAL_WINS_MAX, ISLAND_PROGRESS_MAX, MAX_BATTLE_RATING, MAX_PASSWORD,
     PBKDF2_ROUNDS, ServiceError, _now, _object, _valid_island_id, _valid_name,
 )
 from service_battle import BattleRoutes
@@ -104,6 +104,8 @@ class ServiceCore:
                     (type(island["standard_points"]) is not int or
                      not 0 <= island["standard_points"] <= ISLAND_PROGRESS_MAX):
                 raise RuntimeError("Service data has invalid island progress.")
+            if type(island["local_wins"]) is not int or not 0 <= island["local_wins"] <= ISLAND_LOCAL_WINS_MAX:
+                raise RuntimeError("Service data has invalid island local wins.")
         # 旧数据的账户没有公开编号：按注册同一条路径补一个，并去重。
         seen: set[str] = set()
         for user in data["users"].values():

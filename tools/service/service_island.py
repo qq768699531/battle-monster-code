@@ -7,7 +7,8 @@ import json
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlsplit
 from service_common import (
-    ISLAND_DEFAULTS, ISLAND_LEVEL_MAX, ISLAND_MAP_FIRST, ISLAND_MAP_LAST, ISLAND_PROGRESS_MAX,
+    ISLAND_DEFAULTS, ISLAND_LEVEL_MAX, ISLAND_LOCAL_AWARD, ISLAND_LOCAL_WINS_MAX,
+    ISLAND_MAP_FIRST, ISLAND_MAP_LAST, ISLAND_PROGRESS_MAX,
     MAX_ISLAND_FAVORITES, MAX_ISLAND_LOG, ServiceError, _now, _object, _valid_island_id,
 )
 
@@ -65,7 +66,7 @@ class IslandRoutes:
             raise ServiceError(409, "island_progress_uninitialized", "Island progress is not initialized.")
         award = 7
         if island_id == user["island_id"]:
-            award = 5
+            award = ISLAND_LOCAL_AWARD
         island["standard_points"] = min(ISLAND_PROGRESS_MAX, island["standard_points"] + award)
         self._refresh_island_level(island)
         return 200, {"island_id": island_id, "map": map_id, "award": award,
@@ -164,6 +165,10 @@ class IslandRoutes:
             if supplied_points is not None and (type(supplied_points) is not int or
                     not 0 <= supplied_points <= ISLAND_PROGRESS_MAX):
                 raise ServiceError(400, "invalid_island_progress", "Invalid standard progress.")
+            local_wins = body.get("local_wins", 0)
+            if type(local_wins) is not int or not 0 <= local_wins <= ISLAND_LOCAL_WINS_MAX or (
+                    local_wins and (supplied_points is None or supplied_points < local_wins * ISLAND_LOCAL_AWARD)):
+                raise ServiceError(400, "invalid_island_progress", "Invalid local win count.")
             day = None
             if snapshot is not None:
                 _object(snapshot, "snapshot")
@@ -184,8 +189,16 @@ class IslandRoutes:
                 if not 0 <= body["boxes"] < (1 << 25):
                     raise ServiceError(400, "invalid_island_boxes",
                                        "boxes must be a 25-bit integer.")
+            # First upload already includes local wins. Later uploads add only
+            # unseen wins, preserving online awards across retries and old saves.
+            previous_wins = island["local_wins"]
             if island["standard_points"] is None and supplied_points is not None:
                 island["standard_points"] = supplied_points
+            elif island["standard_points"] is not None and local_wins > previous_wins:
+                island["standard_points"] = min(
+                    ISLAND_PROGRESS_MAX, island["standard_points"] + ISLAND_LOCAL_AWARD * (local_wins - previous_wins))
+            if island["standard_points"] is not None:
+                island["local_wins"] = max(previous_wins, local_wins)
             island["snapshot"] = snapshot
             self._refresh_island_level(island)
             if isinstance(body.get("boxes"), int) and not isinstance(body.get("boxes"), bool):
@@ -201,6 +214,7 @@ class IslandRoutes:
                          "display_name": user["profile"]["display_name"],
                          "snapshot": island["snapshot"],
                          "standard_points": island["standard_points"],
+                         "local_wins": island["local_wins"],
                          "likes": island["likes"], "visits": island["visits"],
                          "my_visits": island["my_visits"],
                          "favorites": len(island["favorites"])}

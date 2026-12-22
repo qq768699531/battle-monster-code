@@ -657,6 +657,20 @@ class ServiceTest(unittest.TestCase):
             self.assertNotEqual(health["service_id"],
                                 Service(Path(second)).state["service_id"])
 
+    def test_island_local_wins_merge_once_with_online_awards(self):
+        token = self.register("story_island")
+        snapshot = {"level": 1, "experience": [0, 20]}
+        body = {"snapshot": snapshot, "standard_points": 10, "local_wins": 2}
+        _, first = self.request("PUT", "/island", body, token)
+        self.assertEqual(first["standard_points"], 10)
+        self.request("POST", "/island/progress", {"island_id": first["id"], "map": 109},
+                     token, "f" * 32)
+        for count in (3, 3, 2):
+            updated = dict(body, local_wins=count, standard_points=5 * count)
+            _, synced = self.request("PUT", "/island", updated, token)
+            self.assertEqual((synced["standard_points"], synced["local_wins"]), (20, 3))
+        self.assertEqual(self.request("PUT", "/island", dict(body, local_wins=-1), token)[0], 400)
+
     def test_island_progress_is_idempotent_and_authoritative(self):
         owner, visitor = self.register("progress_owner"), self.register("progress_visitor")
         owner_id = self.request("GET", "/island", token=owner)[1]["id"]

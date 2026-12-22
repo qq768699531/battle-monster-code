@@ -27,10 +27,12 @@ MAX_ISLAND_LOG = 100
 # 未知岛快照里客户端自报的等级进度上限（`Param_stdSET` 的 level 上限同主角等级 99）。
 ISLAND_LEVEL_MAX = 99
 ISLAND_PROGRESS_MAX = 99000
+ISLAND_LOCAL_AWARD = 5
+ISLAND_LOCAL_WINS_MAX = ISLAND_PROGRESS_MAX // ISLAND_LOCAL_AWARD
 # 未知岛账户级字段；旧数据文件缺的键在 `_load` 里按这份默认值补齐。
 ISLAND_DEFAULTS = {"snapshot": None, "likes": 0, "visits": 0, "my_visits": 0,
                    "visited": [], "liked_by": [], "favorites": [], "log": [],
-                   "box_taken": 0, "box_day": None, "standard_points": None}
+                   "box_taken": 0, "box_day": None, "standard_points": None, "local_wins": 0}
 # 未知岛公开编号：11 位数字，按原生电话号码的格式（`Online_phnIsERROR` 的判据）：
 # "01" 开头、第 3..6 位与第 6..10 位两组四位数字都不是 0。
 ISLAND_ID_LENGTH = 11

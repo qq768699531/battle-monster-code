@@ -1090,6 +1090,17 @@ func _store_island_entry_points(slot: int, payload: Dictionary) -> Error:
 	if saved.get("status") != "ready" or not _selected_save_id_matches(slot):
 		push_error("联网期间所选存档不可用或已更换；未知岛进度未写入。")
 		return ERR_BUSY
+	var local_wins := int(saved.progress.parameter.get("islandLocalWins", 0))
+	if local_wins > 0 and not payload.has("local_wins"):
+		push_warning("旧版服务未同步本地胜场，保留本地未知岛进度。")
+		return OK
+	var synced: Variant = payload.get("local_wins", 0)
+	if not (synced is int or synced is float) or not is_finite(float(synced)) or \
+			synced != floorf(synced) or synced < local_wins or synced > IslandProgressTransaction.MAX_LOCAL_WINS:
+		push_error("服务器未确认未知岛本地胜场，已保留存档进度。")
+		return ERR_INVALID_DATA
+	if synced > 0:
+		saved.progress.parameter["islandLocalWins"] = int(synced)
 	saved.progress.parameter["standardProgressPoints"] = int(points)
 	var error: int = _save_store.save(slot, saved.progress)
 	if error != OK:
@@ -1246,8 +1257,10 @@ func _send_island_entry(slot: int) -> void:
 	var progress: Dictionary = saved.get("progress", {})
 	var parameter: Variant = progress.get("parameter")
 	var points := 0
+	var local_wins := 0
 	if parameter is Dictionary and parameter.get("standardProgressPoints") is int:
 		points = int(parameter.standardProgressPoints)
+		local_wins = int(parameter.get("islandLocalWins", 0))
 	var level_progress: Dictionary = Story.standard_progress(points)
 	# 每日刷新（原生 `Game_saveIsRefresh` → `Game_saveRefresh`）：用同步过的服务器时间算日号，
 	# 跨天则重掷两组货架并让 25 张岛图的宝箱恢复；刷完就写盘（原版刷完也存档）。
@@ -1270,25 +1283,22 @@ func _send_island_entry(slot: int) -> void:
 		"boxes": Story.island_box_bitmap(progress)}
 	_service_client.request_json("island-entry", HTTPClient.METHOD_PUT, "/island",
 		{"snapshot": snapshot, "boxes": Story.island_box_bitmap(progress),
-			"standard_points": points})
+			"standard_points": points, "local_wins": local_wins})
 
 
-## 未知岛回包引起的两件页面外的事：结果提示（原生 `Game_infoInit` 的消息框，本工程用 Prime 警告框）
-## 与进岛（原生把 `map_id = 97`、`hero_tile = (15, 13)` 写进 MapData 后切回 GameCanvas）。
-## 精灵市场的请求参数：原生 `Net_auction_3REQUEST` 的 (种类, 属性, —, —, 页, 条数, 排序)。
-## 服务按这组参数在服务端筛选/排序/分页，客户端不再二次过滤。
-## 本地保存战斗奖励。未知岛经验由服务器计算，后台上报不暂停野外、不处理回包。
+## 原生 Online_Basic_List_mKeyPressed:67 到联网时才上传本地累积量。
+## 兼容服务用累计胜场去重。只有从网络页进岛的当前会话才逐场上报。
 func _on_island_progress_requested(map_id: int) -> void:
-	if _field == null:
-		return
-	if not _service_configuration_error.is_empty():
-		push_error(_service_configuration_error)
+	if _field == null or not Story.is_island_map(map_id):
 		return
 	var slot := _field_slot
 	var saved: Dictionary = _save_store.load_slot(slot)
 	if saved.get("status") != "ready":
 		push_error("无法读取存档，未知岛战斗未结算。")
 		return
+	var local_win := _current_island_id.is_empty()
+	if local_win:
+		IslandProgressTransaction.record_local_win(_field.story.progress.parameter)
 	var progress: Dictionary = _field.island_progress_snapshot(saved.progress)
 	if progress.is_empty():
 		push_error("战斗后野外状态不稳定，无法保存未知岛结算。")
@@ -1296,6 +1306,11 @@ func _on_island_progress_requested(map_id: int) -> void:
 	var error: int = _save_store.save(slot, progress)
 	if error != OK:
 		push_error("未知岛战斗保存失败：%s；未发送结算。" % error_string(error))
+		return
+	if local_win:
+		return
+	if not _service_configuration_error.is_empty():
+		push_error(_service_configuration_error)
 		return
 	var request := {"id": Crypto.new().generate_random_bytes(16).hex_encode(),
 		"service_id": _current_island_service_id, "username": _current_island_username,

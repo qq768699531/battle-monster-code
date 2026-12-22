@@ -56,12 +56,13 @@ class IslandEntry extends "res://game/prime/entry/entry.gd":
 
 class ProgressField extends Node2D:
 	var frozen := false
+	var story := {"progress": Story.initial_progress(0, 0)}
 
 	func set_island_box_pending(value: bool) -> void:
 		frozen = value
 
 	func island_progress_snapshot(saved: Dictionary) -> Dictionary:
-		return saved.duplicate(true)
+		return Story.with_saved_location(story.progress, saved)
 
 
 class ProgressClient extends Node:
@@ -78,7 +79,7 @@ class ProgressClient extends Node:
 		return true
 
 
-func test_island_progress_missing_visit_reports_without_leaving_field() -> void:
+func test_story_island_wins_accumulate_without_a_visit_or_network() -> void:
 	var store: IslandStore = IslandStore.new()
 	store.progress["networkId"] = MY_ID
 	var entry: IslandEntry = IslandEntry.new()
@@ -89,13 +90,23 @@ func test_island_progress_missing_visit_reports_without_leaving_field() -> void:
 	entry._field = field
 	entry._field_slot = 0
 	entry._service_client = client
+	field.story.progress = store.progress.duplicate(true)
 	entry._on_island_progress_requested(109)
-	assert_push_error("缺少未知岛访问身份")
+	assert_eq(store.progress.parameter.standardProgressPoints, 5)
+	field.story.progress["islandVisit"] = {"island_id": THEIR_ID, "service_id": "a".repeat(32)}
+	entry._on_island_progress_requested(110)
+	assert_eq(store.progress.parameter.standardProgressPoints, 10)
+	assert_eq(store.progress.parameter.islandLocalWins, 2)
 	assert_false(entry.field_returned)
 	assert_false(field.frozen)
 	assert_eq(entry._network_timeout_message, "")
 	assert_true(client.requests.is_empty())
 	assert_eq(entry._runtime.warning_kind, 0)
+	entry._service_island_id = MY_ID
+	entry._send_island_entry(0)
+	assert_eq(client.requests.back().body.local_wins, 2)
+	assert_eq(entry._store_island_entry_points(0, {"standard_points": 17, "local_wins": 2}), OK)
+	assert_eq(store.progress.parameter.standardProgressPoints, 17)
 	entry.free()
 	field.free()
 	client.free()
@@ -116,6 +127,7 @@ func test_island_progress_reports_each_win_without_pausing_or_waiting() -> void:
 	entry._current_island_username = MY_ID
 	entry._current_island_id = THEIR_ID
 	entry._current_island_service_id = "a".repeat(32)
+	field.story.progress = store.progress.duplicate(true)
 	for map_id: int in [109, 110]:
 		entry._on_island_progress_requested(map_id)
 		assert_false(field.frozen)

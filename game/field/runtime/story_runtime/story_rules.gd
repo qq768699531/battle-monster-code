@@ -305,6 +305,8 @@ static func validate_progress(value: Variant, slot: int) -> bool:
 	if parameter.has("standardProgressPoints") and \
 			not _uint(parameter["standardProgressPoints"], STANDARD_PROGRESS_POINTS_MAX):
 		return false
+	if not _uint(parameter.get("islandLocalWins", 0), IslandProgressTransaction.MAX_LOCAL_WINS):
+		return false
 	# 经验加成窗口：原生是 dword，只有道具会写成 3600000（1 小时），旧存档没有这个键按 0。
 	if parameter.has(EXP_BONUS_KEY) and not _uint(parameter[EXP_BONUS_KEY], EXP_BONUS_MILLISECONDS):
 		return false
