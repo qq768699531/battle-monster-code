@@ -38,10 +38,10 @@ func test_monster_change_reports_autosave_failure() -> void:
 	var field := FixtureField.new()
 	field.story = Story.new(FixtureProvider.new(), Story.initial_progress(0, 2), StoryBattle)
 	field.save_result = ERR_FILE_CANT_WRITE
-	field._monster_mix_completed()
+	field._monster_change_completed()
 	assert_true("\n".join(stack.messages).contains("自动存档失败"), "合成写盘失败要提示")
 	field.save_result = ERR_BUSY
-	field._monster_enchant_completed()
+	field._monster_change_completed()
 	assert_true("\n".join(stack.messages).contains("不允许自动存档"), "强化被存档准入门阻止时要提示")
 	assert_eq(stack.messages.size(), 2, "两次失败分别发送提示")
 	field.story.dispose()
@@ -72,6 +72,21 @@ func _view(count := 3) -> Control:
 	view.present(story, AssetCatalog)
 	view.stop_transition()
 	return view
+
+
+func test_office_returns_to_selected_row_until_closed() -> void:
+	var office := preload("res://game/field/monsters/monster_menu/monster_office.gd").new()
+	var windows := Node2D.new()
+	add_child_autofree(windows)
+	var story := Story.new(FixtureProvider.new(), Story.initial_progress(0, 2), StoryBattle)
+	office.open(windows, story, AssetCatalog)
+	for action: String in ["mix", "enchant"]:
+		office.view.selected.emit(action)
+		office.view.closed.emit()
+		assert_eq([office.view.cursor, windows.get_child_count()], [office.view.ACTIONS.find(action), 1])
+	office.close()
+	assert_null(office.view)
+	story.dispose()
 
 
 func test_mix_rechecks_money_after_animation() -> void:
@@ -117,7 +132,7 @@ func test_resolve_shows_obtained_message_before_leaving_mix() -> void:
 	view.stop_transition()
 	var messages_at_completion: Array[int] = []
 	view.completed.connect(func() -> void: messages_at_completion.append(stack.messages.size()))
-	view.completed.connect(field._monster_mix_completed)
+	view.completed.connect(field._monster_change_completed)
 	view._select_monster(0)
 	view._select_monster(1)
 	view._resolve()

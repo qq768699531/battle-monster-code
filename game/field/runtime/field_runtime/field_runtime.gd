@@ -51,9 +51,7 @@ const GuildBattle = preload("res://game/field/guild/guild_battle/guild_battle.gd
 const InnScene = preload("res://game/field/shops/inn/inn.tscn")
 const WarpConfirmScene = preload("res://game/field/map/warp_confirm/warp_confirm.tscn")
 const WarpWorldScene = preload("res://game/field/map/warp_world/warp_world.tscn")
-const MonsterMenuScene = preload("res://game/field/monsters/monster_menu/monster_menu.tscn")
-const MonsterEnchantScene = preload("res://game/field/monsters/monster_enchant/monster_enchant.tscn")
-const MonsterMixScene = preload("res://game/field/monsters/monster_mix/monster_mix.tscn")
+const MonsterOffice = preload("res://game/field/monsters/monster_menu/monster_office.gd")
 const DebugMenuScene = preload("res://game/debug/debug_menu/debug_menu.tscn")
 const GuildChallengeScene = preload("res://game/field/guild/guild_challenge/guild_challenge.tscn")
 const GuildQuestScene = preload("res://game/field/guild/guild_quest/guild_quest.tscn")
@@ -191,10 +189,10 @@ var warp_confirm_view: Control
 ## 飞艇世界地图页（原生状态 5 `FIELD_STATE_WARP2`）：NPC 交互码 4 进。
 var warp_world_view: Control
 ## 精灵管理所（原生 `GAME_STATE_MONSTER_LIST`=21，`GameCanvas` 的落点）：NPC 交互码 2 进。
-var monster_menu_view: Control
-## 合成页（原生 `GAME_STATE_MONSTER_MIX`=22）：管理所游标 0 的 −5 进。
-var monster_mix_view: Control
-var monster_enchant_view: Control
+var _office := MonsterOffice.new()
+var monster_service_view: Control:
+	get:
+		return _office.view
 var debug_menu_view: Control
 ## 待定传送（原生 `MapData.warp_target_map_id/tile_x/tile_y`）：WARP1／WARP2 只写目的地，
 ## 换图发生在英雄 ANI 10 播完之后（`Field_Hero_procNext` → `Map_warpProc`）。
@@ -407,14 +405,14 @@ const SERVICE_PAGES := {
 		"views": ["warp_world_view"],
 		"key_map": SERVICE_KEYS, "close": "_free_warp_world"},
 	ServicePage.MONSTER_MENU: {
-		"views": ["monster_menu_view"],
-		"key_map": MONSTER_LIST_KEYS, "close": "_close_monster_menu"},
+		"views": ["monster_service_view"],
+		"key_map": MONSTER_LIST_KEYS, "close": "_close_monster_office"},
 	ServicePage.MONSTER_MIX: {
-		"views": ["monster_mix_view"],
-		"key_map": SERVICE_KEYS, "close": "_close_monster_mix"},
+		"views": ["monster_service_view"],
+		"key_map": SERVICE_KEYS, "close": "_close_monster_office"},
 	ServicePage.MONSTER_ENCHANT: {
-		"views": ["monster_enchant_view"],
-		"key_map": SERVICE_KEYS, "close": "_close_monster_enchant"},
+		"views": ["monster_service_view"],
+		"key_map": SERVICE_KEYS, "close": "_close_monster_office"},
 	ServicePage.DEBUG: {
 		"views": ["debug_menu_view"],
 		"key_map": SERVICE_KEYS, "close": "_close_debug_menu"},
@@ -2733,136 +2731,38 @@ func _free_warp_world() -> void:
 
 
 ## 原生交互码 2 → `GameCanvas_SetNext(GAME_STATE_MONSTER_LIST=21, 0)`（`Evt_chtMENU`
-## 的 `0x7DA14`–`0x7DA1C`，先 `Field_Basic_Capture()`）。这一页不在 `FieldCanvas` 的 13 页里，
-## 但它是交互码分派的一部分；两行分别进合成（22，`_open_monster_mix`）与强化（23，`_open_monster_enchant`）。
-## `position` 是 `GameCanvas_SetNext` 的 transition：两页关窗时回本页并给 0／1
-## （`Game_Monster_Mix_mRun` 给 0、`Game_Monster_Enchant_mRun` 给 1）。
-func _open_monster_menu(position: int = 0) -> bool:
-	if story == null or monster_menu_view != null or monster_mix_view != null or \
-			monster_enchant_view != null or _assets == null or not _pending_warp.is_empty() or \
+## 的 `0x7DA14`–`0x7DA1C`，先 `Field_Basic_Capture()`）。这一页不在 `FieldCanvas` 的 13 页里。
+func _open_monster_menu() -> bool:
+	if story == null or _office.view != null or _assets == null or not _pending_warp.is_empty() or \
 			battle_view != null or not _encounter.is_empty():
 		return false
-	monster_menu_view = MonsterMenuScene.instantiate()
-	monster_menu_view.z_index = 250
-	_windows.add_child(monster_menu_view)
-	monster_menu_view.closed.connect(_close_monster_menu)
-	monster_menu_view.selected.connect(_monster_menu_selected)
-	monster_menu_view.call("present", _assets, position)
-	service_page = ServicePage.MONSTER_MENU
-	_clear_walk_input()
-	_refresh()
+	if not _office.changed.is_connected(_monster_page_changed):
+		_office.changed.connect(_monster_page_changed)
+		_office.completed.connect(_monster_change_completed)
+		_office.effect_requested.connect(effect_requested.emit)
+	_office.open(_windows, story, _assets)
 	return true
 
 
-## `Game_Monster_List_mRun` 是空壳、CLR 直接 `SetNext(GAME_STATE_FIELD, 1)`：
-## 关页瞬时，野外由 `Field_Basic_init` 重新初始化（本移植等价于一次 `_refresh()`）。
-func _close_monster_menu() -> void:
-	if monster_menu_view != null and is_instance_valid(monster_menu_view):
-		_windows.remove_child(monster_menu_view)
-		monster_menu_view.queue_free()
-	monster_menu_view = null
-	service_page = ServicePage.NONE
-	_restore_field_pause()
+func _close_monster_office() -> void:
+	_office.close()
+
+
+func _monster_page_changed() -> void:
+	if _office.view == null:
+		service_page = ServicePage.NONE
+		_restore_field_pause()
+	else:
+		match _office.action:
+			"mix": service_page = ServicePage.MONSTER_MIX
+			"enchant": service_page = ServicePage.MONSTER_ENCHANT
+			_: service_page = ServicePage.MONSTER_MENU
+		_clear_walk_input()
 	_refresh()
 
 
-## `Game_Monster_List_mKeyPressed` 的 −5：游标 0 → `GAME_STATE_MONSTER_MIX`(22)、
-## 游标 1 → `GAME_STATE_MONSTER_ENCHANT`(23)，两页都已落地（取证见 `wiki\growth\game-monster-list.md`）。
-func _monster_menu_selected(action: String) -> void:
-	_close_monster_menu()
-	if action == "mix":
-		if _open_monster_mix():
-			return
-		push_error("精灵合成页打不开：当前流程不稳定或页面已在用。")
-		_refresh()
-		return
-	if action == "enchant":
-		if _open_monster_enchant():
-			return
-		push_error("精灵强化页打不开：当前流程不稳定或页面已在用。")
-		_refresh()
-		return
-	push_error("精灵管理所的未知条目 %s。" % action)
-	_refresh()
-
-
-## `GAME_STATE_MONSTER_MIX`(22)：`Game_Monster_Mix_init` 建的显示表**排除**出战三只
-## （`Game_Monster_SetList(0)`），页面自己管六个子状态。
-func _open_monster_mix() -> bool:
-	if story == null or monster_mix_view != null or _assets == null or \
-			not _pending_warp.is_empty() or battle_view != null or \
-			not _encounter.is_empty():
-		return false
-	monster_mix_view = MonsterMixScene.instantiate()
-	monster_mix_view.z_index = 250
-	_windows.add_child(monster_mix_view)
-	monster_mix_view.closed.connect(_close_monster_mix)
-	monster_mix_view.completed.connect(_monster_mix_completed)
-	monster_mix_view.call("present", story, _assets)
-	service_page = ServicePage.MONSTER_MIX
-	_clear_walk_input()
-	_refresh()
-	return true
-
-
-## `Game_Monster_Mix_mRun` 的相位 −4 → `GameCanvas_SetNext(GAME_STATE_MONSTER_LIST, 0)`：
-## 回精灵管理所并把游标停在「精灵合成」那一行。落点是 `GAME_STATE_MONSTER_LIST` 而不是野外
-## （它的 `mRun` 是空壳），所以这一帧野外仍按 `_restore_field_pause()` 判据冻结；
-## 只有管理所自己 CLR（`Game_Monster_List_mKeyPressed` 的 −16 → `SetNext(FIELD_STATE_BASIC)`）
-## 才把推进交回地图。
-func _close_monster_mix() -> void:
-	if monster_mix_view != null and is_instance_valid(monster_mix_view):
-		_windows.remove_child(monster_mix_view)
-		monster_mix_view.queue_free()
-	monster_mix_view = null
-	service_page = ServicePage.NONE
-	_restore_field_pause()
-	# 管理所重建失败（如边界文本未清）时野外仍冻结，这一帧要自己把面板刷成边界面。
-	if not _open_monster_menu(0):
-		_refresh()
-
-
-## `Game_Monster_Mix_Proc` 末尾的 `Game_saveSAVE()`：写当前槽，不弹存盘提示。
-func _monster_mix_completed() -> void:
-	_save_monster_change()
-	_refresh()
-
-
-## `GAME_STATE_MONSTER_ENCHANT`(23)：`Game_Monster_Enchant_init` 建的是一整包精灵表
-## （`Game_Monster_SetList(1)` 含出战精灵），页面自己管六个子状态。
-func _open_monster_enchant() -> bool:
-	if story == null or monster_enchant_view != null or _assets == null or \
-			not _pending_warp.is_empty() or battle_view != null or \
-			not _encounter.is_empty():
-		return false
-	monster_enchant_view = MonsterEnchantScene.instantiate()
-	monster_enchant_view.z_index = 250
-	_windows.add_child(monster_enchant_view)
-	monster_enchant_view.closed.connect(_close_monster_enchant)
-	monster_enchant_view.completed.connect(_monster_enchant_completed)
-	monster_enchant_view.effect_requested.connect(effect_requested.emit)
-	monster_enchant_view.call("present", story, _assets)
-	service_page = ServicePage.MONSTER_ENCHANT
-	_clear_walk_input()
-	_refresh()
-	return true
-
-
-## `Game_Monster_Enchant_mRun` 的相位 −4 → `GameCanvas_SetNext(GAME_STATE_MONSTER_LIST, 1)`：
-## 回精灵管理所并把游标停在「精灵强化」那一行，不直接回野外（同合成页，野外此时仍冻结）。
-func _close_monster_enchant() -> void:
-	if monster_enchant_view != null and is_instance_valid(monster_enchant_view):
-		_windows.remove_child(monster_enchant_view)
-		monster_enchant_view.queue_free()
-	monster_enchant_view = null
-	service_page = ServicePage.NONE
-	_restore_field_pause()
-	if not _open_monster_menu(1):
-		_refresh()
-
-
-## `Game_Monster_Enchant_Proc` 末尾的 `Game_saveSAVE()`：写当前槽，不弹存盘提示。
-func _monster_enchant_completed() -> void:
+## 合成与强化的 Game_saveSAVE 都写当前槽，不弹存盘提示。
+func _monster_change_completed() -> void:
 	_save_monster_change()
 	_refresh()
 
