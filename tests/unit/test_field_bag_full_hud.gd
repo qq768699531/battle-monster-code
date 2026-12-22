@@ -188,6 +188,21 @@ func test_cancelled_transition_releases_both_preparation_stages() -> void:
 		assert_false(is_instance_valid(prepared))
 
 
+func test_retired_transition_cannot_discard_the_next_prepared_battle() -> void:
+	var field: FieldRuntime = _field()
+	field._create_encounter_view()
+	field._encounter = {"stage": "battle"}
+	field._encounter_finished()
+	field._create_encounter_view()
+	field._prepare_battle_view()
+	var prepared: Control = field._prepared_battle
+	await wait_process_frames(2)
+	assert_true(is_instance_valid(prepared))
+	field._discard_prepared_battle()
+	assert_false(is_instance_valid(prepared))
+	assert_no_new_orphans()
+
+
 func test_battle_warning_tracks_live_inventory_and_hud_transitions() -> void:
 	var field: FieldRuntime = _field()
 	assert_true(field.story._add_inventory_item(1003, 1))

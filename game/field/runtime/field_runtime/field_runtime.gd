@@ -1,4 +1,5 @@
 extends Node2D
+const ContentMount = preload("res://engine/ui/content_mount/content_mount.gd")
 const WorldMapRules = preload("res://game/field/map/world_map_rules/world_map_rules.gd")
 const MonsterAcquisition = preload("res://game/monsters/monster_acquisition/monster_acquisition.gd")
 
@@ -807,7 +808,13 @@ func _create_encounter_view() -> void:
 	encounter_view.battle_ready.connect(_encounter_ready)
 	encounter_view.effect_requested.connect(func(id: int): effect_requested.emit(id))
 	encounter_view.captured.connect(_encounter_captured)
-	encounter_view.tree_exiting.connect(_discard_prepared_battle, CONNECT_ONE_SHOT)
+	encounter_view.tree_exiting.connect(_on_encounter_exiting.bind(encounter_view), CONNECT_ONE_SHOT)
+
+
+func _on_encounter_exiting(view: Control) -> void:
+	# 帧末才退出的旧转场不能回收同帧新一场战斗的预载画面。
+	if view == encounter_view:
+		_discard_prepared_battle()
 
 
 ## 每次野外推进只做一个阶段：离树实例化，再隐藏入树完成控件布局。
@@ -824,7 +831,11 @@ func _prepare_battle_view() -> void:
 func _discard_prepared_battle() -> void:
 	if _prepared_battle == null:
 		return
-	_prepared_battle.queue_free()
+	if _prepared_battle.get_parent() == null:
+		# 第一阶段尚未入树，没有运行中的回调或父级负责释放。
+		_prepared_battle.free()
+	else:
+		_prepared_battle.queue_free()
 	_prepared_battle = null
 
 
@@ -843,8 +854,7 @@ func _encounter_ready() -> void:
 func _encounter_finished() -> void:
 	if _encounter.get("stage") != "battle" or encounter_view == null:
 		return
-	remove_child(encounter_view)
-	encounter_view.queue_free()
+	ContentMount.retire(encounter_view)
 	encounter_view = null
 	# 剧情战的转场层收掉就只剩战斗界面：清 `_encounter` 并把暂停交回 `_field_paused()`，
 	# 否则战斗结束后的 `story.complete_battle()` 会被暂停挡住、后续剧情不再推进。
@@ -2306,12 +2316,10 @@ func _open_shop(shop_mode: int) -> bool:
 ## 原生 CLR 走 `mRun` 的关窗计数到 −4 才 `SetNext(FIELD_STATE_BASIC)`。
 func _close_shop() -> void:
 	if food_view != null and is_instance_valid(food_view):
-		_windows.remove_child(food_view)
-		food_view.queue_free()
+		ContentMount.retire(food_view)
 	food_view = null
 	if shop_view != null and is_instance_valid(shop_view):
-		_windows.remove_child(shop_view)
-		shop_view.queue_free()
+		ContentMount.retire(shop_view)
 	shop_view = null
 	service_page = ServicePage.NONE
 	_restore_field_pause()
@@ -2338,8 +2346,7 @@ func _open_food_shop() -> void:
 ## 商店列表页整页恢复：光标放回第三行，窗口重新打开。
 func _close_food_shop() -> void:
 	if food_view != null and is_instance_valid(food_view):
-		_windows.remove_child(food_view)
-		food_view.queue_free()
+		ContentMount.retire(food_view)
 	food_view = null
 	if shop_view != null and is_instance_valid(shop_view):
 		# 商店列表页收起来的整页恢复，光标放回第三行，窗口重新打开。
@@ -2491,8 +2498,7 @@ func _quest_rewarded(quest_id: int, model: RefCounted) -> void:
 
 func _close_quest() -> void:
 	if _quest_container != null and is_instance_valid(_quest_container):
-		_windows.remove_child(_quest_container)
-		_quest_container.queue_free()
+		ContentMount.retire(_quest_container)
 	_quest_container = null
 	quest_view = null
 	service_page = ServicePage.NONE
@@ -2519,8 +2525,7 @@ func _open_inn() -> bool:
 ## 原生 `Field_Inn_mRun` 的关窗计数到 −4 才 `SetNext(FIELD_STATE_BASIC)`。
 func _close_inn() -> void:
 	if inn_view != null and is_instance_valid(inn_view):
-		_windows.remove_child(inn_view)
-		inn_view.queue_free()
+		ContentMount.retire(inn_view)
 	inn_view = null
 	service_page = ServicePage.NONE
 	_restore_field_pause()
@@ -2558,8 +2563,7 @@ func _open_warp_confirm() -> bool:
 ## 原生 `Field_Warp1_mRun`：关窗计数到 −4 才回 `FIELD_STATE_BASIC`。
 func _close_warp_confirm() -> void:
 	if warp_confirm_view != null and is_instance_valid(warp_confirm_view):
-		_windows.remove_child(warp_confirm_view)
-		warp_confirm_view.queue_free()
+		ContentMount.retire(warp_confirm_view)
 	warp_confirm_view = null
 	service_page = ServicePage.NONE
 	_restore_field_pause()
@@ -2703,8 +2707,7 @@ func _open_warp_world() -> bool:
 			int(parameter.get("warp_saved_tile_x", Story.WARP_SAVED_TILE_INITIAL)),
 			int(parameter.get("warp_saved_tile_y", Story.WARP_SAVED_TILE_INITIAL)),
 			story.progress.warpEnabled, story.progress.warpPassed):
-		_windows.remove_child(warp_world_view)
-		warp_world_view.queue_free()
+		ContentMount.retire(warp_world_view)
 		warp_world_view = null
 		return false
 	service_page = ServicePage.WARP_WORLD
@@ -2722,8 +2725,7 @@ func _close_warp_world() -> void:
 
 func _free_warp_world() -> void:
 	if warp_world_view != null and is_instance_valid(warp_world_view):
-		_windows.remove_child(warp_world_view)
-		warp_world_view.queue_free()
+		ContentMount.retire(warp_world_view)
 	warp_world_view = null
 	service_page = ServicePage.NONE
 	_restore_field_pause()
@@ -2960,8 +2962,7 @@ func _close_guild() -> void:
 func _free_guild_pages() -> void:
 	for view: Control in [guild_menu_view, guild_info_view, guild_challenge_view, _guild_quest_container]:
 		if view != null and is_instance_valid(view):
-			_windows.remove_child(view)
-			view.queue_free()
+			ContentMount.retire(view)
 	guild_menu_view = null
 	guild_info_view = null
 	guild_challenge_view = null
@@ -3534,8 +3535,7 @@ func _open_world_map() -> void:
 	world_map_view.close_requested.connect(_close_world_map)
 	if not world_map_view.open(catalog, data, int(story.map.get("id", -1)),
 			story.progress.warpEnabled, story.progress.warpPassed):
-		_windows.remove_child(world_map_view)
-		world_map_view.queue_free()
+		ContentMount.retire(world_map_view)
 		world_map_view = null
 		return
 	_clear_walk_input()
@@ -3553,8 +3553,7 @@ func _close_world_map() -> void:
 func _free_world_map() -> void:
 	if world_map_view == null:
 		return
-	_windows.remove_child(world_map_view)
-	world_map_view.queue_free()
+	ContentMount.retire(world_map_view)
 	world_map_view = null
 	_restore_field_pause()
 	_refresh()
@@ -3586,8 +3585,7 @@ func _open_book(knowledge: Dictionary = {}) -> bool:
 	_windows.add_child(book_view)
 	book_view.closed.connect(_close_book)
 	if not book_view.open(_assets, catalog, story.progress, knowledge):
-		_windows.remove_child(book_view)
-		book_view.queue_free()
+		ContentMount.retire(book_view)
 		book_view = null
 		note = "图鉴打不开：玩法数值目录缺失。"
 		_refresh()
@@ -3601,8 +3599,7 @@ func _open_book(knowledge: Dictionary = {}) -> bool:
 func _close_book() -> void:
 	if book_view == null:
 		return
-	_windows.remove_child(book_view)
-	book_view.queue_free()
+	ContentMount.retire(book_view)
 	book_view = null
 	book_open = false
 	_restore_field_pause()
@@ -3706,8 +3703,7 @@ func _close_menu() -> void:
 			menu_view.process_mode = Node.PROCESS_MODE_DISABLED
 			_cached_menu_view = menu_view
 		else:
-			_windows.remove_child(menu_view)
-			menu_view.queue_free()
+			ContentMount.retire(menu_view)
 		menu_view = null
 	menu_open = false
 	_restore_field_pause()
@@ -3868,8 +3864,7 @@ func _battle_completed(outcome: Dictionary) -> void:
 	# 剧情战收尾兜底：转场层若还在先拆掉，再清 `_encounter`、交回暂停，
 	# `story.complete_battle()` 里的 `pump()` 才能继续战后事件。
 	if encounter_view != null:
-		remove_child(encounter_view)
-		encounter_view.queue_free()
+		ContentMount.retire(encounter_view)
 		encounter_view = null
 	_encounter.clear()
 	_restore_field_pause()
@@ -3996,8 +3991,7 @@ func _return_from_wild_battle() -> void:
 func _close_battle() -> void:
 	_discard_prepared_battle()
 	if battle_view != null:
-		remove_child(battle_view)
-		battle_view.queue_free()
+		ContentMount.retire(battle_view)
 		battle_view = null
 	BigScenes.enter_field(self)
 

@@ -224,6 +224,7 @@ func test_quest_confirmation_blocks_underlying_back_button() -> void:
 	detail.handle_key("Escape")
 	assert_true(detail._closing, "取消确认后仍可返回")
 	field._free_guild_pages()
+	assert_no_new_orphans()
 	field.story.dispose()
 	field.story = null
 

@@ -3,6 +3,8 @@ extends Control
 ## 点击由按钮自己的 `pressed` 报出——不再由运行时拿坐标做判点，`mouse_filter` 也不再承担
 ## 「别抢点击」的职责。矩形与键码仍来自页面的布局数据（同一份 paint），只是命中改由控件完成。
 
+const ContentMount = preload("res://engine/ui/content_mount/content_mount.gd")
+
 signal activated(key: int, repeats: int)
 signal hovered(key: int)
 ## 松开：把运行时的「按住键」清回 0（原生触点抬起时也发一次 0）。
@@ -37,12 +39,8 @@ func bind(regions: Array[Dictionary]) -> void:
 		return
 	_signature = signature
 	_clear_active()
-	# 旧按钮在帧末释放前仍归本组件管理，内部节点不参与当前命中区的枚举。
 	for button: Button in get_children():
-		button.hide()
-		remove_child(button)
-		add_child(button, false, Node.INTERNAL_MODE_BACK)
-		button.queue_free()
+		ContentMount.retire_option(button)
 	for region: Dictionary in regions:
 		var button := _add_button()
 		button.position = Vector2(region.x, region.y)

@@ -85,6 +85,7 @@ func test_office_returns_to_selected_row_until_closed() -> void:
 		office.view.closed.emit()
 		assert_eq([office.view.cursor, windows.get_child_count()], [office.view.ACTIONS.find(action), 1])
 	office.close()
+	assert_no_new_orphans()
 	assert_null(office.view)
 	story.dispose()
 

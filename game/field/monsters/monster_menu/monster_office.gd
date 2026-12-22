@@ -6,6 +6,7 @@ signal changed
 signal completed
 signal effect_requested(resource_id: int)
 
+const ContentMount = preload("res://engine/ui/content_mount/content_mount.gd")
 const MonsterMenuScene = preload("res://game/field/monsters/monster_menu/monster_menu.tscn")
 const MonsterEnchantScene = preload("res://game/field/monsters/monster_enchant/monster_enchant.tscn")
 const MonsterMixScene = preload("res://game/field/monsters/monster_mix/monster_mix.tscn")
@@ -56,8 +57,7 @@ func _select(next: String) -> void:
 
 
 func _remove_view() -> void:
-	_windows.remove_child(view)
-	view.queue_free()
+	ContentMount.retire_option(view)
 	view = null
 
 

@@ -1,4 +1,5 @@
 extends Node2D
+const ContentMount = preload("res://engine/ui/content_mount/content_mount.gd")
 const GameKeys = preload("res://engine/input/game_keys.gd")
 const NumberPad = preload("res://engine/input/virtual_number_pad.gd")
 ## Main：标题、选档、Prime 页面与 Field/Battle 的宿主。
@@ -1197,8 +1198,7 @@ func _start_field(slot: int, start: Dictionary = {}) -> bool:
 	# 读档失败必须回报：野外已经显示出来但 `story` 为空，画面就是黑屏死屏（看着像卡死）。
 	if not _field.start_slot(_save_store, slot, resources, AssetCatalog, start):
 		push_error("野外载入失败：存档槽 %d" % slot)
-		_dynamic_content.remove_child(_field)
-		_field.queue_free()
+		ContentMount.retire(_field)
 		_field = null
 		BigScenes.enter_menu()
 		return false
@@ -1568,8 +1568,7 @@ func _return_to_title() -> void:
 	_field.effect_requested.disconnect(_field_effect_requested)
 	_field.exclusive_effect_requested.disconnect(_field_exclusive_effect_requested)
 	_field.audio_stop_requested.disconnect(_field_audio_stop_requested)
-	_dynamic_content.remove_child(_field)
-	_field.queue_free()
+	ContentMount.retire(_field)
 	_field = null
 	_current_island_id = ""
 	_current_island_day = -1

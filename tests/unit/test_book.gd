@@ -240,6 +240,10 @@ func test_field_book_entry_preserves_opening_and_waits_for_closing() -> void:
 	monster_window.advance_transition(1.0)
 	assert_false(field.book_open)
 	assert_null(field.book_view)
+	assert_no_new_orphans()
+	assert_false(book.is_visible_in_tree())
+	await get_tree().process_frame
+	assert_false(is_instance_valid(book))
 	story.dispose()
 
 
