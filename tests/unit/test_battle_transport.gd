@@ -119,7 +119,10 @@ func test_real_service_battle_result_and_replay() -> void:
 		AssetCatalog.load_gameplay_catalog(), func(_limit: int) -> int: return 0)
 	session._settlement_ready(settlement)
 	var pending: Dictionary = store.progress[Journal.KEY].duplicate(true)
+	# 普通联网入口不能重发待确认日志。正常战斗结束后由原会话上报战果。
 	entry._begin_service_action({"action": "network-time", "slot": 0})
+	assert_push_error("待确认的联网对局")
+	entry._report_battle_result(0)
 	for operation in ["battle-service-health", "battle-recovery"]:
 		response = await _next(responses)
 		assert_eq(response.size(), 3, operation)
@@ -129,9 +132,12 @@ func test_real_service_battle_result_and_replay() -> void:
 		assert_eq(response[1], 200)
 		entry._on_service_response(response[0], response[1], response[2])
 	assert_false(store.progress.has(Journal.KEY))
-	# Consume the ordinary time request issued after recovery.
+	# 战果确认后刷新战绩。
 	response = await _next(responses)
 	assert_eq(response.size(), 3)
+	if response.size() != 3:
+		return
+	assert_eq(response[0], "battle-records")
 	client.request_json("replay", HTTPClient.METHOD_POST,
 		"/battles/encounters/" + pending.id, {"username": username, "result": "win"},
 		pending.id, "", pending.service_id)

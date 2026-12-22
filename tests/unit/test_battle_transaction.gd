@@ -101,7 +101,7 @@ func test_authentication_failure_never_retries_or_changes_transaction() -> void:
 	entry._pending_service_action = {"action": "mail-claim", "slot": 0}
 	entry._mail.inflight = true
 	entry._market.inflight = true
-	entry._battle_request_inflight = true
+	entry._exchange.phase = Entry.BattleExchange.Phase.RECEIPT
 	entry._box.inflight = true
 	for operation: String in ["save-id", "mail-claim", "market-create", "battle-create-team",
 			"battle-recovery", "island-box-transaction", "network-time"]:
@@ -111,7 +111,7 @@ func test_authentication_failure_never_retries_or_changes_transaction() -> void:
 	assert_eq(client.token, "token")
 	assert_eq(entry._pending_service_action, {"action": "mail-claim", "slot": 0})
 	assert_true(entry._mail.inflight and entry._market.inflight and \
-		entry._battle_request_inflight and entry._box.inflight)
+		entry._exchange.phase == Entry.BattleExchange.Phase.RECEIPT and entry._box.inflight)
 	assert_eq(entry._runtime.warning_kind, 0)
 	entry.free()
 	client.free()
@@ -168,6 +168,9 @@ func test_entry_persists_create_and_does_not_replay_active_snapshot() -> void:
 	assert_eq(client.requests.back().method, HTTPClient.METHOD_PUT)
 	assert_eq(client.requests.back().key, pending.id)
 	assert_eq(client.requests.back().service_id, pending.service_id)
+	var sent: int = client.requests.size()
+	entry._on_service_response("battle-create-team", 200, {"registered": true})
+	assert_eq(client.requests.size(), sent, "重复的队伍登记回执不能再创建对局")
 	var receipt := {"service_id": pending.service_id, "username": "01123456789",
 		"encounter": {"id": pending.id, "opponent": "bob", "mode": "ranked",
 			"status": "active", "own_team": [member], "team": [member]}}
@@ -238,8 +241,7 @@ func test_network_battle_uses_shared_transition_before_opening_view() -> void:
 	BigScenes.bind_menu([entry._prime_view])
 	for round_index in 2:
 		entry._runtime.network_request_pending = true
-		entry._battle_recovering = true
-		entry._battle_starting = true
+		entry._exchange.phase = Entry.BattleExchange.Phase.OPENING
 		BigScenes.enter_menu()
 		entry._open_network_battle(0)
 		assert_not_null(entry._battle_transition)
@@ -327,12 +329,12 @@ func test_session_prepare_error_stays_out_of_game_ui() -> void:
 	entry._save_store = store
 	entry._runtime = Prime.new()
 	entry._runtime.network_request_pending = true
-	entry._battle_recovering = true
+	entry._exchange.phase = Entry.BattleExchange.Phase.OPENING
 	entry._open_network_battle(0)
 	assert_push_error("无法读取已确认的对局快照。")
 	assert_not_null(entry._battle_session, "保留失败现场")
 	assert_null(entry._battle_transition)
-	assert_true(entry._battle_recovering)
+	assert_true(entry._exchange.busy())
 	assert_true(entry._runtime.network_request_pending)
 	assert_eq(entry._runtime.warning_kind, 0, "技术错误不显示在游戏画面")
 
@@ -670,6 +672,7 @@ func test_challenge_victory_previews_next_opponent_and_allows_leaving() -> void:
 	entry._slot_progress = [store.progress.duplicate(true)]
 	entry._audio = AudioManager
 	entry._battle_session = Session.new()
+	add_child(entry._battle_session)
 	AudioManager.activate(entry)
 	entry._close_network_battle("win", "", 0)
 	entry._on_service_response("battle-service-health", 200,
@@ -899,6 +902,7 @@ func test_live_battle_results_return_to_pre_battle_page() -> void:
 			entry._slot_progress = [store.progress.duplicate(true)]
 			entry._audio = AudioManager
 			entry._battle_session = Session.new()
+			add_child(entry._battle_session)
 			entry._close_network_battle(result, "", 0)
 			entry._on_service_response("battle-service-health", 200,
 				{"battle_encounters": true, "service_id": "a".repeat(32)})
