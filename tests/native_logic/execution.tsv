@@ -180,10 +180,10 @@ D007	test_quests.gd	test_native_quest_second_prerequisite	通过	—
 D008	test_quests.gd	test_native_quest_second_prerequisite	通过	—
 D009	test_quests.gd	test_native_quest_guild_slot_and_completion_bits	修复后通过	公会槽已占用时拒绝，不再触发引擎错误
 D010	test_quests.gd	test_native_quest_guild_slot_and_completion_bits	等效验证	存储使用完成编号列表，验证跨字节对应编号
-D011	test_native_data.py	test_all_quest_records	等效验证	原始55条任务的双前置与所有字段逐条比对资源，移植没有运行时原始字节解码
+D011	test_quests.gd	test_native_quest_combined_prerequisites	通过	合成双前置，验证两项各三种状态的全部九种组合
 D012	test_native_item_data.gd	test_native_item_detail_bounds	通过	详情行仅接受 0–13 槽，写入副本不影响物品定义及其他行
 D013	test_native_item_data.gd	test_native_empty_item	修复后通过	空输入不再访问空对象，接收行先清空，空输出返回失败
-D014	test_native_data.py	test_item_group_counts	通过	—
+D014	test_native_item_data.gd	test_native_item_group_lookup_boundaries	等效验证	合成目录经 ItemKind、GameplayData.item 及实际分袋逻辑验证，移植不读取 DAT 表头
 M001	test_monster_growth.gd	test_m001_defeat_feel_floor	通过	心情 3 分别减 4、3、2，并验证战败扣减后的下限
 M002	test_monster_growth.gd	test_m002_feel_threshold	通过	—
 M003	test_monster_growth.gd	test_m003_awakening_identity_and_event	通过	—
@@ -541,7 +541,7 @@ W079	test_story.gd	test_world_directions_dash_and_release	通过	—
 W080	test_field_warp.gd	test_world_only_idle_confirmation_prefers_actor	部分验证	同一确认只调用对话逻辑，未构造真实宝箱和朝向
 W081	test_story.gd	test_world_harvest_item_boundaries	部分验证	已验交互分类，未验动作切换
 W082	test_story.gd	test_world_harvest_item_boundaries	通过	—
-W083	test_story.gd	test_native_save_key_checks_tutorial_before_opening	通过	事件2提示38，事件3进入存档页
+W083	test_story.gd	test_native_save_key_checks_tutorial_before_opening	通过	事件2只提示一次，事件3进入存档页
 W084	test_field_warp.gd	test_world_only_idle_confirmation_prefers_actor	通过	—
 W085	test_field_warp.gd	test_world_only_idle_confirmation_prefers_actor	修复后通过	仅地图组0–5响应地图入口
 W086	test_field_warp.gd	test_world_airship_entry_modes	通过	组2和4的提示另见 test_world_airship_denial
@@ -573,9 +573,9 @@ W111	test_story.gd	test_world_trade_prices	通过	—
 W112	test_food_shop.gd	test_world_food_money_and_material_checks	通过	—
 W113	test_food_shop.gd	test_world_food_money_and_material_checks	通过	—
 W114	test_food_shop.gd	test_world_food_money_and_material_checks	通过	—
-W115	test_story.gd	test_world_ordinary_dialogue_cycles_after_missing_quest	修复后通过	Evt_chtFRONT:19–24 起始组−1按共享计数轮播，任务资源缺失回退普通文本
-W116	test_story.gd	test_world_ordinary_dialogue_cycles_after_missing_quest	修复后通过	Evt_chtFRONT:19–24 起始组−1按共享计数轮播，任务资源缺失回退普通文本
-W117	test_story.gd	test_world_quest_preview_and_accept	通过	—
+W115	test_story.gd	test_world_ordinary_dialogue_cycles_after_missing_quest	修复后通过	Evt_chtFRONT:19–24 起始组−1按共享计数轮播，未登记的任务对白跳过严格加载，回退普通对白
+W116	test_story.gd	test_world_ordinary_dialogue_cycles_after_missing_quest	修复后通过	Evt_chtFRONT:19–24 起始组−1按共享计数轮播，未登记的任务对白跳过严格加载，回退普通对白
+W117	test_story.gd	test_world_quest_preview_and_accept	通过	预览不接取，确认后进度为零，记录上下文并通知一次
 W118	test_story.gd	test_world_quest_preview_and_accept	通过	—
 W119	test_story.gd	test_world_non_material_ids_do_not_count	通过	—
 W120	test_story.gd	test_world_quest_counter_reports	通过	—
@@ -625,3 +625,15 @@ W163	test_story.gd	test_world_pickup_updates_progress_immediately	部分验证	�
 W164	test_story.gd	test_world_pickup_updates_progress_immediately	部分验证	已验入包后的进度和提示保护，未验底层返回值
 W165	test_story.gd	test_world_non_item_interaction_keeps_progress	部分验证	交互编号不符时未推进、未统计物品，移植没有 Evt_stdCHECK 的独立返回值
 W166	test_story.gd	test_world_pickup_updates_progress_immediately	部分验证	已修复入包即写进度；验 2/3/5，零库存无入包回调
+U001	test_window_transition.gd	test_footer_keys_only_appear_in_stable_box4	修复后通过	仅完全展开时启用已请求按键，切换BOX2后隐藏
+U002	test_world_map.gd	test_normal_map_has_ok_and_back_only_after_opening	通过	展开后可确认和返回
+U003	test_guild_quest.gd	test_guild_quest_world_map_opens_and_returns_with_current_progress	修复后通过	地图仅BACK，详情恢复双键
+U004	test_quests.gd	test_native_quest_footer_in_detail_and_acceptance	修复后通过	保留OK和BACK，热区与按键一致
+U005	test_battle_result.gd	test_native_result_footer_by_stage	修复后通过	仅可确认阶段有OK，无BACK
+U006	test_monster_mix_ui.gd	test_confirmation_footer_routes_accept_and_back	修复后通过	OK执行选项，BACK退回选择，运行时撤销热区
+U007	test_monster_enchant_ui.gd	test_confirmation_footer_routes_accept_and_back	修复后通过	OK执行选项，BACK退回选择，运行时撤销热区
+U008	test_book.gd	test_book_touch_uses_external_keys_without_window_actions	修复后通过	两页均用窗外控件，技能页无窗外OK
+U009	test_battle.gd	test_native_battle_footer_availability	修复后通过	排行榜与不可挑战时仅BACK，恢复资格后允许OK
+U010	test_mail_runtime.gd	test_native_mail_footer_styles_and_hit_regions	修复后通过	收件箱和非数字栏保留窗内双键，数字栏和选球用窗外键
+U011	test_network_market.gd	test_buy_detail_uses_selected_listing_and_returns_to_list	修复后通过	窗外方向与返回可用，无窗内双键
+U012	test_network_market.gd	test_sell_detail_uses_the_shared_window_and_detached_listing_record	通过	窗内仅BACK

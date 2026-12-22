@@ -1,0 +1,13 @@
+id	模块	优先级	场景	前置与输入	操作	预期结果	原版依据	证据状态
+U001	窗口交互	P1	通用窗口	BOX4开合和复用	逐阶段检查按钮与自定义热区	仅完全展开时启用已请求按键，切换BOX2后隐藏	Menu_win_Box4_DrawWindow:27-77	已核实
+U002	窗口交互	P1	普通地图	野外直接打开地图	展开窗口	展开后可确认和返回	EFC_mainTouchSTYLE:58-75	已核实
+U003	窗口交互	P1	任务地图	从公会任务进入地图	返回详情	地图仅BACK，详情恢复双键	EFC_mainTouchSTYLE:58-75	已核实
+U004	窗口交互	P1	任务详情	公会或支线任务	查看及进入接受确认	保留OK和BACK，热区与按键一致	EFC_mainTouchSTYLE:68-75	已核实
+U005	窗口交互	P1	结算	战斗或任务完成	从打开推进到关闭	仅可确认阶段有OK，无BACK	EFC_mainTouchSTYLE:78-82；EFC_mainTouchSTYLE:189-196	已核实
+U006	窗口交互	P1	合成	已选材料	点击确认页双键	OK执行选项，BACK退回选择，运行时撤销热区	EFC_mainTouchSTYLE:214-236	已核实
+U007	窗口交互	P1	强化	已选对象	点击确认页双键	OK执行选项，BACK退回选择，运行时撤销热区	EFC_mainTouchSTYLE:214-236	已核实
+U008	窗口交互	P1	图鉴	普通精灵和技能页	触控操作	两页均用窗外控件，技能页无窗外OK	EFC_mainTouchSTYLE:209-213	已核实
+U009	窗口交互	P1	对战	切换对战页和挑战资格	检查可用操作	排行榜与不可挑战时仅BACK，恢复资格后允许OK	EFC_mainTouchSTYLE:245-279	已核实
+U010	窗口交互	P1	邮箱	空收件箱、表单及选球	切换焦点和编辑状态	收件箱和非数字栏保留窗内双键，数字栏和选球用窗外键	EFC_mainTouchSTYLE:353-366	已核实
+U011	窗口交互	P1	市场买入	打开买入详情	切换装备	窗外方向与返回可用，无窗内双键	EFC_mainTouchSTYLE:302-322	已核实
+U012	窗口交互	P1	市场卖出	打开卖出详情	切换装备	窗内仅BACK	EFC_mainTouchSTYLE:302-322	已核实

@@ -3,6 +3,7 @@
 	[string]$TestName = "",
 	[switch]$List,
 	[switch]$Full,
+	[switch]$NativeLogic,
 	[string]$Godot = "",
 	[int]$TimeoutSec = 0
 )
@@ -42,6 +43,9 @@ if (-not $Godot) {
 }
 
 $gutArgs = @("--path", $project, "-s", "addons/gut/gut_cmdln.gd", "-gexit", "-gdisable_colors")
+if ($NativeLogic) {
+	$gutArgs += "-gpre_run_script=res://tests/native_logic/select_cases.gd"
+}
 if ($Tests -and $Tests.Count -gt 0) {
 	foreach ($test in $Tests) {
 		if ($test -notmatch '^test_[a-z0-9_]+$') {

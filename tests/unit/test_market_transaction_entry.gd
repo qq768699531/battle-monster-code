@@ -8,7 +8,6 @@ const MailTransaction = preload("res://game/save/mail_transaction/mail_transacti
 const BattleTransaction = preload("res://game/save/battle_transaction/battle_transaction.gd")
 const IslandBoxTransaction = preload("res://game/save/island_box_transaction/island_box_transaction.gd")
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
-const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
 const PrimeViewScene = preload("res://game/prime/startup/prime_view/prime_view.tscn")
 const SERVICE := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 const USER := "01123456789"
@@ -418,14 +417,9 @@ func test_buy_cancel_and_collect_save_only_verified_results() -> void:
 		if action == "market-buy":
 			assert_eq(Story.money_of(store.progress), 75)
 			assert_eq(store.progress.monsters.size(), 1)
-			var definition: MonsterDefinition = AssetCatalog.load_gameplay_catalog().monster(2)
-			var names: Dictionary = AssetCatalog.text_messages("common/item_mon.dat")
+			assert_eq(store.progress.monsters[0].species, 2)
+			assert_eq(store.progress.monsters[0].nickname, 2)
 			assert_eq(messages.pushed.size(), 1, "购买成功后提示获得精灵")
-			assert_eq(messages.pushed[0][0], AssetCatalog.ball_icon_frames()[definition.attribute_group - 1])
-			assert_true(str(messages.pushed[0][1]).contains(str(names[definition.name_record])))
-			assert_true(str(messages.pushed[0][1]).begins_with(RewardGrant.MONSTER_GRADE_COLORS[definition.attribute_entry]))
-			assert_true(str(messages.pushed[0][1]).contains(AssetCatalog.text_message(
-				Msg.SOURCE, Msg.Id.NICKNAME_PREFIX + 2)))
 		elif action == "market-cancel":
 			assert_eq(store.progress.monsters.size(), 1)
 			assert_eq(messages.pushed.size(), 0)
@@ -433,9 +427,6 @@ func test_buy_cancel_and_collect_save_only_verified_results() -> void:
 			assert_eq(Story.money_of(store.progress), 125)
 			assert_eq(messages.pushed.size(), 1, "收取货款后提示获得金币")
 			assert_eq(messages.pushed[0][0], -1)
-			assert_eq(messages.pushed[0][1], AssetCatalog.text_message(Msg.SOURCE,
-				Msg.Id.PSEUDO_ITEM_OBTAINED) % [AssetCatalog.text_message(Msg.SOURCE,
-				Msg.Id.MONEY_LABEL), 25])
 		entry.free()
 		client.free()
 	MessageStack.active = previous

@@ -31,7 +31,7 @@ def main():
                 for group in (suites - story, story):
                     if group:
                         subprocess.run(["powershell", "-NoProfile", "-File", "tests/run_tests.ps1",
-                                        "-Tests", ",".join(sorted(group)), "-TimeoutSec", "500"],
+                                        "-Tests", ",".join(sorted(group)), "-NativeLogic", "-TimeoutSec", "500"],
                                        cwd=PROJECT, env=env, check=True)
             finally:
                 service.shutdown()
