@@ -55,6 +55,7 @@ var _closing := false
 
 func _ready() -> void:
 	window.set_content($Body)
+	window.set_footer_content(_back_hit)
 	for node: Control in _body_content:
 		window.set_body_content(node)
 	window.transition_finished.connect(_transition_finished)
