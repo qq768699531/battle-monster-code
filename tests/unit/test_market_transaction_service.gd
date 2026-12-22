@@ -72,20 +72,26 @@ func test_service_replays_a_committed_listing_after_lost_reply() -> void:
 	assert_eq(response[1], 201)
 	var pending: Dictionary = store.progress[Transaction.KEY]
 	entry._on_service_response("market-create", 0, {"error": "request_timeout"})
+	assert_push_error("市场事务回执无法确认")
 	assert_true(store.progress.has(Transaction.KEY))
-	entry.free()
-	entry = _entry(store, client, username)
-	entry._begin_service_action({"action": "network-time", "slot": 0})
+	var restarted := _entry(store, client, username)
+	restarted._begin_service_action({"action": "network-time", "slot": 0})
+	assert_push_error("待确认的市场交易")
+	restarted.free()
+	# 客户端禁止自动重发。独立验证服务端对同一交易号返回原回执，再交还原会话。
+	client.request_json("market-create", HTTPClient.METHOD_POST, "/market", {}, pending.id,
+		pending.body_json, pending.service_id)
 	response = await _next(responses)
-	entry._on_service_response(response[0], response[1], response[2])
-	response = await _next(responses)
+	assert_eq(response.size(), 3)
+	if response.size() != 3:
+		entry.free()
+		client.free()
+		return
 	assert_eq(response[1], 201)
 	assert_eq(response[2].transaction_id, pending.id)
 	entry._on_service_response(response[0], response[1], response[2])
 	assert_false(store.progress.has(Transaction.KEY))
 	assert_true(store.progress.monsters.is_empty(), "重发不能重复上架或返还精灵")
-	response = await _next(responses)
-	assert_eq(response[0], "network-time")
 	client.request_json("market-mine", HTTPClient.METHOD_GET, "/market/mine")
 	response = await _next(responses)
 	assert_eq(response[1], 200)

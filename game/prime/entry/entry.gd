@@ -24,6 +24,7 @@ const SERVICE_CONFIG_PATH := "res://server-config.tres"
 const DEFAULT_SERVICE_CONFIG_PATH := "res://game/prime/entry/default_service_config.tres"
 const SaveStore = preload("res://engine/data/save_store/save_store.gd")
 const SaveData = preload("res://game/save/save_data/save_data.gd")
+const MarketSession = preload("res://game/prime/network/market_transaction_runtime/market_session.gd")
 const MarketTransaction = preload("res://game/save/market_transaction/market_transaction.gd")
 const MailTransaction = preload("res://game/save/mail_transaction/mail_transaction.gd")
 const MailSession = preload("res://game/prime/network/mail_transaction_runtime/mail_session.gd")
@@ -113,9 +114,7 @@ var _authenticated_id := ""
 var _service_slot := -1
 var _authenticated_service := ""
 var _pending_service_action := {}
-var _market_service_id := ""
-var _market_recovering := false
-var _market_request_inflight := false
+var _market := MarketSession.new()
 var _mail := MailSession.new()
 var _battle_recovering := false
 var _battle_service_id := ""
@@ -724,8 +723,7 @@ func _begin_service_action(action: Dictionary) -> void:
 			return
 	_pending_service_action = action.duplicate(true)
 	_mail = MailSession.new()
-	_market_service_id = ""
-	_market_recovering = false
+	_market = MarketSession.new()
 	_island_box_recovering = false
 	_battle_recovering = false
 	_battle_request_inflight = false
@@ -746,7 +744,7 @@ func _begin_service_action(action: Dictionary) -> void:
 		_service_client.request_json("battle-service-health", HTTPClient.METHOD_GET, "/health")
 		return
 	if str(action.get("action", "")) in MarketTransaction.ACTIONS:
-		_start_market_health()
+		_market.begin(_pending_service_action, _save_store, _slot_progress, _service_client)
 		return
 	if str(action.get("action", "")) in MailTransaction.ACTIONS:
 		_mail.begin(_pending_service_action, _save_store, _slot_progress, event_scripts, _service_client)
@@ -787,10 +785,6 @@ func _discard_legacy_network_state(slot: int, progress: Dictionary) -> Transacti
 		_slot_progress[slot] = next
 	var no_effects: Array[Dictionary] = []
 	return TransactionSettlement.settled(next, {}, 0, no_effects)
-
-
-func _start_market_health() -> void:
-	_service_client.request_json("market-service-health", HTTPClient.METHOD_GET, "/health")
 
 
 func _finish_service_error(code: String, message: String) -> void:
@@ -917,19 +911,10 @@ func _send_service_action() -> void:
 				"/battles/teams/" + str(_pending_service_action.get("username", "")).uri_encode())
 		"battle-log":
 			_service_client.request_json(action, HTTPClient.METHOD_GET, "/battles/records")
-		"market":
-			_service_client.request_json("market", HTTPClient.METHOD_GET, "/market")
-		"market-prices":
-			_service_client.request_json(action, HTTPClient.METHOD_GET,
-				"/market/prices?attr=%d" % int(_pending_service_action.get("attr", 1)))
-		"market-list":
-			_service_client.request_json(action, HTTPClient.METHOD_GET, "/market?%s" %
-				_market_query())
-		"market-mine":
-			_service_client.request_json(action, HTTPClient.METHOD_GET, "/market/mine?%s" %
-				_market_query())
+		"market", "market-prices", "market-list", "market-mine":
+			MarketSession.query(_pending_service_action, _service_client)
 		"market-create", "market-buy", "market-cancel", "market-collect":
-			_send_market_transaction()
+			_market.send(_service_island_id, _service_client, _runtime)
 		"island-box-transaction":
 			_send_island_box_transaction()
 		"island-random":
@@ -1188,53 +1173,13 @@ func _on_service_response(operation: String, status: int, payload: Variant) -> v
 			_runtime.set_warning(1, "宝箱事务已恢复：%s" % str(settled.result.get("message", "")))
 		_send_service_action()
 		return
-	if operation in MarketTransaction.ACTIONS and not _market_request_inflight and \
-			operation != str(_pending_service_action.get("action", "")):
-		return
 	if operation == "market-service-health":
-		if status != 200 or not payload is Dictionary or payload.get("market_transactions") != true or \
-				not MarketTransaction._hex(payload.get("service_id"), 32):
-			push_error("无法确认支持事务恢复的服务，未发送市场交易。")
-			return
-		_market_service_id = payload.service_id
-		if _market_recovering:
-			var saved: Dictionary = _save_store.load_slot(int(_pending_service_action.get("slot", -1)))
-			var progress: Variant = saved.get("progress")
-			if saved.get("status") != "ready" or not progress is Dictionary or \
-					not MarketTransaction.valid(progress.get(MarketTransaction.KEY)) or \
-					progress[MarketTransaction.KEY].service_id != _market_service_id:
-				push_error("服务与待恢复交易不匹配，存档未更改。")
-				return
-		_begin_service_auth()
+		if _market.check_health(status, payload):
+			_begin_service_auth()
 		return
-	if _market_request_inflight and operation == str(_pending_service_action.get("action", "")):
-		var slot := int(_pending_service_action.get("slot", -1))
-		var saved: Dictionary = _save_store.load_slot(slot)
-		if saved.get("status") != "ready":
-			push_error("无法读取待确认交易。")
-			return
-		if not payload is Dictionary:
-			push_error("市场事务回执不是对象。")
-			return
-		var settled: TransactionSettlement = MarketTransactionRuntime.settle(saved.progress, status,
-			payload)
-		if not _settlement_confirmed(settled):
-			return
-		var save_error: int = _save_store.save(slot, settled.progress)
-		if save_error != OK:
-			push_error("市场回执已确认，但存档写入失败：%s。" % error_string(save_error))
-			return
-		_market_request_inflight = false
-		if slot >= 0 and slot < _slot_progress.size():
-			_slot_progress[slot] = settled.progress
-		payload = settled.result
-		RewardGrant.present_effects(settled.gain_effects)
-		if _market_recovering:
-			_market_recovering = false
-			_pending_service_action = {"action": "network-time", "slot": slot}
-			if status >= 400:
-				_runtime.set_warning(1, "市场交易已恢复：%s" % str(payload.get("message", "")))
-			_send_service_action()
+	if operation in MarketTransaction.ACTIONS:
+		payload = _market.receive(operation, status, payload, _settlement_confirmed)
+		if payload == null:
 			return
 	if operation == "save-id":
 		if status >= 200 and status < 300 and payload is Dictionary and \
@@ -1578,15 +1523,6 @@ func _send_island_entry(slot: int) -> void:
 ## 与进岛（原生把 `map_id = 97`、`hero_tile = (15, 13)` 写进 MapData 后切回 GameCanvas）。
 ## 精灵市场的请求参数：原生 `Net_auction_3REQUEST` 的 (种类, 属性, —, —, 页, 条数, 排序)。
 ## 服务按这组参数在服务端筛选/排序/分页，客户端不再二次过滤。
-func _market_query() -> String:
-	return "page=%d&limit=%d&sort=%d&attr=%d&species=%d" % [
-		maxi(1, int(_pending_service_action.get("page", 1))),
-		maxi(1, int(_pending_service_action.get("limit", 5))),
-		int(_pending_service_action.get("sort", 2)),
-		int(_pending_service_action.get("attr", 0)),
-		int(_pending_service_action.get("species", -1))]
-
-
 ## 本地保存战斗奖励。未知岛经验由服务器计算，后台上报不暂停野外、不处理回包。
 func _on_island_progress_requested(map_id: int) -> void:
 	if _field == null:
@@ -1814,63 +1750,6 @@ func _close_network_battle(_result: String, error: String, slot: int) -> void:
 	_runtime.network_request_pending = true
 	_service_client.request_json("battle-service-health", HTTPClient.METHOD_GET, "/health")
 	_present_state(_runtime._paint(0.0))
-
-
-func _send_market_transaction() -> void:
-	var slot := int(_pending_service_action.get("slot", -1))
-	var saved: Dictionary = _save_store.load_slot(slot)
-	if saved.get("status") != "ready":
-		push_error("无法读取市场交易的存档。")
-		return
-	var progress: Dictionary = saved.progress
-	var action := str(_pending_service_action.get("action", ""))
-	var pending: Variant = progress.get(MarketTransaction.KEY)
-	if pending == null:
-		if _market_recovering:
-			push_error("待恢复的市场交易已不存在。")
-			return
-		var id := Crypto.new().generate_random_bytes(16).hex_encode()
-		var prepared: TransactionPreparation = MarketTransactionRuntime.prepare(progress, action,
-			_pending_service_action, _market_service_id, _service_island_id, id)
-		if prepared.status == TransactionPreparation.Status.TECHNICAL_ERROR:
-			return
-		if prepared.status == TransactionPreparation.Status.REJECTED:
-			_runtime.market_runtime.waiting = false
-			_runtime.network_request_pending = false
-			_runtime.set_warning(1, prepared.rejection)
-			_pending_service_action.clear()
-			return
-		var error: int = _save_store.save(slot, prepared.progress)
-		if error != OK:
-			push_error("无法保存市场事务：%s；未发送请求。" % error_string(error))
-			return
-		saved = _save_store.load_slot(slot)
-		if saved.get("status") != "ready":
-			push_error("市场事务已写入，但无法重新读取。")
-			return
-		progress = saved.progress
-		pending = progress.get(MarketTransaction.KEY)
-	if not MarketTransaction.valid(pending) or pending.action != action or \
-			pending.service_id != _market_service_id or \
-			pending.username != _service_island_id:
-		push_error("市场事务的账户或服务身份不匹配，未发送请求。")
-		return
-	if slot >= 0 and slot < _slot_progress.size():
-		_slot_progress[slot] = progress
-	var identifier: String = pending.listing_id
-	var method := HTTPClient.METHOD_POST
-	var path := "/market"
-	match action:
-		"market-buy":
-			path = "/market/%s:buy" % identifier
-		"market-collect":
-			path = "/market/%s:collect" % identifier
-		"market-cancel":
-			method = HTTPClient.METHOD_DELETE
-			path = "/market/%s" % identifier
-	_market_request_inflight = true
-	_service_client.request_json(action, method, path, {}, pending.id,
-		pending.body_json, pending.service_id)
 
 
 ## 市场修改的那份 progress：当前选中槽的内存副本（`_refresh_slots` 填的）。

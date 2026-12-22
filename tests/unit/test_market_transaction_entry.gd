@@ -168,7 +168,7 @@ func test_lost_reply_retains_transaction_without_replay() -> void:
 	assert_eq(store.progress.monsters.size(), 1, "先保存事务再发送")
 	entry._on_service_response("market-create", 0, {"error": "request_timeout"})
 	assert_push_error("市场事务回执无法确认")
-	assert_true(entry._market_request_inflight)
+	assert_true(entry._market.inflight)
 	assert_eq(entry._runtime.warning_kind, 0)
 	assert_true(store.progress.has(Transaction.KEY), "不确定回包不能回滚")
 	entry.free()
@@ -500,7 +500,7 @@ func test_invalid_listing_receipt_preserves_pending_transaction() -> void:
 	entry._on_service_response("market-buy", 409,
 		_receipt(pending, {"error": "invalid_listing", "message": "invalid stored listing"}))
 	assert_push_error("市场事务技术错误")
-	assert_true(entry._market_request_inflight)
+	assert_true(entry._market.inflight)
 	assert_eq(store.progress[Transaction.KEY], pending)
 	assert_true(entry._runtime.network_result.is_empty())
 	entry.free()
