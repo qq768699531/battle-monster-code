@@ -193,6 +193,22 @@ func test_close_reverses_open_geometry_and_alpha() -> void:
 		assert_almost_eq(bounds.modulate.a, float(expected.alpha), 0.001)
 
 
+func test_party_detail_edges_stay_on_pixels_during_open_and_close() -> void:
+	_window.window_size = Vector2i(228, 199)
+	_window.open_window()
+	var bar := Rect2(86, 109, 228, 22)
+	assert_eq(_window.window_rect(), bar)
+	for opening in [true, false]:
+		if not opening:
+			_window.close_window()
+		for sample in range(30):
+			_window.advance_transition(BAR_PHASE_TIME / 10.0)
+			var frame: Rect2 = _window.window_rect()
+			var edges := Vector2(frame.position.y, frame.end.y)
+			assert_eq(edges, edges.round(), "开合时上下边缘均对齐像素")
+	assert_eq(_window.window_rect(), bar)
+
+
 func test_close_keeps_content_and_footer_edges_synchronized() -> void:
 	_window.window_size = Vector2i(228, 214)
 	_window.open_window()

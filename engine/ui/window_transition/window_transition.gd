@@ -2,7 +2,7 @@
 extends "res://engine/ui/window_manager/window_layer.gd"
 ## 窗口开合动画的播放与状态恢复。
 ##
-## 根控件保持稳态窗框尺寸；Box4 轨道驱动 Bounds 边界，Box2 轨道在原生相位矩形间插值。
+## 根控件保持稳态窗框尺寸；Box4 和 Box2 都用一条相位轨道在原生矩形间插值。
 ## `Content` 按内框下沿裁切，`Layout` 保持稳态尺寸，避免正文随动画重新排版。
 ## `Outline` 在页脚之后绘制，避免浮点高度取整时页脚覆盖内框底边。
 ## 条形高度 Box4 为 22、Box2 为 16，展开到稳态前各向外过冲 6 像素。
@@ -120,14 +120,15 @@ var transition_alpha := 1.0:
 				_alpha_owner.modulate.a = alpha
 
 ## 奇数窗高的局部中心偏离屏幕中心半像素。条形按屏幕居中，开合共用一条连续相位轨道，
-## 上下边缘分别对齐像素，避免半像素附近的插值误差使描边与裁剪区错开。
-var box2_geometry_phase := float(BoxPhase.STABLE):
+## Box2 和奇数高度的 Box4 分别对齐上下边缘，避免描边与裁剪区错开。
+## 偶数高度的 Box4 中心已对齐，保留连续缓动。
+var geometry_phase := float(BoxPhase.STABLE):
 	set(value):
-		box2_geometry_phase = value
+		geometry_phase = value
 		if not is_node_ready():
 			return
-		var body := WindowGeometry.box2_window_rect(_normal_rect, BoxPhase.BODY)
-		var start := WindowGeometry.box2_window_rect(_normal_rect, BoxPhase.BAR)
+		var body := _phase_rect(BoxPhase.BODY)
+		var start := _phase_rect(BoxPhase.BAR)
 		var target := body
 		var weight := value - BoxPhase.BAR
 		if value > BoxPhase.BODY:
@@ -136,8 +137,13 @@ var box2_geometry_phase := float(BoxPhase.STABLE):
 			weight = value - BoxPhase.BODY
 		$Bounds.anchor_top = 0.0
 		$Bounds.anchor_bottom = 0.0
-		$Bounds.offset_top = roundi(lerpf(start.position.y, target.position.y, weight)) - _normal_rect.position.y
-		$Bounds.offset_bottom = roundi(lerpf(start.end.y, target.end.y, weight)) - _normal_rect.position.y
+		var top := lerpf(start.position.y, target.position.y, weight)
+		var bottom := lerpf(start.end.y, target.end.y, weight)
+		if kind == BoxKind.BOX2 or _normal_rect.size.y % 2 != 0:
+			top = roundf(top)
+			bottom = roundf(bottom)
+		$Bounds.offset_top = top - _normal_rect.position.y
+		$Bounds.offset_bottom = bottom - _normal_rect.position.y
 
 
 var _player_request := BoxPhase.HIDDEN
@@ -488,15 +494,17 @@ func _sync_phase_visibility() -> void:
 	set_chrome_alpha(chrome_alpha)
 
 
+func _phase_rect(state: int) -> Rect2i:
+	if kind == BoxKind.BOX2:
+		return WindowGeometry.box2_window_rect(_normal_rect, state)
+	return WindowGeometry.box4_window_rect(_normal_rect, state)
+
+
 func _apply_geometry() -> void:
 	_apply_chrome()
 	if $AnimationPlayer.is_playing():
 		return
-	var frame: Rect2i
-	if kind == BoxKind.BOX2:
-		frame = WindowGeometry.box2_window_rect(_normal_rect, phase)
-	else:
-		frame = WindowGeometry.box4_window_rect(_normal_rect, phase)
+	var frame := _phase_rect(phase)
 	$Bounds.anchor_top = 0.0
 	$Bounds.anchor_bottom = 0.0
 	$Bounds.offset_top = frame.position.y - _normal_rect.position.y
