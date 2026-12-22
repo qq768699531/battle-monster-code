@@ -415,8 +415,8 @@ func _fill_backdrop() -> bool:
 	for host: Node2D in [$BackdropBase/Viewport/Background, $BackdropBase/Viewport/Ground,
 			$BackdropFront/Viewport/Foreground, $Top]:
 		for child: Node in host.get_children():
-			host.remove_child(child)
-			child.queue_free()
+			# 背景是被动图层，同帧切换后第一个子节点必须是新图层。
+			child.free()
 	var loaded := 0
 	for role: String in BattleBackdrop.ROLES:
 		var host := _backdrop_host(role)
@@ -427,10 +427,11 @@ func _fill_backdrop() -> bool:
 			push_error("战斗背景场景缺失：%d/%s" % [backdrop_id, role])
 			continue
 		var scene: Node = packed.instantiate()
+		if role == "ground":
+			# 离树时推进动画会留下没有退出通知可清理的纹理缓存。
+			scene.ready.connect(_pick_ground_action.bind(scene), CONNECT_ONE_SHOT)
 		host.add_child(scene)
 		loaded += 1
-		if role == "ground":
-			_pick_ground_action(scene)
 	return loaded > 0
 
 

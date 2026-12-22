@@ -53,6 +53,16 @@ func test_field_mounts_network_backdrop() -> void:
 	field.free()
 
 
+func test_discarding_unmounted_backdrop_releases_ground_textures() -> void:
+	var field: Control = FieldScene.instantiate()
+	field.backdrop_id = 41
+	assert_true(field._fill_backdrop())
+	var ground: Node = field._backdrop_host("ground").get_child(0)
+	var texture: WeakRef = weakref(ground.get_child(0).texture)
+	field.free()
+	assert_null(texture.get_ref())
+
+
 func test_camera_and_backdrop_layers_share_integer_pixels() -> void:
 	var field: Control = FieldScene.instantiate()
 	add_child_autofree(field)
@@ -324,6 +334,7 @@ func test_light_top_layers_draw_with_linear_dodge() -> void:
 	for backdrop_id: int in [11, 21, 22]:
 		field.backdrop_id = backdrop_id
 		field._fill_backdrop()
+		assert_no_new_orphans()
 		var top_scene: Node = field.get_node("Top").get_child(0)
 		var sprite: Sprite2D = top_scene.get_node("Layer000")
 		var player: AnimationPlayer = top_scene.get_node("AnimationPlayer")
