@@ -34,6 +34,9 @@ enum BoxKind {
 
 enum FooterSlot { LEFT, RIGHT, MIDDLE }
 
+## 页面选择要提供的按键，Box4 在相位 4 才绘制并注册热区。
+var _footer_requested: Array[bool] = [false, false, false]
+
 ## 开合相位。原生 `Menu_win_Box4_DrawWindow@0x4F82C` 与 `Menu_win_Box2_DrawWindow@0x4ADE8`
 ## 的 `n4`（`*a5`）取值与掩码完全一致：`n4 & 0x33`（相位 1／2／-2／-3）只画条形，
 ## `n4 & 0x44`（相位 3／-1）画 `y-6`、`height+12` 的条文，`n4 & 0x80`（相位 4）画稳态全窗；
@@ -68,6 +71,7 @@ const BOX4_CHROME_NODES := [
 	set(value):
 		kind = value
 		if is_node_ready():
+			_sync_footer_keys()
 			_apply_geometry()
 ## 头部白条高度（原生 `Menu_win_Box4_Draw(..., widtha, height)` 的 height；世界地图是 12）。
 @export var header_height := 16:
@@ -93,6 +97,7 @@ const BOX4_CHROME_NODES := [
 	set(value):
 		phase = value
 		if is_node_ready():
+			_sync_footer_keys()
 			_apply_geometry()
 			phase_changed.emit(value)
 			_sync_membership()
@@ -171,6 +176,7 @@ func _ready() -> void:
 	$AnimationPlayer.animation_finished.connect(_finished)
 	for slot: FooterSlot in [FooterSlot.LEFT, FooterSlot.RIGHT, FooterSlot.MIDDLE]:
 		_footer(slot).gui_input.connect(_on_footer_gui_input.bind(slot))
+	_sync_footer_keys()
 	_apply_geometry()
 	_sync_membership()
 
@@ -224,7 +230,20 @@ func configure_footer(catalog: Object, slot: FooterSlot, glyph: WindowFooter.Gly
 
 
 func set_footer_visible(slot: FooterSlot, value: bool) -> void:
-	_footer(slot).visible = value
+	_footer_requested[slot] = value
+	_footer(slot).visible = value and _can_show_footer()
+
+
+## Menu_win_Box4_DrawWindow:31–36、57–77；Box2 由确认框自己处理按键。
+func _can_show_footer() -> bool:
+	return kind == BoxKind.BOX4 and phase == BoxPhase.STABLE and not _waiting
+
+
+func _sync_footer_keys() -> void:
+	var can_show := _can_show_footer()
+	$Bounds/FooterContent.visible = can_show
+	for slot: FooterSlot in [FooterSlot.LEFT, FooterSlot.RIGHT, FooterSlot.MIDDLE]:
+		_footer(slot).visible = can_show and _footer_requested[slot]
 
 
 func set_footer_selected(slot: FooterSlot, value: bool) -> void:
@@ -255,7 +274,7 @@ func _on_footer_gui_input(event: InputEvent, slot: int) -> void:
 
 ## 快捷键只作用于稳态窗口的可见页脚，不在开合动画中触发页面动作。
 func footer_available(slot: FooterSlot) -> bool:
-	return phase == BoxPhase.STABLE and _footer(slot).is_visible_in_tree()
+	return _can_show_footer() and _footer(slot).is_visible_in_tree()
 
 
 func footer_rect(slot: FooterSlot) -> Rect2i:
@@ -463,6 +482,7 @@ func is_transitioning() -> bool:
 
 func set_waiting(value: bool) -> void:
 	_waiting = value
+	_sync_footer_keys()
 
 
 

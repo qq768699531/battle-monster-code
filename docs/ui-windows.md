@@ -78,6 +78,8 @@
   `FooterSlot` 枚举交给 `configure_footer()`、`set_footer_visible()` 和 `footer_rect()` 管理；
   图标使用 `WindowFooter.Glyph`，正文通过 `set_content()` / `set_body_content()` 交给窗口。
   需要窗口直接接收页脚输入时，用 `set_footer_interactive()` 和 `footer_input` 信号。
+  仅 BOX4 完全展开（相位 4）且未等待时显示页面请求的按键。打开和关闭期间，按键和
+  `set_footer_content()` 注册的自定义热区一起隐藏。复用窗口时应按当前入口重新设置各键。
 
 - 窗口开合始终由自身的 `AnimationPlayer` 播放。宿主只请求开关并读取相位和结束事件，
   不自行计时、插值或采样动画轨道。

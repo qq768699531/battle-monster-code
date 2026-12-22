@@ -107,6 +107,50 @@ func test_open_and_close_resize_the_clipped_window() -> void:
 	assert_almost_eq(_content().get_global_rect().end.y, _window.window_rect().end.y - 15.0, 0.01)
 
 
+## Menu_win_Box4_DrawWindow:31–36、57–77 仅相位 4 调用 DrawKeyInfo。
+func test_footer_keys_only_appear_in_stable_box4() -> void:
+	var left := WindowScript.FooterSlot.LEFT
+	var right := WindowScript.FooterSlot.RIGHT
+	var middle := WindowScript.FooterSlot.MIDDLE
+	var hit := Button.new()
+	_window.add_child(hit)
+	_window.set_footer_content(hit)
+	for slot in [left, right, middle]:
+		_window.set_footer_visible(slot, true)
+	_window.open_window()
+	for state in [1, 2, 3, 4, -1, -2, -3, -4]:
+		if state == -1:
+			_window.close_window()
+		elif state != 1:
+			_window.advance_transition(0.05)
+		assert_eq(_window.phase, state)
+		assert_eq(hit.is_visible_in_tree(), state == 4, "相位 %d 自定义页脚热区" % state)
+		for slot in [left, right, middle]:
+			var button := _window.get_node(["Bounds/FooterLeft", "Bounds/FooterRight", "Bounds/FooterMiddle"][slot])
+			assert_eq(button.is_visible_in_tree(), state == 4, "相位 %d 页脚 %d" % [state, slot])
+			assert_eq(_window.footer_available(slot), state == 4)
+	_window.open_window()
+	_window.set_footer_visible(left, false)
+	_window.set_footer_visible(right, true)
+	_window.set_footer_visible(middle, false)
+	assert_false(_window.get_node("Bounds/FooterRight").is_visible_in_tree())
+	_window.advance_transition(0.2)
+	assert_false(_window.footer_available(left))
+	assert_true(_window.footer_available(right))
+	assert_false(_window.footer_available(middle))
+	_window.kind = WindowScript.BoxKind.BOX2
+	assert_false(_window.get_node("Bounds/FooterRight").is_visible_in_tree())
+	assert_false(_window.footer_available(right))
+	_window.kind = WindowScript.BoxKind.BOX4
+	assert_true(_window.footer_available(right))
+	_window.set_waiting(true)
+	assert_false(_window.footer_available(right))
+	assert_false(hit.is_visible_in_tree())
+	_window.set_waiting(false)
+	assert_true(_window.footer_available(right))
+	assert_true(hit.is_visible_in_tree())
+
+
 func test_common_footer_slots_track_window_bounds() -> void:
 	_window.window_size = Vector2i(228, 208)
 	for slot in [WindowScript.FooterSlot.LEFT, WindowScript.FooterSlot.MIDDLE, WindowScript.FooterSlot.RIGHT]:
