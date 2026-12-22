@@ -723,6 +723,57 @@ func test_daily_gift_touch_item_does_not_open_inventory() -> void:
 	assert_eq(context._pending_effects.back().gift, {"kind": "item", "id": 1003, "quantity": 10})
 
 
+func test_native_mail_footer_styles_and_hit_regions() -> void:
+	var context := _context()
+	var page: Node2D = load(MailView.SCENE_PATH).instantiate()
+	add_child_autofree(page)
+	assert_true(page.configure(AssetCatalog))
+	var paint: Dictionary = context._paint(0.0)
+	paint.window_state = UI.WINDOW_PHASE.STABLE
+	paint.mail_entries = []
+	for id in [Mail.Page.HOME, Mail.Page.INBOX]:
+		paint.mail_page = id
+		_check_mail_keys(page, paint, true, true)
+	paint.mail_page = Mail.Page.FORM
+	for kind in [0, 1, 2]:
+		paint.mail_kind = kind
+		for focus in [0, 1, 2, 3]:
+			if kind != 0 and focus == 2:
+				continue
+			paint.mail_form_focus = focus
+			var numeric: bool = focus == 0 or (kind == 0 and focus == 2) or (kind == 1 and focus == 1)
+			paint.mail_form_editing = false
+			_check_mail_keys(page, paint, not numeric, not numeric)
+			if numeric:
+				paint.mail_form_editing = true
+				_check_mail_keys(page, paint, false, false)
+	paint.mail_page = Mail.Page.MONSTERS
+	paint.mail_kind = 0
+	_check_mail_keys(page, paint, false, false)
+
+
+func _check_mail_keys(page: Node2D, paint: Dictionary, ok: bool, back: bool) -> void:
+	page.present(paint)
+	var window: Control = page.presentation_window()
+	var hits := MailView.regions(paint)
+	var outside: Dictionary = MailView.geometry().touch_keys
+	for key in [TouchCode.Key.OK, TouchCode.Key.BACK]:
+		var left: bool = key == TouchCode.Key.OK
+		var slot: int = window.FooterSlot.LEFT if left else window.FooterSlot.RIGHT
+		var expected := ok if left else back
+		var label := str([paint.mail_page, paint.get("mail_kind"), paint.get("mail_form_focus"), key])
+		assert_eq(window.footer_available(slot), expected, label)
+		var button := "Confirm" if left else "Clear"
+		assert_eq(page.get_node("TouchKeys/InteractionLayer/" + button).is_visible_in_tree(), not expected, label)
+		var buttons := hits.filter(func(hit: Dictionary): return hit.key == key)
+		var rect: Rect2i = window.footer_rect(slot) if expected else outside[key]
+		assert_true(buttons.any(func(hit: Dictionary):
+			return Rect2i(hit.x, hit.y, hit.width, hit.height) == rect), label)
+		var inactive: Rect2i = outside[key] if expected else window.footer_rect(slot)
+		assert_false(buttons.any(func(hit: Dictionary):
+			return Rect2i(hit.x, hit.y, hit.width, hit.height) == inactive), label)
+
+
 func test_form_back_region_is_hidden_during_number_input() -> void:
 	for kind in range(3):
 		for focus in [0, 1, 2, 3]:
@@ -929,7 +980,11 @@ func test_empty_inbox_and_cancelled_confirmation() -> void:
 	mail.page = Mail.Page.INBOX
 	var paint: Dictionary = context._paint(0.0)
 	assert_eq(paint.mail_prompt, "没有礼物")
-	assert_eq(MailView.regions(paint).size(), 1)
+	assert_eq(MailView.regions(paint).map(func(hit: Dictionary): return hit.key),
+		[TouchCode.Key.OK, TouchCode.Key.BACK])
+	_dispatch(mail, context, TouchCode.Key.OK)
+	assert_true(context.tick(0).effects.is_empty(), "空收件箱确认不发领取请求")
+	assert_eq(mail.page, Mail.Page.INBOX)
 	mail.entries.append({"id": "cccccccccccccccc", "from": "01212345678",
 		"gift": {"kind": "money", "amount": 10}})
 	_dispatch(mail, context, TouchCode.Key.OK)

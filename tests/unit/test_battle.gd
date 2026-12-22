@@ -14,7 +14,8 @@ const BattlePages = preload("res://game/prime/pages/battle_pages/battle_pages.ts
 const BattleLogRow = preload("res://game/prime/pages/battle_pages/battle_log_row.gd")
 const BattleZoneScene = preload("res://game/prime/title/battle_zone/battle_zone.tscn")
 const BattlePageView = preload("res://game/prime/pages/battle_pages/battle_pages.gd")
-const WindowPhase = preload("res://engine/ui/window_transition/window_transition.gd").BoxPhase
+const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
+const WindowPhase = WindowTransition.BoxPhase
 const PrimeLayout = preload("res://game/prime/ui/layout/layout.gd")
 const NumberPad = preload("res://engine/input/virtual_number_pad.gd")
 
@@ -165,6 +166,44 @@ func test_battle_pages_open_target_return_and_expose_touch_rows() -> void:
 		{"username": "rival", "rank": 1, "display_name": "Rival", "wins": 1,
 			"rating": 1016}]}))
 	assert_eq(zone.entries[0].rank, 1, "使用战后刷新后的排名列表")
+
+
+func test_native_battle_footer_availability() -> void:
+	var context := PrimeContext.new()
+	var zone := context.battle_zone_runtime
+	zone.open(context, {"username": "self"})
+	var view := BattlePages.instantiate()
+	add_child_autofree(view)
+	assert_true(view.configure(AssetCatalog))
+	context.window_state = WindowPhase.STABLE
+	for page in [zone.Page.RANKED, zone.Page.FRIENDLY, zone.Page.LOG, zone.Page.RANKING]:
+		zone.page = page
+		_check_battle_keys(zone, view, page != zone.Page.RANKING)
+	zone.page = zone.Page.CHALLENGE
+	_check_battle_keys(zone, view, false)
+	var completed := {zone.Challenge.KEY: {"version": 1, "active": false, "wins": 10,
+		"completed_at": 2000000000, "service_id": "a".repeat(32), "username": "self"}}
+	assert_true(zone.configure_challenge(completed, 2000000000))
+	_check_battle_keys(zone, view, false)
+	zone.dispatch(context, TouchCode.Key.OK)
+	assert_true(context._pending_effects.is_empty())
+	assert_eq(context.window_state, WindowPhase.STABLE)
+	assert_true(zone.configure_challenge(completed, 2000086400))
+	_check_battle_keys(zone, view, true)
+	zone.dispatch(context, TouchCode.Key.OK)
+	assert_eq(context._pending_effects.back().action, "battle-challenge")
+
+
+func _check_battle_keys(zone: RefCounted, view: Node2D, ok: bool) -> void:
+	var paint := {"scene": 15, "window_state": WindowPhase.STABLE}
+	zone.paint_page(paint)
+	view.present(paint)
+	var keys: Array = view.regions(paint).map(func(hit: Dictionary): return hit.key)
+	var window: Control = view.presentation_window()
+	assert_eq(window.footer_available(WindowTransition.FooterSlot.LEFT), ok, str(zone.page))
+	assert_eq(keys.has(TouchCode.Key.OK), ok, str(zone.page))
+	assert_true(window.footer_available(WindowTransition.FooterSlot.RIGHT))
+	assert_true(keys.has(TouchCode.Key.BACK))
 
 
 func test_challenge_description_and_ready_team_preview() -> void:

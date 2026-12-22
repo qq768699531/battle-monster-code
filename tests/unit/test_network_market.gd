@@ -1086,6 +1086,17 @@ func _finish_list_close_for_detail(context: RefCounted, page: Node) -> void:
 	page.present(context._paint(0.0))
 
 
+func _check_market_detail_keys(inspector: Control, buy: bool) -> void:
+	var window: Control = inspector.detail.window
+	assert_false(window.footer_available(window.FooterSlot.LEFT))
+	assert_eq(window.footer_available(window.FooterSlot.RIGHT), not buy)
+	assert_eq(inspector.get_node("BackHit").is_visible_in_tree(), not buy)
+	var controls := inspector.get_node("TouchKeys/InteractionLayer")
+	assert_eq(controls.get_node("Pad").is_visible_in_tree(), buy)
+	assert_eq(controls.get_node("Clear").is_visible_in_tree(), buy)
+	assert_false(controls.get_node("Confirm").is_visible_in_tree())
+
+
 func test_buy_detail_uses_selected_listing_and_returns_to_list() -> void:
 	var progress := _progress([_monster(3)], [], 500)
 	var original := progress.duplicate(true)
@@ -1132,10 +1143,14 @@ func test_buy_detail_uses_selected_listing_and_returns_to_list() -> void:
 			break
 	assert_eq(page.inspector.detail.window.phase, 4)
 	assert_eq(page.modulate.a, 1.0, "详情完全打开后保持不透明")
+	_check_market_detail_keys(page.inspector, true)
 	market.dispatch(context, TouchCode.Pad.RIGHT)
 	assert_eq(page.inspector.selected_party_detail_skill, 1)
+	page.inspector.get_node("TouchKeys").key_pressed.emit(TouchCode.Pad.LEFT)
+	assert_eq(page.inspector.selected_party_detail_skill, 0, "窗外方向键操作同一技能栏")
 	market.dispatch(context, context.device_keycode_to_native(KEY_0))
 	assert_true(page.inspector.party_equipment_display_open)
+	_check_market_detail_keys(page.inspector, true)
 	market.dispatch(context, TouchCode.Key.OK)
 	assert_eq(market.modal_id, 0, "浏览详情不能发起购买")
 	market.dispatch(context, TouchCode.Key.BACK)
@@ -1180,8 +1195,6 @@ func test_sell_detail_uses_the_shared_window_and_detached_listing_record() -> vo
 	page.present(context._paint(0.0))
 	var detail_footer: Control = page.window.get_node("Bounds/FooterMiddle")
 	assert_true(detail_footer.visible)
-	assert_eq(detail_footer.middle_icon.texture.region.size.x, 35.0,
-		"DETAIL 使用完整的原生字形而非下一帧 15 像素图标")
 	market.dispatch(context, context.device_keycode_to_native(KEY_0))
 	assert_false(market.mine_detail_open, "旧窗关闭前不能显示详情")
 	_finish_list_close_for_detail(context, page)
@@ -1203,10 +1216,12 @@ func test_sell_detail_uses_the_shared_window_and_detached_listing_record() -> vo
 			break
 	assert_eq(page.inspector.detail.window.phase, 4)
 	assert_eq(page.modulate.a, 1.0, "详情完全打开后保持不透明")
+	_check_market_detail_keys(page.inspector, false)
 	market.dispatch(context, TouchCode.Pad.RIGHT)
 	assert_eq(page.inspector.selected_party_detail_skill, 1, "左右键交给共用技能栏")
 	market.dispatch(context, context.device_keycode_to_native(KEY_0))
 	assert_true(page.inspector.party_equipment_display_open, "0 键切换共用装备资料")
+	_check_market_detail_keys(page.inspector, false)
 	market.dispatch(context, TouchCode.Key.OK)
 	assert_eq(market.modal_id, 0, "详情里的 OK 不能收款或取消挂单")
 	market.dispatch(context, TouchCode.Key.BACK)

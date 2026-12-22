@@ -135,8 +135,7 @@ static func regions(paint: Dictionary) -> Array[Dictionary]:
 				repeats = maxi(1, absi(row - selected))
 			region.repeats = repeats
 			result.append(region)
-	if page != Runtime.Page.RANKING and (not entries.is_empty() or focused or \
-			page in [Runtime.Page.TARGET, Runtime.Page.CHALLENGE]):
+	if Runtime.accept_available(page, paint.get("network_battle_challenge_completed")):
 		result.append(UI._region(TouchCode.Key.OK, geometry().accept))
 	if page == Runtime.Page.FRIENDLY:
 		result.append(UI._region(Runtime.FRIEND_INPUT_KEY, geometry().friend_add))
@@ -218,8 +217,8 @@ func present(paint: Dictionary) -> void:
 	id_input.present(friendly, focused and not paint.get("network_battle_friend_submit_selected", false), editing and state == UI.WINDOW_PHASE.STABLE and \
 		not paint.get("network_request_pending", false), friend_name, cursor,
 		int(paint.get("number_pad_pressed_digit", -1)), bool(paint.get("number_pad_digit_held", false)))
-	$Frame.set_footer_visible(WindowTransition.FooterSlot.LEFT, not editing and page != Runtime.Page.RANKING and \
-		(not entries.is_empty() or focused or page in [Runtime.Page.TARGET, Runtime.Page.CHALLENGE]))
+	$Frame.set_footer_visible(WindowTransition.FooterSlot.LEFT, not editing and \
+		Runtime.accept_available(page, paint.get("network_battle_challenge_completed")))
 	$Frame.set_footer_selected(WindowTransition.FooterSlot.LEFT,
 		focused and bool(paint.get("network_battle_friend_submit_selected", false)))
 	$Frame.set_footer_visible(WindowTransition.FooterSlot.RIGHT, not editing)

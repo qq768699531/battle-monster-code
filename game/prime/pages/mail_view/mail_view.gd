@@ -76,6 +76,8 @@ var _layout: Dictionary = {}
 func _ready() -> void:
 	_layout = geometry()
 	$TouchKeys.set_interactive(false)
+	$BallPicker.show_accept = false
+	$BallPicker.show_back = false
 	$FormBounds/BodyClip/Body/BallBox.set_content(_ball_details)
 	$GiftBounds/BodyClip/Body/ItemBox.set_content(_gift_details)
 	for pair: Array in [[$Frame, _home_bounds, _home_clip], [$Frame, _inbox_bounds, _inbox_clip],
@@ -105,6 +107,7 @@ func configure(catalog: Object) -> bool:
 	if not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) or \
 			not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK) or \
 			not $Frame.configure_footer(catalog, WindowTransition.FooterSlot.MIDDLE, Footer.Glyph.DELETE) or \
+			not $FormFrame.configure_footer(catalog, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) or \
 			not $FormFrame.configure_footer(catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK):
 		last_error = "Mail footer sprites are unavailable."
 		push_error(last_error)
@@ -146,6 +149,7 @@ func layout_geometry() -> Dictionary:
 		UI.control_rect($FormBounds/BodyClip/Body/PriceBox, form_panel),
 		UI.control_rect($FormBounds/BodyClip/Body/SendButton, form_panel),
 	]
+	geometry["form_ok"] = $FormFrame.footer_rect(WindowTransition.FooterSlot.LEFT)
 	geometry["form_back"] = $FormFrame.footer_rect(WindowTransition.FooterSlot.RIGHT)
 	var money_panel := UI.control_rect($MoneyBounds)
 	geometry["money_form"] = [
@@ -155,6 +159,7 @@ func layout_geometry() -> Dictionary:
 		UI.control_rect($MoneyBounds/BodyClip/Body/SendButton, money_panel),
 	]
 	$FormFrame.window_size = Vector2i(209, 141)
+	geometry["money_form_ok"] = $FormFrame.footer_rect(WindowTransition.FooterSlot.LEFT)
 	geometry["money_form_back"] = $FormFrame.footer_rect(WindowTransition.FooterSlot.RIGHT)
 	var gift_panel := UI.control_rect($GiftBounds)
 	geometry["gift_form"] = [
@@ -164,6 +169,7 @@ func layout_geometry() -> Dictionary:
 		UI.control_rect($GiftBounds/BodyClip/Body/SendButton, gift_panel),
 	]
 	$FormFrame.window_size = Vector2i(209, 149)
+	geometry["gift_form_ok"] = $FormFrame.footer_rect(WindowTransition.FooterSlot.LEFT)
 	geometry["gift_form_back"] = $FormFrame.footer_rect(WindowTransition.FooterSlot.RIGHT)
 	$FormFrame.window_size = Vector2i(209, 180)
 	geometry["touch_keys"] = $TouchKeys.key_rects()
@@ -198,23 +204,21 @@ static func regions(paint: Dictionary) -> Array[Dictionary]:
 			var rects := TouchNumberPad.digit_rects()
 			for index in range(rects.size()):
 				regions.append(UI._region(UI.NUMBER_PAD_DIGIT_0 + TouchNumberPad.DIGITS[index], rects[index]))
+		if _form_number_focus(paint):
 			for key: int in layout.touch_keys:
 				regions.append(UI._region(key, layout.touch_keys[key]))
 		else:
-			var back: Rect2i = layout.form_back
-			if kind == 1:
-				back = layout.money_form_back
-			elif kind == 2:
-				back = layout.gift_form_back
-			regions.append(UI._region(TouchCode.Key.BACK, back))
+			var prefix: String = ["form", "money_form", "gift_form"][kind]
+			regions.append(UI._region(TouchCode.Key.OK, layout[prefix + "_ok"]))
+			regions.append(UI._region(TouchCode.Key.BACK, layout[prefix + "_back"]))
 		return regions
 	if page == MailRuntime.Page.MONSTERS:
 		var picker: Dictionary = layout.ball_picker
 		for index in range(MailRuntime.BALLS_PER_ROW):
 			regions.append(UI._region(MailRuntime.BALL_KEY_BASE + index, picker.slots[index]))
 		regions.append(UI._region(MailRuntime.EQUIPMENT_KEY, picker.toggle))
-		regions.append(UI._region(TouchCode.Key.OK, picker.footers[0]))
-		regions.append(UI._region(TouchCode.Key.BACK, picker.footers[1]))
+		for key: int in layout.touch_keys:
+			regions.append(UI._region(key, layout.touch_keys[key]))
 		return regions
 	if page in [MailRuntime.Page.RECIPIENT, MailRuntime.Page.AMOUNT]:
 		if paint.get("mail_number_editing", false):
@@ -240,8 +244,8 @@ static func regions(paint: Dictionary) -> Array[Dictionary]:
 			regions.append(region)
 		if not entries.is_empty():
 			regions.append(UI._region(UI.PanelKey.MIDDLE, layout.inbox_extra))
-			regions.append(UI._region(TouchCode.Key.OK, layout.inbox_footers[0]))
 			regions.append_array(Common.scroll_regions(layout.inbox_scrollbar))
+		regions.append(UI._region(TouchCode.Key.OK, layout.inbox_footers[0]))
 		regions.append(UI._region(TouchCode.Key.BACK, layout.inbox_footers[1]))
 		return regions
 	regions.append(UI._region(TouchCode.Key.OK, layout.footers[0]))
@@ -311,8 +315,8 @@ func present(paint: Dictionary) -> void:
 		form_title = Msg.Id.MAIL_GIFT_ITEM
 	$FormFrame.set_title(_text(form_title))
 	var form := form_page
-	var number_focus := form and state == UI.WINDOW_PHASE.STABLE and \
-		bool(paint.get("mail_form_editing", false)) and _form_number_focus(paint)
+	# EFC_mainTouchSTYLE:353–366，数字栏 0x20022、选球 0xA3 均用窗外按键。
+	var number_focus := form and _form_number_focus(paint)
 	_home_clip.visible = not picker_open and not form_page and not inbox
 	_inbox_clip.visible = inbox
 	_form_clip.visible = form_page and not money_form and not gift_form
@@ -327,6 +331,7 @@ func present(paint: Dictionary) -> void:
 	for node: Control in [_mail_gift_backdrop, _mail_gift_recipient_box,
 			_mail_gift_item_box, _gift_details, _mail_gift_send_button]:
 		node.visible = form
+	$FormFrame.set_footer_visible(WindowTransition.FooterSlot.LEFT, not number_focus)
 	$FormFrame.set_footer_visible(WindowTransition.FooterSlot.RIGHT, not number_focus)
 	var inbox_body := inbox
 	var inbox_entries: Array = paint.get("mail_entries", [])
@@ -351,11 +356,12 @@ func present(paint: Dictionary) -> void:
 		$BallPicker.present_player(paint.get("mail_progress", {}), paint.get("mail_ball_slots", []),
 			int(paint.get("mail_selected", 0)), bool(paint.get("mail_equipment_open", false)),
 			state, _text(Msg.Id.MAIL_PICK_BALL_TITLE))
-	$TouchNumberPad.visible = number_focus
+	$TouchNumberPad.visible = number_focus and state == UI.WINDOW_PHASE.STABLE and \
+		bool(paint.get("mail_form_editing", false))
 	$TouchNumberPad.set_cursor(int(paint.get("mail_cursor", 0)), $TouchNumberPad.visible,
 		int(paint.get("number_pad_pressed_digit", -1)), bool(paint.get("number_pad_digit_held", false)))
 	var touch_mask: int = TouchControls.Style.NONE
-	if $TouchNumberPad.visible:
+	if state == UI.WINDOW_PHASE.STABLE and (number_focus or picker_open):
 		touch_mask = TouchControls.Mask.OK | TouchControls.Mask.BACK
 	$TouchKeys.present(touch_mask, 0)
 	if form:
@@ -413,8 +419,6 @@ func present(paint: Dictionary) -> void:
 		if paint.get("mail_number_editing", false):
 			_mail_home_input_text.color = Color("#ff9200")
 	var left_footer_visible: bool = not form and (not input_open or not paint.get("mail_number_editing", false))
-	if inbox:
-		left_footer_visible = not inbox_entries.is_empty()
 	$Frame.set_footer_visible(WindowTransition.FooterSlot.LEFT, left_footer_visible)
 	$Frame.set_footer_selected(WindowTransition.FooterSlot.LEFT,
 		input_open and bool(paint.get("mail_number_submit_selected", false)))

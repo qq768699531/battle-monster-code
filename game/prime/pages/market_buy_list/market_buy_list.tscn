@@ -124,5 +124,6 @@ offset_right = 220.0
 offset_bottom = 194.0
 
 [node name="Inspector" parent="." unique_id=426627289 instance=ExtResource("inspector")]
+external_arrows_back = true
 
 [connection signal="closed" from="Inspector" to="." method="_on_detail_closed"]

@@ -210,6 +210,14 @@ func dispatch(context: RefCounted, key: int) -> void:
 		context.network_runtime.switch_after_close(context, _request.bind(context, action))
 
 
+## EFC_mainTouchSTYLE:245–279。排行榜仅可返回，挑战需 Online_Challenge_init
+## 判定跨过每日刷新点。其他列表即便为空也画 OK，空行不发起请求。
+static func accept_available(current_page: int, completed: Variant) -> bool:
+	if current_page == Page.CHALLENGE:
+		return completed == false
+	return current_page != Page.RANKING
+
+
 func _dispatch_page(context: RefCounted, key: int) -> void:
 	if page == Page.FRIENDLY and friend_input:
 		if friend_submit_selected:
@@ -266,7 +274,9 @@ func _dispatch_page(context: RefCounted, key: int) -> void:
 			username_key = "opponent"
 		_ask_friend(context, action, str(entries[selected].get(username_key, "")))
 	elif page == Page.CHALLENGE and key == TouchCode.Key.OK:
-		prepare_next_challenge(context)
+		_update_challenge_status()
+		if accept_available(page, challenge_completed):
+			prepare_next_challenge(context)
 	elif page == Page.TARGET and key == TouchCode.Key.OK:
 		var mode: String = {Page.HOME: "quick", Page.RANKED: "ranked", Page.FRIENDLY: "friendly",
 			Page.CHALLENGE: "challenge", Page.LOG: "rematch"}.get(target_source, "")

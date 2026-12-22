@@ -5,10 +5,14 @@ extends "res://game/menu/party/party_presentation_host.gd"
 signal closed
 
 const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
+const TouchControls = preload("res://game/field/runtime/touch_controls/touch_controls.gd")
 const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const TOGGLE_KEY := 48
 
+## EFC_mainTouchSTYLE:302–322。买入详情 131／259 使用窗外方向盘与 CLR，
+## 卖出详情 4226／4354 在窗口内画 BACK，切换装备不改变返回键位置。
+@export var external_arrows_back := false
 var last_error := ""
 @onready var detail: Control = $Detail
 @onready var _back_hit: Button = $BackHit
@@ -67,8 +71,11 @@ func _request_close() -> void:
 func _on_phase_changed(phase: int) -> void:
 	if not is_node_ready():
 		return
-	detail.window.set_footer_visible(WindowTransition.FooterSlot.RIGHT, phase == 4)
-	_back_hit.visible = phase == 4
+	var stable := phase == WindowTransition.BoxPhase.STABLE
+	_back_hit.visible = stable and not external_arrows_back
+	detail.window.set_footer_visible(WindowTransition.FooterSlot.RIGHT, _back_hit.visible)
+	$TouchKeys.present(TouchControls.Style.ARROWS_BACK if stable and external_arrows_back else
+		TouchControls.Style.NONE, 0)
 
 
 func _on_closed() -> void:

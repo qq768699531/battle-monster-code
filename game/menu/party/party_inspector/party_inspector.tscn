@@ -2,6 +2,7 @@
 
 [ext_resource type="PackedScene" uid="uid://6155m8hdc57j" path="res://game/menu/party/party_detail/party_detail.tscn" id="detail"]
 [ext_resource type="Script" uid="uid://db4lxf5j14cld" path="res://game/menu/party/party_inspector/party_inspector.gd" id="script"]
+[ext_resource type="PackedScene" uid="uid://ciwrhqf0u4snb" path="res://game/field/runtime/touch_controls/touch_controls.tscn" id="touch_keys"]
 
 [sub_resource type="StyleBoxEmpty" id="Empty"]
 
@@ -35,6 +36,10 @@ theme_override_styles/pressed = SubResource("Empty")
 theme_override_styles/hover = SubResource("Empty")
 theme_override_styles/focus = SubResource("Empty")
 
+[node name="TouchKeys" parent="." instance=ExtResource("touch_keys")]
+visible = false
+
+[connection signal="key_pressed" from="TouchKeys" to="." method="handle_key"]
 [connection signal="closed" from="Detail" to="." method="_on_closed"]
 [connection signal="phase_changed" from="Detail" to="." method="_on_phase_changed"]
 [connection signal="pressed" from="BackHit" to="." method="_request_close"]
