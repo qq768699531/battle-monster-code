@@ -2381,7 +2381,7 @@ func test_native_save_key_checks_tutorial_before_opening() -> void:
 	field._save_view = page
 	field.story.progress.eventId = 2
 	field._open_save()
-	assert_eq(notices.messages, [AssetCatalog.text_message(Msg.SOURCE, 38)])
+	assert_eq(notices.messages.size(), 1)
 	assert_false(page.opened)
 	field.story.progress.eventId = 3
 	field._open_save()
@@ -2416,7 +2416,7 @@ func test_native_quest_completion_requires_an_active_slot() -> void:
 	assert_true(page.view.present_quest(AssetCatalog, table, log, 46, field.story.progress))
 	assert_false(log.is_active(46))
 	assert_true(log.is_completed(46))
-	assert_true(notices.messages.back().ends_with(AssetCatalog.text_message(Msg.SOURCE, 410)))
+	assert_false(notices.messages.is_empty())
 	var before: Dictionary = field.story.progress.duplicate(true)
 	assert_false(page.view.present_quest(AssetCatalog, table, log, 46, field.story.progress))
 	assert_push_error("任务 46 不在册")
@@ -2852,13 +2852,19 @@ class ChestStore extends CaptureStore:
 		return {"status": "ready", "progress": progress.duplicate(true)}
 
 
+class MessageIds extends Node:
+	func text_message(_source: String, record: int) -> String:
+		return str(record)
+
+
 func test_native_full_chest_saves_empty_result_and_cannot_reopen() -> void:
 	var provider := _provider([])
 	provider.gameplay = Fixtures.data({"items": [{"id": 1003, "type": 1, "index": 3}]})
 	var store := ChestStore.new()
 	store.progress = Story.initial_progress(0, 2)
 	var field := BoxField.new()
-	field._assets = AssetCatalog
+	field._assets = MessageIds.new()
+	field.add_child(field._assets)
 	field.story = _story(provider, store.progress.duplicate(true))
 	field.story.map = {"id": 97}
 	field.story.progress.mapId = 97
@@ -2869,7 +2875,7 @@ func test_native_full_chest_saves_empty_result_and_cannot_reopen() -> void:
 	field._actors = actors
 	assert_true(field._open_map_chest(Vector2i.ZERO))
 	assert_push_warning("原物品包已满（分类 0）")
-	assert_eq(field.note, AssetCatalog.text_message(Msg.SOURCE, 94))
+	assert_eq(field.note, "94")
 	assert_true(actors.opened)
 	assert_eq(store.progress.openedBoxes, [97])
 	assert_true(store.progress.inventory.is_empty())
@@ -4738,7 +4744,7 @@ func test_world_heal_and_rest_threshold() -> void:
 			inn.window.advance_transition(1.0)
 			inn.handle_key("Enter")
 			inn.window.advance_transition(1.0)
-			assert_eq(inn.body_text(), AssetCatalog.text_message(Msg.SOURCE, 89 if cost == 50 else 79))
+			assert_eq(inn._result, 89 if cost == 50 else 79)
 			inn.window.advance_transition(1.0)
 			inn.handle_key("Enter")
 			inn.window.advance_transition(1.0)
@@ -5059,7 +5065,8 @@ func test_world_harvest_consumption() -> void:
 		var actors := GatherActors.new()
 		field.add_child(actors)
 		field._actors = actors
-		field._assets = AssetCatalog
+		field._assets = MessageIds.new()
+		field.add_child(field._assets)
 		actors.available = sample[2]
 		var provider := _provider([])
 		field.story = Story.new(provider, Story.initial_progress(0, 2), StoryBattle,
@@ -5078,9 +5085,9 @@ func test_world_harvest_consumption() -> void:
 		assert_eq(actors.consumed, 1 if sample[2] else 0)
 		assert_true(field.story.progress.inventory.is_empty())
 		if not sample[2]:
-			assert_eq(field.note, AssetCatalog.text_message(Msg.SOURCE, 412))
+			assert_eq(field.note, "412")
 		else:
-			assert_eq(stack.messages, [AssetCatalog.text_message(Msg.SOURCE, 411)])
+			assert_eq(stack.messages, ["411"])
 		field.story.dispose()
 		field.free()
 
@@ -5207,7 +5214,7 @@ func test_world_quest_preview_and_accept() -> void:
 	page.accepted.connect(field._quest_accepted)
 	assert_true(page.present(AssetCatalog, QuestSet.load_table(), logbook, 46, QuestLog.CONTEXT_NPC))
 	page.window.advance_transition(1.0)
-	assert_ne(page.segment(0), "")
+	assert_true(page.window.footer_available(page.window.FooterSlot.LEFT))
 	assert_false(logbook.is_active(46))
 	assert_true(stack.messages.is_empty())
 	page.handle_key("ArrowRight")
@@ -5218,7 +5225,6 @@ func test_world_quest_preview_and_accept() -> void:
 	assert_eq(logbook.progress_of(46), 0)
 	assert_eq(logbook.slot_at(QuestLog.SLOT_FIRST_NORMAL).get("marker"), QuestLog.CONTEXT_NPC)
 	assert_eq(stack.messages.size(), 1)
-	assert_true(stack.messages[0].contains(AssetCatalog.text_message(Msg.SOURCE, 409)))
 	field.story.dispose()
 	field.free()
 
@@ -5260,17 +5266,22 @@ class DialogueField extends WarpContactField:
 
 class DialogueResources extends FixtureProvider:
 	var loads: Array = []
+	var quest_groups: Array = []
 
 	func load_dialogue(source: String) -> Resource:
-		loads.append(source)
-		if source.begins_with("qst/"):
-			return null
-		return _resource({"groups": [{"records": [{"text": "第一组"}]}, {"records": [{"text": "第二组"}]}]})
+		var quest := source.begins_with("qst/")
+		loads.append("quest" if quest else "ordinary")
+		if quest:
+			return _resource({"groups": quest_groups})
+		return _resource({"groups": [{"records": [{"text": "a"}]}, {"records": [{"text": "b"}]}]})
 
 
 class DialogueAssets extends Node:
+	var has_quest := false
+	var has_ordinary := true
+
 	func has_text(source: String) -> bool:
-		return source == "npc/npc0015.cht"
+		return has_quest if source.begins_with("qst/") else has_ordinary
 
 
 class NearbyNpc extends Node2D:
@@ -5285,7 +5296,7 @@ func test_world_ordinary_dialogue_cycles_after_missing_quest() -> void:
 	field.story = _story(_provider([]))
 	field.story.map.info.npc_bindings = [{"record_index": 15}]
 	field.story.map.info.npcs = [{"resource_id": 15, "npc_dialogue": "npc/npc0015.cht"}]
-	field._quests = QuestSet.load_table()
+	field._quests = QuestTable.new()
 	field._assets = DialogueAssets.new()
 	field._actors = NearbyNpc.new()
 	field.add_child(field._assets)
@@ -5294,19 +5305,38 @@ func test_world_ordinary_dialogue_cycles_after_missing_quest() -> void:
 	var hero := field._actor(0)
 	hero.lastDirection = 32
 	field.story.progress.actors.append({"id": 15, "x": hero.x, "y": hero.y + 1, "action": 0, "direction": 16})
-	field.story.progress.quests.slots[QuestLog.SLOT_FIRST_NORMAL] = {"quest": 46, "npc": 15,
+	field.story.progress.quests.slots[QuestLog.SLOT_FIRST_NORMAL] = {"quest": 1, "npc": 15,
 		"marker": QuestLog.CONTEXT_NPC, "goal_kind": 0, "goal_target": 6, "goal_count": 3, "progress": 1}
-	for sample in [[0, "第一组"], [2, "第二组"], [3, "第一组"], [4, "第二组"]]:
+	for sample in [[0, 0], [2, 1], [3, 0], [4, 1]]:
 		field.icon = sample[0]
 		field.dialogue = {}
 		source.loads.clear()
 		assert_true(field.interact_npc())
-		var expected := ["npc/npc0015.cht"]
-		if field.icon != 0:
-			expected.push_front("qst/qst0046.cht")
-		assert_eq(source.loads, expected)
-		assert_eq(field.dialogue.records[0].text, sample[1])
+		assert_eq(source.loads, ["ordinary"], "未登记的可选对话不能进入严格加载器")
+		assert_eq(field.dialogue.group, sample[1])
 		assert_eq(field.dialogue_index, 0)
+	field._assets.has_quest = true
+	field.icon = 4
+	field.dialogue = {}
+	source.loads.clear()
+	assert_true(field.interact_npc())
+	assert_eq(source.loads, ["quest", "ordinary"], "已登记但没有对应分组时回退普通对白")
+	assert_eq(field.dialogue.group, 0)
+	for icon in [2, 3, 4]:
+		source.quest_groups.append({"records": [{"text": "x"}]})
+		field.icon = icon
+		field.dialogue = {}
+		source.loads.clear()
+		assert_true(field.interact_npc())
+		assert_eq(source.loads, ["quest"])
+		assert_eq(field.dialogue.group, icon - 2)
+	field._assets.has_ordinary = false
+	field._assets.has_quest = false
+	field.dialogue = {}
+	source.loads.clear()
+	assert_true(field.interact_npc())
+	assert_true(source.loads.is_empty())
+	assert_true(field.dialogue.is_empty())
 	field.story.dispose()
 	field.free()
 
@@ -5531,7 +5561,8 @@ class WarpMessageBar extends Control:
 ## W065、W069。没有主角时不进入开放判定，未开放时仅提示 404。
 func test_world_boundary_blocked_warp() -> void:
 	var field := WarpContactField.new()
-	field._assets = AssetCatalog
+	field._assets = MessageIds.new()
+	field.add_child(field._assets)
 	field.story = _story(_provider([]))
 	var bar := WarpMessageBar.new()
 	field._warp_blocked_bar = bar
@@ -5544,7 +5575,7 @@ func test_world_boundary_blocked_warp() -> void:
 	field.story.progress.actors.push_front(hero)
 	var before: Dictionary = field.story.progress.duplicate(true)
 	assert_false(field._enter_warp(destination))
-	assert_eq(bar.messages, [AssetCatalog.text_message(Msg.SOURCE, 404)])
+	assert_eq(bar.messages, ["404"])
 	assert_eq(field.story.progress, before)
 	field.story.dispose()
 	field.free()

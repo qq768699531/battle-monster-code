@@ -3065,6 +3065,9 @@ func _quest_dialogue(npc_id: int, icon: int) -> Dictionary:
 	if quest_id < 0:
 		return {}
 	var source := "qst/qst%04d.cht" % quest_id
+	# Field_Basic_Chat:33–41，任务对白可缺省。仅已登记的对白才进入严格加载和格式检查。
+	if not _assets.has_text(source):
+		return {}
 	var group := icon - 2
 	var doc: Variant = _dialogue_doc(source)
 	if _dialogue_records(doc, group).is_empty():
