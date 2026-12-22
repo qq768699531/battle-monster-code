@@ -47,6 +47,8 @@ def check_execution(rules):
     tests = {}
     results = Counter()
     python_suites = {"test_server.py": ROOT.parents[1] / "tools/service/test_server.py",
+                     "test_native_rank.py": ROOT.parents[1] / "tools/service/test_native_rank.py",
+                     "test_native_market.py": ROOT.parents[1] / "tools/service/test_native_market.py",
                      "test_native_data.py": ROOT / "test_native_data.py"}
     with (ROOT / "execution.tsv").open(encoding="utf-8-sig", newline="") as source:
         rows = csv.reader(source, delimiter="\t")
@@ -61,7 +63,7 @@ def check_execution(rules):
                 pattern = r"^    def (test_\w+)\(" if filename in python_suites else r"^func (test_\w+)\("
                 tests[filename] = set(re.findall(pattern, text, re.M))
             check(name in tests[filename], (key, filename, name))
-            check(result in {"通过", "修复后通过", "部分验证", "等效验证", "失败", "移植差异"}, key)
+            check(result in {"通过", "修复后通过", "部分验证", "等效验证", "失败", "移植差异", "项目规则"}, key)
             check(result == "通过" or note.strip() not in {"", "—"}, key)
             results[result] += 1
     gaps = set()
