@@ -451,6 +451,10 @@ func cancel_move(id: int) -> bool:
 	return _events.cancel_move(id)
 
 
+func commit_mix(first: int, second: int, stone_id: int, child: Dictionary) -> bool:
+	return _party.commit_mix(first, second, stone_id, child)
+
+
 func capture_monster(record: Dictionary) -> MonsterAcquisition.Outcome:
 	return _party.capture_monster(record)
 

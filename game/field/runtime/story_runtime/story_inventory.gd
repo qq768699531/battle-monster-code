@@ -203,14 +203,14 @@ func consume_items(items: Dictionary[int, int]) -> bool:
 	var current: Dictionary = _story.progress["inventory"]
 	var candidate: Dictionary = current.duplicate(true)
 	for item_id: int in items:
-		if not _consume_from(candidate, item_id, items[item_id]):
+		if not consume_from(candidate, item_id, items[item_id]):
 			return false
 	current.assign(candidate)
 	update_full()
 	return true
 
 
-func _consume_from(inventory: Dictionary, item_id: int, quantity: int) -> bool:
+func consume_from(inventory: Dictionary, item_id: int, quantity: int) -> bool:
 	if item_id < 0 or quantity <= 0 or _story.progress.is_empty():
 		return false
 	var existing_key := ""

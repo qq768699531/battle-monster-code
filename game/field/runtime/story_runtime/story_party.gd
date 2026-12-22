@@ -1,6 +1,8 @@
 extends "res://game/field/runtime/story_runtime/story_rules.gd"
 const MonsterAcquisition = preload("res://game/monsters/monster_acquisition/monster_acquisition.gd")
 
+const MixRules = preload("res://game/growth/monster_mix/monster_mix.gd")
+const PartyMenu = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
 
 ## 队伍与初始精灵：入包／入队、教程存档修复、流派 → 初始精灵的两级选择、补血与复活。
@@ -228,3 +230,34 @@ func capture_monster(record: Dictionary) -> MonsterAcquisition.Outcome:
 		return MonsterAcquisition.Outcome.INVALID_DATA
 	return MonsterAcquisition.obtain(_story.progress, record, _story._gameplay(),
 		_story.notice_sink)
+
+
+## 动画结束后只在候选进度上删除亲代、扣石、入包和扣费。成功后再通知背包与任务，
+## 避免监听者在两次删除之间读到半份结果。先删较大下标，保持另一只的下标有效。
+func commit_mix(first: int, second: int, stone_id: int, child: Dictionary) -> bool:
+	if _story._disposed or first == second:
+		return false
+	var live: Dictionary = _story.progress
+	if int(live.get("parameter", {}).get("moneyBalance", 0)) < MixRules.FEE:
+		return false
+	var candidate := live.duplicate(true)
+	for index: int in [maxi(first, second), mini(first, second)]:
+		if PartyMenu.discard_party_member(candidate, index) != PartyMenu.Discard.DISCARDED:
+			push_error("合成亲代无法移出球袋：%d" % index)
+			return false
+	if stone_id >= 0 and not _story.item_inventory().consume_from(candidate.inventory, stone_id, 1):
+		push_error("合成石扣除失败：%d" % stone_id)
+		return false
+	var effects: Array[Dictionary] = []
+	var collect := func(_kind: String, effect: Dictionary) -> void: effects.append(effect)
+	var outcome := MonsterAcquisition.obtain(candidate, child, _story._gameplay(), collect)
+	if outcome == MonsterAcquisition.Outcome.BAG_FULL:
+		push_error("合成亲代移出后球袋仍满")
+	if outcome != MonsterAcquisition.Outcome.OBTAINED:
+		return false
+	candidate.parameter.moneyBalance -= MixRules.FEE
+	live.assign(candidate)
+	_story.item_inventory().update_full()
+	for effect in effects:
+		RewardGrant.announce(effect, _story.notice_sink)
+	return true

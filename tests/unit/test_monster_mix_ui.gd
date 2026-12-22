@@ -31,16 +31,6 @@ class FakeStack extends Control:
 		messages.append(text)
 
 
-class FakeStory extends RefCounted:
-	var progress: Dictionary = {}
-
-	func capture_monster(record: Dictionary) -> MonsterAcquisition.Outcome:
-		if progress["monsters"].size() >= int(progress.get("monsterCapacity", 20)):
-			return MonsterAcquisition.Outcome.BAG_FULL
-		progress["monsters"].append(record)
-		return MonsterAcquisition.Outcome.OBTAINED
-
-
 func test_monster_change_reports_autosave_failure() -> void:
 	var previous: Node = MessageStack.active
 	var stack := FakeStack.new()
@@ -66,7 +56,7 @@ func _view(count := 3) -> Control:
 		monsters.append({"species": species, "level": 2, "brainCurrent": 0,
 			"brainLimit": 99, "nickname": 0,
 			"nativeArguments": [species, 5, 0, -1, 0]})
-	var story := FakeStory.new()
+	var story := Story.new(FixtureProvider.new(), Story.initial_progress(0, 2), StoryBattle)
 	story.progress = {
 		"monsters": monsters,
 		"inventory": {"7004": 2},
@@ -78,17 +68,33 @@ func _view(count := 3) -> Control:
 	}
 	var view: Control = MixScene.instantiate()
 	add_child_autofree(view)
+	view.tree_exiting.connect(story.dispose)
 	view.present(story, AssetCatalog)
 	view.stop_transition()
 	return view
 
 
+func test_mix_rechecks_money_after_animation() -> void:
+	var view := _view()
+	view._select_monster(0)
+	view._select_monster(1)
+	view.sub_state = view.Phase.RUNNING
+	view._story.progress.parameter.moneyBalance = 199
+	var before: Dictionary = view._story.progress.duplicate(true)
+	watch_signals(view)
+	view._run_finished(&"run")
+	assert_eq(view._story.progress, before)
+	assert_signal_not_emitted(view, "completed")
+
+
 func test_resolve_consumes_both_parents() -> void:
 	var view := _view()
+	view._story.progress.parameter.moneyBalance = 200
 	var before: int = view._story.progress["monsters"].size()
 	view._select_monster(0)
 	view._select_monster(1)
 	view._resolve()
+	assert_eq(view._story.progress.parameter.moneyBalance, 0)
 	assert_eq(view._story.progress["monsters"].size(), before - 1,
 		"合成消耗两只原精灵，只新增一只结果")
 

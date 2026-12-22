@@ -33,7 +33,6 @@ const SlotFilled = preload("res://engine/ui/window_frame/slot_filled.tres")
 const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
-const MonsterAcquisition = preload("res://game/monsters/monster_acquisition/monster_acquisition.gd")
 
 ## `GameData.current_state_index_bits + 1`（原生 `current_state_index_bits[1]`）的六个子状态。
 enum Phase {
@@ -294,6 +293,11 @@ func _run_finished(animation: StringName) -> void:
 ## `Game_Monster_Mix_Proc`：掷骰加成 → 扣合成石 → 成功率判定 → 品级 ±1 →
 ## 属性组之和 → 候选判定树 → 删两只、扣 200、按 `Ball_stdSet` 建新记录 → 存档。
 func _resolve() -> void:
+	if _money() < MonsterMix.FEE:
+		sub_state = Phase.CONFIRM
+		MessageStack.say_record(Msg.Id.SHOP_NOT_ENOUGH_MONEY)
+		_refresh()
+		return
 	var primary: Dictionary = _monster_record(primary_index)
 	var secondary: Dictionary = _monster_record(secondary_index)
 	var primary_species := _catalog().monster(int(primary.get("species", -1)))
@@ -313,33 +317,14 @@ func _resolve() -> void:
 	var result: Dictionary = MonsterMix.resolve(_catalog(), primary_species, secondary_species,
 		success)
 	var record: Dictionary = _child_record(result, primary, secondary)
-	# 扣合成石、删两只之前，先在存档副本上演练同一组删除与入包检查；列表已排除出战成员，
-	# 演练失败都是已原生报告的技术错误，本次合成不产生任何副作用。
-	if not _mix_commit_valid(record):
+	var stone_id := ItemKind.id_of(ItemKind.Kind.GROUP_7, stone_index) if stone_index >= 0 else -1
+	if not _story.commit_mix(primary_index, secondary_index, stone_id, record):
 		sub_state = Phase.MONSTER
 		_refresh()
 		return
-	# 合成石是第一笔写入：扣除失败时尚无任何副作用。
-	if stone_index >= 0:
-		if not _story.consume_item(ItemKind.id_of(ItemKind.Kind.GROUP_7, stone_index), 1):
-			push_error("合成石扣除失败：%d" % stone_index)
-			sub_state = Phase.MONSTER
-			_refresh()
-			return
-		stone_index = MonsterMixTable.NO_STONE
-	# 以下与演练同序单次提交；演练已通过，仍失败即存档在提交中途被改写，原生报错并停止，
-	# 不回滚、不重试，也不把技术错误写进画面。
-	for index: int in _parents_descending():
-		if Menu.discard_party_member(_story.progress, index) != Menu.Discard.DISCARDED:
-			push_error("合成亲代删除失败：%d" % index)
-			return
-	var added_index: int = int(_story.progress["monsters"].size())
-	var obtained: MonsterAcquisition.Outcome = _story.capture_monster(record)
-	if obtained != MonsterAcquisition.Outcome.OBTAINED:
-		push_error("合成精灵入包失败：%d" % obtained)
-		return
+	stone_index = MonsterMixTable.NO_STONE
+	var added_index: int = _story.progress["monsters"].size() - 1
 	_outcome_record = record
-	_charge_fee()
 	primary_index = -1
 	secondary_index = -1
 	if success:
@@ -351,28 +336,6 @@ func _resolve() -> void:
 	cursor = maxi(0, _position_of(added_index))
 	completed.emit()
 	_refresh()
-
-
-## 在存档副本上按提交顺序删除两只亲代并检查入包：任一步失败即原生报错并返回 false。
-## 删除两只后球袋必有空位，此时的满包只可能来自容量数据损坏，同样按技术错误报告。
-func _mix_commit_valid(record: Dictionary) -> bool:
-	var preview: Dictionary = _story.progress.duplicate(true)
-	for index: int in _parents_descending():
-		if Menu.discard_party_member(preview, index) != Menu.Discard.DISCARDED:
-			push_error("合成亲代无法移出球袋：%d" % index)
-			return false
-	var outcome: MonsterAcquisition.Outcome = MonsterAcquisition.check(preview, record, _catalog())
-	if outcome == MonsterAcquisition.Outcome.BAG_FULL:
-		push_error("合成亲代移出后球袋仍满")
-	return outcome == MonsterAcquisition.Outcome.OBTAINED
-
-
-## 先删较大的下标，删除第一只不会让第二只的下标移位。
-func _parents_descending() -> Array[int]:
-	var parents: Array[int] = [primary_index, secondary_index]
-	parents.sort()
-	parents.reverse()
-	return parents
 
 
 ## `Ball_stdSet(&r0_, v15, r2_0, -1, brain, feel, v51, 0, 0, -1, nickname)` 的记录映射：
@@ -404,13 +367,6 @@ func _child_nickname(primary: Dictionary, secondary: Dictionary) -> int:
 	if second > 0:
 		return second
 	return Battle.roll_nickname(func(limit: int) -> int: return randi() % limit)
-
-
-## `Param_moneySET(-200)`：`Game_monster` 侧同样夹在 0（`Param_moneySET`）。
-func _charge_fee() -> void:
-	var parameter: Variant = _story.progress.get("parameter", {})
-	if parameter is Dictionary:
-		parameter["moneyBalance"] = maxi(0, _money() - MonsterMix.FEE)
 
 
 func _describe_monster(entry: Variant, index: int) -> Dictionary:
