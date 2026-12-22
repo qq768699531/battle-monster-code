@@ -192,6 +192,22 @@ func _won_battle(catalog: GameplayData, enemy_level := 10) -> RefCounted:
 	return battle
 
 
+## Battle_Win_SetResult:178–185,198,238,240,265。
+## 敌方等级和 29，基础经验 773。加成合计 −19%，负数截断为 −146；个人 1% 向上取整为 7。
+func test_auto_experience_combines_percentages_before_rounding() -> void:
+	var catalog := Fixtures.battle_catalog()
+	var battle := _won_battle(catalog)
+	battle.balls[0].level = 9
+	battle.balls[3].passives[24] = 1
+	battle.balls[3].passives[23] = 1
+	var progress := _progress()
+	progress.parameter[StoryRuntime.EXP_BONUS_KEY] = 1
+	var settlement := Settlement.create(battle, progress, catalog, _quiet, true)
+	assert_eq(settlement.rows[0].experience_gain, 627)
+	assert_eq(settlement.rows[1].experience_gain, 634)
+	assert_eq(settlement.mastery_experience, [0, 0, 62, 62, 0, 0])
+
+
 func test_network_experience_uses_native_mode_divisor() -> void:
 	var catalog := Fixtures.battle_catalog()
 	var battle := _won_battle(catalog)
@@ -230,6 +246,21 @@ func test_win_modes_respect_survival_food_and_recovery() -> void:
 			for index in [0, 1]:
 				var details := Menu.native_member_details(progress, catalog, index)
 				assert_eq([details.hp, details.sp], [details.ball.max_hp, details.ball.max_sp])
+
+
+## Battle_Win_SetResult:521–585，金币判定包含 29，30 落空；被动 61 对总额向上取整。
+func test_money_roll_boundary_and_party_bonus_are_applied_once() -> void:
+	var catalog := Fixtures.battle_catalog()
+	var battle := _won_battle(catalog)
+	battle.balls[3].passives[61] = 1
+	var progress := _progress()
+	# 三次战后 SP 判定、三名敌人各三次掉落均落空，最后三次为金币。
+	var rolls := _sequence([99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 29, 30, 99])
+	var settlement := Settlement.create(battle, progress, catalog, rolls)
+	assert_eq(settlement.money, 61)
+	settlement.apply(progress)
+	settlement.apply(progress)
+	assert_eq(progress.parameter.moneyBalance, 61)
 
 
 func test_passive_rewards_belong_to_party_members() -> void:
@@ -292,6 +323,40 @@ func test_ranked_battle_adds_ranking_drop() -> void:
 	assert_eq(settlement.items, [{"id": 7000, "type": ItemKind.Kind.GROUP_7, "index": 0, "count": 1}])
 	settlement._random = _sequence([2])
 	assert_eq(settlement._drop_ranking(), -1)
+
+
+## Battle_Win_SetResult:238–272,316,360；Battle_Win_mRun:142–170。
+## 三只 10 级敌人的共享经验 800，经被动 24 提升至 1000。被动 23 只影响本人。
+func test_mastery_uses_shared_experience_once_per_surviving_attribute() -> void:
+	var catalog := Fixtures.battle_catalog()
+	var battle := _won_battle(catalog)
+	battle.balls[3].attribute = 0
+	battle.balls[4].attribute = 0
+	battle.balls[5].attribute = 1
+	battle.balls[3].passives[24] = 25
+	battle.balls[3].passives[23] = 50
+	battle.balls[5].hp = 0
+	battle.balls[5].passives[24] = 50
+	var progress := _progress()
+	var settlement := Settlement.create(battle, progress, catalog, _quiet)
+	assert_eq(settlement.rows[1].experience_gain, 1500)
+	settlement.apply(progress)
+	assert_eq(progress.parameter.development.masteryExperience, [100, 0, 0, 0, 0, 0])
+
+
+## Battle_Win_mRun:142–170 只给正收益格调用 Param_expSET。
+## 存档允许保留达到当前阈值的余量；未参战的流派不能因其他流派入账而升级。
+func test_battle_leaves_unrewarded_mastery_at_saved_level() -> void:
+	var catalog := Fixtures.battle_catalog()
+	var battle := _won_battle(catalog)
+	for slot in range(3, 6):
+		battle.balls[slot].attribute = 1
+	var progress := _progress()
+	var development: Dictionary = progress.parameter.development
+	development.masteryExperience = [120, 50, 0, 0, 0, 0]
+	Settlement.create(battle, progress, catalog, _quiet).apply(progress)
+	assert_eq(development.growth, [1, 2, 1, 1, 1, 1])
+	assert_eq(development.masteryExperience, [120, 0, 0, 0, 0, 0])
 
 
 func test_battle_grants_attribute_experience() -> void:
@@ -365,9 +430,7 @@ func test_legacy_suite() -> void:
 	for frame in Settlement.GAIN_FRAMES:
 		paced.step(false)
 	assert_true(paced.is_finished(), "the gain animation finishes within GAIN_FRAMES ticks")
-	# 六格属性经验（`BattleData + 10..15`）：普通胜利 `Battle_Win_SetResult` 只清零，
-	# 唯一写值是任务完成那一路 `Field_Quest_Complete_SetResult` 的 `总经验 / 10`，
-	# 且是 `=` 赋值——同属性两只怪写同一格、值相同所以不叠加。
+	# 战斗和任务都按属性赋值，同属性的两只怪不叠加。
 	# 49／62 属属性组 3（下标 2），86 属属性组 4（下标 3）。
 	var quest: BattleSettlement = Settlement.create(battle, _progress(), catalog, _quiet, false, Callable(), 800)
 	assert_true(quest.mastery_experience == [0, 0, 80, 80, 0, 0],

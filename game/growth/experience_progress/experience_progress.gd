@@ -61,7 +61,10 @@ static func add_mastery_experience(development: Dictionary, gains: Array[int],
 	var points: Array = development["masteryExperience"]
 	var levels: Array = development["growth"]
 	for index in MonsterAttribute.COUNT:
-		var remainder := int(points[index]) + maxi(0, int(gains[index]))
+		# Battle_Win_mRun:142–170 只对本次获得经验的属性调用 Param_expSET。
+		if gains[index] <= 0:
+			continue
+		var remainder := int(points[index]) + gains[index]
 		var outcome: Dictionary = advance_levels(int(levels[index]), remainder,
 			MonsterAttribute.threshold_factor(preferred_mastery, index))
 		remainder = int(outcome["remainder"])

@@ -59,8 +59,7 @@ var minimum_food := ItemEffect.FOOD_MAX
 var applied := false
 var _restore_party := false
 ## 结果页六格属性经验（原生 `BattleData + 10..15`，一格一个属性，下标见 `MonsterAttribute`）。
-## 原生只有任务完成那一路（`Field_Quest_Complete_SetResult`）写值，
-## `Battle_Win_SetResult` 只把六格清零，所以纯战斗这里全是 0。
+## Battle_Win_SetResult:77–82 先清零，:240,272,316,360 按存活队员属性写入共享经验的十分之一。
 var mastery_experience: Array[int] = MonsterAttribute.zero_points()
 
 var _random: Callable
@@ -95,9 +94,7 @@ func _init(drop_tables: DropTables, combat: RefCounted, progress: Dictionary, ca
 	_restore_party = combat.kind >= Battle.Kind.GUILD and combat.kind <= Battle.Kind.REMATCH
 	_build_rows(progress)
 	var gain: int = _base_experience(combat, auto_battle, progress.get("parameter", {}))
-	# 原生普通战斗没有任务那条 `BattleData+16`（`Battle_Win_SetResult` 把六格清零），
-	# 这里按「本场每行经验量」当总经验，六格仍走 `总经验 / 10` 的同一条分配规则
-	# （在场且存活队员的属性格，同属性共享、不叠加）。
+	# 普通战斗取被动 23 加成前的共享经验；任务结算使用传入的任务总经验。
 	var mastery_experience: int = gain
 	if result_experience > 0:
 		mastery_experience = result_experience

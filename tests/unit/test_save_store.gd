@@ -3,6 +3,7 @@ extends "res://tests/unit/gut_case.gd"
 ## 存档场景：空槽、保存与读取、异常写入恢复、备份及游戏进度的持久化边界。
 
 const Store = preload("res://engine/data/save_store/save_store.gd")
+const ExperienceProgress = preload("res://game/growth/experience_progress/experience_progress.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
@@ -54,6 +55,26 @@ func test_storage_check_does_not_retry_failure() -> void:
 		Callable(Story, "validate_progress"), Callable(Story, "save_summary"))
 	assert_eq(store.check_storage(), ERR_FILE_CANT_WRITE)
 	assert_eq(store.calls, 1)
+
+
+## Param_saveGET:47 / Param_saveSET:21 保存并还原玩家状态。
+## Param_expINIT:15–18 一级首选流派需要 120 点，其他流派需要 130 点。
+func test_saved_mastery_resumes_at_each_attributes_own_threshold() -> void:
+	var directory := "user://mastery-save-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(directory))
+	var store := Store.new(directory, Callable(Story, "initial_progress"),
+		Callable(Story, "validate_progress"), Callable(Story, "save_summary"))
+	var state := Story.initial_progress(0, 0)
+	state.parameter.preferredMastery = 1
+	ExperienceProgress.add_mastery_experience(state.parameter.development, [129, 119, 0, 0, 0, 0], 1)
+	assert_eq(store.save(0, state), OK)
+	var loaded := store.load_slot(0)
+	_cleanup(directory)
+	var development: Dictionary = loaded.progress.parameter.development
+	assert_eq(development.masteryExperience, [129, 119, 0, 0, 0, 0])
+	ExperienceProgress.add_mastery_experience(development, [1, 1, 0, 0, 0, 0],
+		ExperienceProgress.preferred_mastery(loaded.progress))
+	assert_eq(development.growth, [2, 2, 1, 1, 1, 1])
 
 
 func test_empty_slot_save_round_trip_and_wrong_slot_rejection() -> void:
