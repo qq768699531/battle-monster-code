@@ -4,6 +4,7 @@ extends "res://tests/unit/gut_case.gd"
 
 const Store = preload("res://engine/data/save_store/save_store.gd")
 const ExperienceProgress = preload("res://game/growth/experience_progress/experience_progress.gd")
+const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
@@ -57,7 +58,7 @@ func test_storage_check_does_not_retry_failure() -> void:
 	assert_eq(store.calls, 1)
 
 
-## Param_saveGET:47 / Param_saveSET:21 保存并还原玩家状态。
+## P029 · Param_saveGET:47 / Param_saveSET:21 保存并还原玩家状态。
 ## Param_expINIT:15–18 一级首选流派需要 120 点，其他流派需要 130 点。
 func test_saved_mastery_resumes_at_each_attributes_own_threshold() -> void:
 	var directory := "user://mastery-save-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
@@ -75,6 +76,52 @@ func test_saved_mastery_resumes_at_each_attributes_own_threshold() -> void:
 	ExperienceProgress.add_mastery_experience(development, [1, 1, 0, 0, 0, 0],
 		ExperienceProgress.preferred_mastery(loaded.progress))
 	assert_eq(development.growth, [2, 2, 1, 1, 1, 1])
+	assert_eq(development.masteryExperience, [0, 0, 0, 0, 0, 0])
+
+
+## P002 · Game_New_mRun:11 与 Param_stdInit:3–11。初始公会码与所选流派无关。
+func test_new_player_has_no_money_or_allocations_and_starts_at_guild_rank_99() -> void:
+	for slot in [0, 1]:
+		var progress := Story.initial_progress(slot)
+		var development: Dictionary = progress.parameter.development
+		assert_eq([progress.parameter.moneyBalance, Story.guild_code(progress), development.points],
+			[0, 99, 0])
+		assert_eq(development.allocated, [0, 0, 0])
+
+
+## P023、P024 · Param_moneySET:5–19。扣款和奖励入账使用各自的公开入口。
+func test_saved_money_bounds_on_spending_and_rewards() -> void:
+	for sample in [[9, 1], [10, 0], [11, 0]]:
+		var progress := Story.initial_progress(0, 0)
+		progress.parameter.moneyBalance = 10
+		Story.add_money_to(progress, -sample[0])
+		assert_eq(Story.money_of(progress), sample[1])
+	for sample in [[0, 999999998], [1, 999999999], [2, 999999999]]:
+		var progress := Story.initial_progress(0, 0)
+		progress.parameter.moneyBalance = 999999998
+		RewardGrant.money(progress, sample[0])
+		assert_eq(Story.money_of(progress), sample[1])
+
+
+## P030 · Param_saveGET:47、Param_saveSET:21，读取磁盘中的余额和点数分配。
+func test_saved_money_and_abilities_are_independent_of_live_changes() -> void:
+	var directory := "user://ability-save-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
+	var store := Store.new(directory, Callable(Story, "initial_progress"),
+		Callable(Story, "validate_progress"), Callable(Story, "save_summary"))
+	assert_eq(store.check_storage(), OK)
+	var state := Story.initial_progress(0, 1)
+	state.parameter.moneyBalance = 123
+	state.parameter.development.allocated = [1, 2, 3]
+	state.parameter.development.points = 7
+	assert_eq(store.save(0, state), OK)
+	state.parameter.moneyBalance = 0
+	state.parameter.development.allocated.fill(0)
+	state.parameter.development.points = 0
+	var loaded := store.load_slot(0)
+	_cleanup(directory)
+	var parameter: Dictionary = loaded.progress.parameter
+	assert_eq([parameter.moneyBalance, parameter.development.allocated, parameter.development.points],
+		[123, [1, 2, 3], 7])
 
 
 func test_empty_slot_save_round_trip_and_wrong_slot_rejection() -> void:

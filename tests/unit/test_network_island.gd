@@ -178,6 +178,19 @@ func test_enter_island_requires_saved_state_and_no_pending_market_transaction() 
 
 
 ## `Param_stdSET@0x76B5C`：每级 `20 × level` 累加，满 99000 点写死成 99 级／1980／1980。
+## P026、P027 · Param_stdSET:6–24。升到 99 级后仍能继续累计到 1980 点。
+func test_standard_progress_level_boundaries_and_saturation() -> void:
+	for sample in [
+		[0, 1, 0, 20], [19, 1, 19, 20], [20, 2, 0, 40],
+		[59, 2, 39, 40], [60, 3, 0, 60],
+		[97019, 98, 1959, 1960], [97020, 99, 0, 1980], [98999, 99, 1979, 1980],
+		[99000, 99, 1980, 1980], [99001, 99, 1980, 1980],
+	]:
+		var result := Story.standard_progress(sample[0])
+		assert_eq([result.level, result.point_remainder, result.next_level_threshold],
+			sample.slice(1), "总点数 %d" % sample[0])
+
+
 func test_standard_progress_folds_like_param_std_set() -> void:
 	assert_eq(Story.standard_progress(0), {"level": 1, "point_remainder": 0,
 		"next_level_threshold": 20}, "0 点就是 1 级、本级 0/20")
@@ -618,6 +631,15 @@ func test_place_hero_moves_the_actor_record_too() -> void:
 
 ## 未知岛每日刷新（原生 `Game_saveIsRefresh` → `Game_saveRefresh`）：跨天才重掷，
 ## 刷新把 25 张岛图的宝箱恢复成存在，城镇地图的已开宝箱不受影响。
+## P035–P037 · Game_saveIsRefresh:11–24。固定零偏移时区，入参已完成服务时间校正。
+func test_island_day_rolls_at_noon_not_midnight() -> void:
+	var midnight := Time.get_unix_time_from_datetime_string("2025-12-31T00:00:00")
+	var before_noon := Story.island_day(midnight + 43199)
+	assert_eq(before_noon, Story.island_day(midnight))
+	assert_eq(Story.island_day(midnight + 43200), before_noon + 1)
+	assert_eq(Story.island_day(midnight + 86340), Story.island_day(midnight + 86460))
+
+
 func test_island_daily_refresh_uses_the_native_day_and_boxes() -> void:
 	assert_eq(Story.island_day(0.0), 0, "0 秒是第 0 天（+12h 内）")
 	assert_eq(Story.island_day(43200.0), 1, "过 12 小时算下一天")

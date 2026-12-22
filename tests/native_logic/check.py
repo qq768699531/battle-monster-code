@@ -42,6 +42,27 @@ def cases(functions):
     return result
 
 
+def check_execution(rules):
+    seen = set()
+    tests = {}
+    results = Counter()
+    with (ROOT / "execution.tsv").open(encoding="utf-8-sig", newline="") as source:
+        rows = csv.reader(source, delimiter="\t")
+        check(next(rows) == "id 测试文件 测试函数 结果 备注".split(), "execution.tsv")
+        for key, filename, name, result, note in rows:
+            check(key in rules and key not in seen, key)
+            seen.add(key)
+            check(re.fullmatch(r"test_\w+\.gd", filename), filename)
+            if filename not in tests:
+                text = (ROOT.parent / "unit" / filename).read_text(encoding="utf-8")
+                tests[filename] = set(re.findall(r"^func (test_\w+)\(", text, re.M))
+            check(name in tests[filename], (key, filename, name))
+            check(result in {"通过", "修复后通过", "部分验证", "等效验证", "失败"}, key)
+            check(result == "通过" or note.strip() not in {"", "—"}, key)
+            results[result] += 1
+    print("execution", len(seen), results)
+
+
 def event_targets(assets, cases_by_id):
     triggers = ["W001", "W002", "W003", "W004 W005", "W006", "W007",
                 "W008 W009", "W006", "W006", "W010"]
@@ -117,6 +138,7 @@ def main():
             functions = {r["name"]: len((r["pseudocode"] or "").splitlines())
                          for r in map(json.loads, records)}
     rules = cases(functions)
+    check_execution(rules)
     print(len(rules), Counter(r[2] for r in rules.values()), Counter(r[8] for r in rules.values()))
     if args.out:
         args.out.mkdir(parents=True, exist_ok=True)

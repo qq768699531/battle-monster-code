@@ -13,6 +13,44 @@ const Menu = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const Fixtures = preload("res://tests/unit/gameplay_fixtures.gd")
 
 
+## P007–P010 · Param_expINIT:7–10、Param_expSET:16–38。
+## 初始等级、余量、能力点、奖励 → 最终等级、余量、能力点、下级门槛。
+func test_hero_experience_carries_over_and_stops_at_native_cap() -> void:
+	for sample in [
+		[1, 0, 0, 64, 1, 64, 0, 65],
+		[1, 0, 0, 65, 2, 0, 3, 260],
+		[1, 0, 0, 66, 2, 1, 3, 260],
+		[1, 0, 4, 325, 3, 0, 10, 585],
+		[98, 624259, 1, 1, 99, 0, 4, 637065],
+		[99, 0, 7, 1, 99, 0, 7, 637065],
+		[99, 0, 7, 637065, 99, 0, 7, 637065],
+		[99, 0, 7, 1000000, 99, 0, 7, 637065],
+	]:
+		var parameter := {"level": sample[0], "development": {"experience": sample[1], "points": sample[2]}}
+		ExperienceProgress.add_hero_experience(parameter, sample[3])
+		assert_eq([parameter.level, parameter.development.experience, parameter.development.points,
+			ExperienceProgress.hero_threshold(parameter.level)], sample.slice(4), str(sample.slice(0, 4)))
+
+
+## P011–P013、P017 · Param_expINIT:14–19、Param_expSET:10–38。
+## 首选流派为 2。每组独立验证流派等级、经验余量以及能力点不会增加。
+func test_mastery_thresholds_depend_on_preference_and_level() -> void:
+	for sample in [
+		[2, 1, 119, 1, 119], [2, 1, 120, 2, 0], [2, 1, 121, 2, 1],
+		[5, 1, 129, 1, 129], [5, 1, 130, 2, 0], [5, 1, 131, 2, 1],
+		[2, 2, 480, 3, 0], [5, 2, 480, 2, 480], [5, 99, 1, 99, 0],
+	]:
+		var development: Dictionary = _progress().parameter.development
+		var attribute: int = sample[0]
+		development.points = 8
+		development.growth[attribute] = sample[1]
+		var gains: Array[int] = [0, 0, 0, 0, 0, 0]
+		gains[attribute] = sample[2]
+		ExperienceProgress.add_mastery_experience(development, gains, 2)
+		assert_eq([development.growth[attribute], development.masteryExperience[attribute],
+			development.points], [sample[3], sample[4], 8], str(sample.slice(0, 3)))
+
+
 func test_experience_rules_are_shared_with_settlement() -> void:
 	var parameter := {"level": 1, "development": {"experience": 0, "points": 0}}
 	assert_true(ExperienceProgress.add_hero_experience(parameter, 325), "跨两级")
@@ -325,7 +363,7 @@ func test_ranked_battle_adds_ranking_drop() -> void:
 	assert_eq(settlement._drop_ranking(), -1)
 
 
-## Battle_Win_SetResult:238–272,316,360；Battle_Win_mRun:142–170。
+## P015、P016 · Battle_Win_SetResult:238–272,316,360；Battle_Win_mRun:142–170。
 ## 三只 10 级敌人的共享经验 800，经被动 24 提升至 1000。被动 23 只影响本人。
 func test_mastery_uses_shared_experience_once_per_surviving_attribute() -> void:
 	var catalog := Fixtures.battle_catalog()
@@ -333,15 +371,17 @@ func test_mastery_uses_shared_experience_once_per_surviving_attribute() -> void:
 	battle.balls[3].attribute = 0
 	battle.balls[4].attribute = 0
 	battle.balls[5].attribute = 1
-	battle.balls[3].passives[24] = 25
-	battle.balls[3].passives[23] = 50
 	battle.balls[5].hp = 0
 	battle.balls[5].passives[24] = 50
-	var progress := _progress()
-	var settlement := Settlement.create(battle, progress, catalog, _quiet)
-	assert_eq(settlement.rows[1].experience_gain, 1500)
-	settlement.apply(progress)
-	assert_eq(progress.parameter.development.masteryExperience, [100, 0, 0, 0, 0, 0])
+	for sample in [[0, 0, 800, 800, 80], [25, 50, 1000, 1500, 100]]:
+		battle.balls[3].passives[24] = sample[0]
+		battle.balls[3].passives[23] = sample[1]
+		var progress := _progress()
+		var settlement := Settlement.create(battle, progress, catalog, _quiet)
+		assert_eq([settlement.rows[0].experience_gain, settlement.rows[1].experience_gain],
+			[sample[2], sample[3]])
+		settlement.apply(progress)
+		assert_eq(progress.parameter.development.masteryExperience, [sample[4], 0, 0, 0, 0, 0])
 
 
 ## Battle_Win_mRun:142–170 只给正收益格调用 Param_expSET。

@@ -353,6 +353,121 @@ func _story(provider: FixtureProvider, state: Dictionary = {}) -> Story:
 	return story
 
 
+## 用等待指令作为触发后的可观察停点，避免同一轮跨入下一事件。
+func _trigger_story(kind: int, argument := 0, quantity := 0) -> Story:
+	var provider := _provider([])
+	provider.events[0] = {"records": [_record(kind, [argument, quantity, 0, 0, 0]),
+		_record(Story.Op.WAIT, [1, 0, 0, 0, 0])]}
+	return _story(provider)
+
+
+## W001 Evt_stdIsPROC:13–14,37–39。
+func test_native_trigger_always_starts_on_first_poll() -> void:
+	var story := _trigger_story(Story.Trigger.ALWAYS)
+	assert_eq(story.progress.cursor, 1)
+	story.dispose()
+
+
+## W002 Evt_stdIsPROC:15–20。
+func test_native_trigger_map_requires_exact_destination() -> void:
+	for sample in [[96, 0], [97, 1], [98, 0]]:
+		var story := _trigger_story(Story.Trigger.MAP, 97)
+		story.progress.mapId = sample[0]
+		story.pump()
+		assert_eq(story.progress.cursor, sample[1], "地图 %d" % sample[0])
+		story.dispose()
+
+
+## W003 Evt_stdIsPROC:21–25。
+func test_native_trigger_clear_requires_target_map_and_last_monster_gone() -> void:
+	var story := _trigger_story(Story.Trigger.MAP_WITHOUT_MONSTER, 9)
+	story.progress.mapId = 8
+	story.pump()
+	assert_eq(story.progress.cursor, 0)
+	story.progress.mapId = 9
+	story.progress.actors.append({"species": 49, "x": 2, "y": 3})
+	story.pump()
+	assert_eq(story.progress.cursor, 0)
+	story.progress.actors.pop_back()
+	story.pump()
+	assert_eq(story.progress.cursor, 1)
+	story.dispose()
+
+
+## W004 Evt_stdIsPROC:26–31。离开野外与野外保存页均保留上次轮询的进度。
+func test_native_trigger_item_requires_basic_field_state() -> void:
+	var scene: PackedScene = load("res://game/field/runtime/field_runtime/field_runtime.tscn")
+	var field: FieldRuntime = scene.instantiate()
+	add_child_autofree(field)
+	var story := _trigger_story(Story.Trigger.ITEM_COUNT, 1007, 3)
+	field.story = story
+	story.quest_progress = 1
+	story.progress.inventory["1007"] = 3
+	field.set_focused(false)
+	story.pump()
+	assert_eq([story.progress.cursor, story.quest_progress], [0, 1])
+	field.save_open = true
+	field.set_focused(true)
+	story.pump()
+	assert_eq([story.progress.cursor, story.quest_progress], [0, 1])
+	field.save_open = false
+	field.set_focused(true)
+	story.pump()
+	assert_eq([story.progress.cursor, story.quest_progress], [1, 3])
+	field.story = null
+	story.dispose()
+
+
+## W005 Evt_stdIsPROC:26–39。数量不足也刷新进度，足量或超量都只记到需求数。
+func test_native_trigger_item_count_caps_without_consuming_inventory() -> void:
+	for sample in [[2, 0, 2], [3, 1, 3], [4, 1, 3]]:
+		var story := _trigger_story(Story.Trigger.ITEM_COUNT, 1007, 3)
+		story.progress.inventory["1007"] = sample[0]
+		story.pump()
+		assert_eq([story.progress.cursor, story.quest_progress], [sample[1], sample[2]])
+		assert_eq(story.progress.inventory["1007"], sample[0])
+		story.dispose()
+
+
+## W006 Evt_stdIsPROC:40–43。交互和两种战后触发都必须先收到对应事件。
+func test_native_trigger_latches_require_interaction_or_battle_return() -> void:
+	var interaction := _trigger_story(Story.Trigger.INTERACT_LATCH, 15)
+	assert_eq(interaction.progress.cursor, 0)
+	assert_true(interaction.trigger_interaction(15))
+	assert_eq(interaction.progress.cursor, 1)
+	interaction.dispose()
+	for trigger in [Story.Trigger.BATTLE_RETURNED, Story.Trigger.BATTLE_RETURNED_ALT]:
+		var idle := _trigger_story(trigger)
+		assert_eq(idle.progress.cursor, 0)
+		idle.dispose()
+		var enemy := [49, 10, 0, 0, 0, 0, 0, 0, -1, -1]
+		var provider := _provider([_record(Story.Op.ADD_MONSTER, [49, 10, 0, -1, 0]),
+			_record(Story.Op.BATTLE, [9, 0, 0, 0, 0])])
+		provider.events[1] = {"records": [_record(trigger), _record(Story.Op.WAIT, [1, 0, 0, 0, 0])]}
+		provider.gameplay = Fixtures.battle_catalog()
+		provider.gameplay.script_battles.append(Fixtures.script_battle(9,
+			{"constructors": [enemy, enemy, enemy]}))
+		var story := _story(provider)
+		var battles := story.take_effects().filter(func(effect: Dictionary) -> bool:
+			return effect.kind == "battle")
+		assert_eq(battles.size(), 1)
+		if battles.size() == 1:
+			story.combat.result = "won"
+			assert_true(story.complete_battle(battles[0].id, FakeSettlement.new()))
+			assert_eq([story.progress.eventId, story.progress.cursor], [1, 1])
+		story.dispose()
+
+
+## W010 Evt_stdIsPROC:90–92。
+func test_native_trigger_level_includes_threshold() -> void:
+	for sample in [[19, 0], [20, 1], [21, 1]]:
+		var story := _trigger_story(Story.Trigger.LEVEL, 20)
+		story.progress.parameter.level = sample[0]
+		story.pump()
+		assert_eq(story.progress.cursor, sample[1], "主角等级 %d" % sample[0])
+		story.dispose()
+
+
 func test_missing_event_records_do_not_advance_the_story() -> void:
 	var provider := _provider([])
 	var story := _story(provider)
