@@ -39,7 +39,7 @@ func _entry(store: FixtureStore, client: Node, username: String) -> Node:
 	return entry
 
 
-func test_service_replays_a_committed_listing_after_lost_reply() -> void:
+func test_service_deduplicates_identical_listing_requests() -> void:
 	if not OS.has_environment("BM_TEST_SERVICE_URL"):
 		pending("此集成用例需要独立的临时服务")
 		return
@@ -71,14 +71,10 @@ func test_service_replays_a_committed_listing_after_lost_reply() -> void:
 	assert_eq(response[0], "market-create")
 	assert_eq(response[1], 201)
 	var pending: Dictionary = store.progress[Transaction.KEY]
-	entry._on_service_response("market-create", 0, {"error": "request_timeout"})
-	assert_push_error("市场事务回执无法确认")
-	assert_true(store.progress.has(Transaction.KEY))
-	var restarted := _entry(store, client, username)
-	restarted._begin_service_action({"action": "network-time", "slot": 0})
-	assert_push_error("待确认的市场交易")
-	restarted.free()
-	# 客户端禁止自动重发。独立验证服务端对同一交易号返回原回执，再交还原会话。
+	entry._on_service_response(response[0], response[1], response[2])
+	assert_false(store.progress.has(Transaction.KEY))
+	assert_true(store.progress.monsters.is_empty())
+	# 单独验证服务端幂等性。客户端不会在超时后自动重发。
 	client.request_json("market-create", HTTPClient.METHOD_POST, "/market", {}, pending.id,
 		pending.body_json, pending.service_id)
 	response = await _next(responses)
@@ -89,12 +85,65 @@ func test_service_replays_a_committed_listing_after_lost_reply() -> void:
 		return
 	assert_eq(response[1], 201)
 	assert_eq(response[2].transaction_id, pending.id)
-	entry._on_service_response(response[0], response[1], response[2])
-	assert_false(store.progress.has(Transaction.KEY))
-	assert_true(store.progress.monsters.is_empty(), "重发不能重复上架或返还精灵")
 	client.request_json("market-mine", HTTPClient.METHOD_GET, "/market/mine")
 	response = await _next(responses)
 	assert_eq(response[1], 200)
 	assert_eq(int(response[2].total), 1, "服务端只生成一条挂单")
 	entry.free()
 	client.free()
+
+
+## 本机只答健康检查，接受交易后保持连接静默。让 HTTPRequest 和看门狗实际竞争，
+## 真实网络层只允许一次终态；重建入口不能把未确认的挂单当作一笔新交易。
+func test_market_timeout_keeps_journal_without_replay() -> void:
+	var server := TCPServer.new()
+	assert_eq(server.listen(0, "127.0.0.1"), OK)
+	if not server.is_listening():
+		return
+	var client := Client.new()
+	add_child_autofree(client)
+	client.base_url = "http://127.0.0.1:%d" % server.get_local_port()
+	client.token = "test"
+	var store := FixtureStore.new()
+	store.progress = Story.initial_progress(0, 2)
+	store.progress.networkId = Story.generate_network_id()
+	store.progress.monsters = [{"species": 2, "level": 5, "nativeArguments": [2, 5, 0, 0, 0]}]
+	var entry := _entry(store, client, store.progress.networkId)
+	autofree(entry)
+	var outcomes := []
+	client.response_received.connect(func(op: String, status: int, body: Variant) -> void:
+		if op == "market-create":
+			outcomes.append([status, body.get("error")])
+		entry._on_service_response(op, status, body))
+	entry._begin_service_action({"action": "market-create", "slot": 0, "index": 0, "price": 25})
+	var peer: StreamPeerTCP
+	var request := ""
+	var deadline := Time.get_ticks_msec() + int((Client.REQUEST_TIMEOUT_SECONDS + 3) * 1000)
+	while outcomes.is_empty() and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+		if peer == null and server.is_connection_available():
+			peer = server.take_connection()
+		if peer == null:
+			continue
+		peer.poll()
+		if peer.get_status() != StreamPeerTCP.STATUS_CONNECTED:
+			continue
+		if peer.get_available_bytes() > 0:
+			request += peer.get_utf8_string(peer.get_available_bytes())
+		if request.begins_with("GET /health ") and request.contains("\r\n\r\n"):
+			var data := JSON.stringify({"market_transactions": true, "service_id": "a".repeat(32)})
+			var reply := "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: %d\r\n\r\n%s"
+			peer.put_data((reply % [data.length(), data]).to_utf8_buffer())
+			peer.disconnect_from_host()
+			peer = null
+			request = ""
+	await get_tree().create_timer(0.15, true, false, true).timeout
+	assert_push_error("市场事务回执无法确认")
+	assert_eq([request.begins_with("POST /market "), outcomes], [true, [[0, "request_timeout"]]])
+	var before := store.progress.duplicate(true)
+	var restarted := _entry(store, client, store.progress.networkId)
+	autofree(restarted)
+	restarted._begin_service_action({"action": "network-time", "slot": 0})
+	assert_push_error("待确认的市场交易")
+	assert_true(before.has(Transaction.KEY) and store.progress == before and client._requests.is_empty())
+	server.stop()
