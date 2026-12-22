@@ -15,6 +15,7 @@
 [ext_resource type="Texture2D" uid="uid://dkfj23yopccmx" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
 [ext_resource type="Texture2D" uid="uid://bc2lgfc87nfad" path="res://engine/ui/number/number.webp" id="Sheet_common_ui_number"]
 [ext_resource type="PackedScene" uid="uid://c7f2aowxfsohv" path="res://engine/ui/window_transition/window_transition.tscn" id="window"]
+[ext_resource type="PackedScene" path="res://game/field/runtime/touch_controls/touch_controls.tscn" id="touch"]
 
 [sub_resource type="StyleBoxEmpty" id="Empty"]
 
@@ -77,6 +78,9 @@ visible = false
 layout_mode = 3
 anchors_preset = 0
 script = ExtResource("script")
+
+[node name="TouchControls" parent="." instance=ExtResource("touch")]
+visible = false
 
 [node name="Window" parent="." unique_id=1207046086 instance=ExtResource("window")]
 layout_mode = 0

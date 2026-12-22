@@ -1,9 +1,4 @@
-extends Control
-const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
-const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
-
-@onready var window: Control = $Window
-@onready var body: Control = $Body
+extends "res://game/menu/book/book_page.gd"
 
 ## 原生 `Game_Book_Skill`（GAME_STATE_BOOK_SKILL）：228×227 窗口。
 ##
@@ -45,17 +40,15 @@ var _desc_scroll: Node2D
 
 
 func _ready() -> void:
+	_bind_touch(handle_key)
+	_touch_style = touch.Style.ARROWS_BACK
 	window.set_content(body)
-	var footer: Array[Node] = [
-		%AcceptHit, %BackHit,
-	]
+	var footer: Array[Node] = []
 	window.set_body_children(body, footer)
 	_desc_scroll = ScrollText.instantiate()
 	%Detail/DescClip.add_child(_desc_scroll)
 	%Grid.focused.connect(_on_slot_focused)
 	%Grid.activated.connect(_on_slot_activated)
-	%AcceptHit.pressed.connect(_accept)
-	%BackHit.pressed.connect(_back)
 
 
 func present(assets: Node, catalog: GameplayData, knowledge: Dictionary) -> void:
@@ -67,12 +60,6 @@ func present(assets: Node, catalog: GameplayData, knowledge: Dictionary) -> void
 	_load_frames()
 	window.set_title(assets.text_message(Msg.SOURCE, Msg.Id.BOOK_TITLE))
 	%Subtitle.text = assets.text_message(Msg.SOURCE, Msg.Id.BOOK_SKILL_SUBTITLE)
-	if not window.configure_footer(assets, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) or \
-			not window.configure_footer(assets, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK):
-		push_error("Book window footer sprites are unavailable.")
-		return
-	window.set_footer_visible(WindowTransition.FooterSlot.LEFT, true)
-	window.set_footer_visible(WindowTransition.FooterSlot.RIGHT, true)
 	cursor = 0
 	scroll = 0
 	_render()

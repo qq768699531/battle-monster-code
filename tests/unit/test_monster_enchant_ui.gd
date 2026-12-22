@@ -157,6 +157,38 @@ func test_result_sound_resources_are_available() -> void:
 	assert_not_null(AssetCatalog.load_audio(121))
 
 
+func test_confirmation_footer_routes_accept_and_back() -> void:
+	var view := _view()
+	var tap := func(slot: int) -> void:
+		var point := Vector2(view.window.footer_rect(slot).get_center())
+		for pressed in [true, false]:
+			var event := InputEventMouseButton.new()
+			event.button_index = MOUSE_BUTTON_LEFT
+			event.pressed = pressed
+			event.position = point
+			event.global_position = point
+			get_tree().root.push_input(event, true)
+	view.handle_key("Enter")
+	assert_eq(view.sub_state, view.Phase.CONFIRM)
+	for slot in [view.WindowTransition.FooterSlot.LEFT, view.WindowTransition.FooterSlot.RIGHT]:
+		assert_true(view.window.footer_available(slot))
+	assert_true(view.result_accept_button.is_visible_in_tree())
+	tap.call(view.WindowTransition.FooterSlot.LEFT)
+	assert_eq(view.sub_state, view.Phase.ITEM)
+	assert_false(view.result_footer.is_visible_in_tree())
+	view.handle_key("Escape")
+	assert_eq(view.sub_state, view.Phase.CONFIRM)
+	assert_true(view.result_back_button.is_visible_in_tree())
+	tap.call(view.WindowTransition.FooterSlot.RIGHT)
+	assert_eq(view.sub_state, view.Phase.MONSTER)
+	assert_false(view.result_footer.is_visible_in_tree())
+	view.handle_key("Enter")
+	view.handle_key("ArrowDown")
+	tap.call(view.WindowTransition.FooterSlot.LEFT)
+	assert_eq(view.sub_state, view.Phase.RUNNING)
+	assert_false(view.result_footer.is_visible_in_tree())
+
+
 func test_result_footer_buttons_return_to_monster_selection() -> void:
 	var view := _view()
 	assert_false(view.result_footer.visible, "选择精灵时不显示结果页脚")

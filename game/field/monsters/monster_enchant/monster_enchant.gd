@@ -408,7 +408,7 @@ func _refresh() -> void:
 	%Subtitle.modulate = Color("#F0F0A0")
 	%EnchantButton.visible = sub_state == Phase.MONSTER and cursor < _monsters.size()
 	window.set_footer_visible(WindowTransition.FooterSlot.MIDDLE, %EnchantButton.visible)
-	_set_result_footer_visible(sub_state == Phase.SUCCEEDED or sub_state == Phase.FAILED)
+	_set_result_footer_visible(sub_state in [Phase.CONFIRM, Phase.SUCCEEDED, Phase.FAILED])
 	_refresh_monster_cells()
 	_refresh_info()
 	_refresh_item_cells()

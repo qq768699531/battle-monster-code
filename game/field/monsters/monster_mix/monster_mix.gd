@@ -428,7 +428,7 @@ func _refresh() -> void:
 	%MixButton.visible = sub_state == Phase.MONSTER and \
 		primary_index >= 0 and secondary_index >= 0
 	window.set_footer_visible(WindowTransition.FooterSlot.MIDDLE, %MixButton.visible)
-	_set_result_footer_visible(sub_state == Phase.SUCCEEDED or sub_state == Phase.FAILED)
+	_set_result_footer_visible(sub_state in [Phase.CONFIRM, Phase.SUCCEEDED, Phase.FAILED])
 	%Subtitle.modulate = Color("#F0F0A0")
 	_refresh_monster_cells()
 	_refresh_info()

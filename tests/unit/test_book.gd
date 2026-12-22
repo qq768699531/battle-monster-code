@@ -28,6 +28,53 @@ class MonsterPageProbe extends "res://game/menu/book/book_monster/book_monster.g
 		return super._icon_anchor(species)
 
 
+func _tap_book_key(page: Control, key: int) -> void:
+	var point := Vector2(page.touch.key_rects()[key].get_center())
+	for down in [true, false]:
+		var event := InputEventScreenTouch.new()
+		event.index = 1
+		event.pressed = down
+		event.position = point
+		page.get_viewport().push_input(event, true)
+	await get_tree().process_frame
+
+
+func test_book_touch_uses_external_keys_without_window_actions() -> void:
+	for kind in [1, 2]:
+		var book: Control = BookScene.instantiate()
+		add_child_autofree(book)
+		assert_true(book.open(AssetCatalog, AssetCatalog.load_gameplay_catalog(), {},
+			{"monsters": [], "skills": [3]}))
+		book.presentation_window().stop_transition()
+		if kind == 2:
+			book.press("ArrowDown")
+		book.press("Enter")
+		book.presentation_window().advance_transition(0.3)
+		var page: Control = book.get_node(PAGES[kind])
+		page.window.stop_transition()
+		for slot in [page.window.FooterSlot.LEFT, page.window.FooterSlot.RIGHT]:
+			assert_false(page.window.footer_available(slot))
+		if kind == 1:
+			await _tap_book_key(page, TouchCode.Key.OK)
+			assert_true(page.grid_mode)
+			await _tap_book_key(page, TouchCode.Key.BACK)
+			assert_false(page.grid_mode)
+		else:
+			watch_signals(page)
+			for step in 3:
+				page.handle_key("ArrowRight")
+			await _tap_book_key(page, TouchCode.Key.OK)
+			assert_signal_not_emitted(page, "selected")
+			var cell: Button = page.get_node("%Grid").cell(3)
+			cell.pressed.emit()
+			assert_signal_emit_count(page, "selected", 1)
+		await _tap_book_key(page, TouchCode.Key.BACK)
+		assert_true(page.window.is_transitioning())
+		page.window.advance_transition(0.3)
+		assert_eq(book.presentation_window(), book.get_node(PAGES[0]).window)
+		book.hide()
+
+
 func test_monster_selection_emits_only_known_species() -> void:
 	var page: Control = preload("res://game/menu/book/book_monster/book_monster.tscn").instantiate()
 	add_child_autofree(page)

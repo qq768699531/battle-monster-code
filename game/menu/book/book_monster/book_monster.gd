@@ -1,9 +1,6 @@
-extends Control
-const WindowTransition = preload("res://engine/ui/window_transition/window_transition.gd")
+extends "res://game/menu/book/book_page.gd"
 const Footer = preload("res://engine/ui/window_footer/window_footer.gd")
 
-@onready var window: Control = $Window
-@onready var body: Control = $Body
 @onready var _tabs: Array[Button] = [
 	$Body/Tab0, $Body/Tab1, $Body/Tab2, $Body/Tab3, $Body/Tab4, $Body/Tab5,
 ]
@@ -107,6 +104,7 @@ var _active_text := ""
 
 
 func _ready() -> void:
+	_bind_touch(handle_key)
 	window.set_content(body)
 	_active_scroll = preload("res://engine/ui/scroll_text/scroll_text.tscn").instantiate()
 	%Detail/Skills/ActiveClip.add_child(_active_scroll)
@@ -151,8 +149,11 @@ func present(assets: Node, catalog: GameplayData, knowledge: Dictionary) -> void
 	_knowledge = knowledge
 	_load_frames()
 	window.set_title( assets.text_message(Msg.SOURCE, Msg.Id.BOOK_TITLE))
-	if not _configure_footers(assets):
-		return
+	_touch_style = touch.Style.PAD_KEYS
+	window.set_footer_visible(WindowTransition.FooterSlot.LEFT, false)
+	window.set_footer_visible(WindowTransition.FooterSlot.RIGHT, false)
+	%AcceptHit.hide()
+	%BackHit.hide()
 	mode = Mode.BOOK
 	category = 0
 	cursor = 0
@@ -180,6 +181,9 @@ func present_starter(assets: Node, catalog: GameplayData, mastery: int, species:
 	window.set_title( assets.text_message(Msg.SOURCE, Msg.Id.BOOK_TITLE))
 	if not _configure_footers(assets):
 		return
+	_touch_style = touch.Style.NONE
+	%AcceptHit.show()
+	%BackHit.show()
 	mode = Mode.STARTER
 	category = mastery
 	cursor = 0

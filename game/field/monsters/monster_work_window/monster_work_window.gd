@@ -293,7 +293,8 @@ func _refresh() -> void:
 	pass
 
 
-## 结果态的 OK／BACK 复用通用页脚，点击由页面场景转发为现有确认／返回键。
+## EFC_mainTouchSTYLE:214–236、332–333。确认页 4131 与结果页 4130 都有 OK／BACK。
+## 点击由页面场景转发为现有确认／返回键。
 func _configure_result_footer(catalog: Object, glyph: Footer.Glyph) -> bool:
 	if not window.configure_footer(catalog, WindowTransition.FooterSlot.LEFT, Footer.Glyph.OK) or \
 			not window.configure_footer(catalog, WindowTransition.FooterSlot.RIGHT, Footer.Glyph.BACK) or \

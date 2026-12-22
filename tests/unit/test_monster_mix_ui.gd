@@ -305,6 +305,39 @@ func test_selected_stone_shows_center_cell_and_marker() -> void:
 	assert_false(bool(material.get_shader_parameter("grade_enabled")), "空栏位不保留道具品级边框")
 
 
+func test_confirmation_footer_routes_accept_and_back() -> void:
+	var view := _view()
+	var tap := func(slot: int) -> void:
+		var point := Vector2(view.window.footer_rect(slot).get_center())
+		for pressed in [true, false]:
+			var event := InputEventMouseButton.new()
+			event.button_index = MOUSE_BUTTON_LEFT
+			event.pressed = pressed
+			event.position = point
+			event.global_position = point
+			get_tree().root.push_input(event, true)
+	for key in ["Enter", "ArrowRight", "Enter", "Space"]:
+		view.handle_key(key)
+	assert_eq(view.sub_state, view.Phase.CONFIRM)
+	for slot in [view.WindowTransition.FooterSlot.LEFT, view.WindowTransition.FooterSlot.RIGHT]:
+		assert_true(view.window.footer_available(slot))
+	assert_true(view.result_accept_button.is_visible_in_tree())
+	tap.call(view.WindowTransition.FooterSlot.LEFT)
+	assert_eq(view.sub_state, view.Phase.STONE)
+	assert_false(view.result_footer.is_visible_in_tree())
+	view.handle_key("Escape")
+	assert_eq(view.sub_state, view.Phase.CONFIRM)
+	assert_true(view.result_back_button.is_visible_in_tree())
+	tap.call(view.WindowTransition.FooterSlot.RIGHT)
+	assert_eq(view.sub_state, view.Phase.MONSTER)
+	assert_false(view.result_footer.is_visible_in_tree())
+	view.handle_key("Space")
+	view.handle_key("ArrowDown")
+	tap.call(view.WindowTransition.FooterSlot.LEFT)
+	assert_eq(view.sub_state, view.Phase.RUNNING)
+	assert_false(view.result_footer.is_visible_in_tree())
+
+
 func test_result_footer_buttons_return_to_monster_selection() -> void:
 	var view := _view()
 	assert_false(view.result_footer.visible, "选择精灵时不显示结果页脚")
@@ -457,9 +490,13 @@ func test_m103_project_permits_highest_grade_parent() -> void:
 	var view := _view()
 	var story: Story = view._story
 	var primary: Dictionary = story.progress.monsters[0]
-	primary.species = 20
-	primary.nativeArguments[0] = 20
-	assert_eq(AssetCatalog.load_gameplay_catalog().monster(20).attribute_entry, 5)
+	var definitions := AssetCatalog.load_gameplay_catalog().monsters
+	var index := definitions.find_custom(func(entry): return entry.attribute_entry == 5)
+	if index < 0:
+		fail_test("缺少品级 5 的合成输入")
+		return
+	primary.species = definitions[index].id
+	primary.nativeArguments[0] = primary.species
 	view.present(story, AssetCatalog)
 	view.stop_transition()
 	for key in ["Enter", "ArrowRight", "Enter", "Space"]:
