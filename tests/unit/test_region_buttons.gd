@@ -49,3 +49,20 @@ func test_hiding_the_pressed_button_releases_the_key() -> void:
 	button.button_down.emit()
 	assert_eq(received, [-5, -5], "同一个键再按一次仍然派发")
 
+
+func test_rebind_during_press_retires_button_until_frame_end() -> void:
+	var pool: Control = POOL.instantiate()
+	add_child_autofree(pool)
+	var regions: Array[Dictionary] = [{"x": 0, "y": 0, "width": 40, "height": 20, "key": -5}]
+	pool.bind(regions)
+	var old: Button = pool.get_children()[0]
+	pool.activated.connect(func(_key: int, _repeats: int) -> void:
+		regions[0].key = -6
+		pool.bind(regions))
+	old.button_down.emit()
+	assert_eq(pool.get_child_count(), 1)
+	assert_false(old.is_visible_in_tree())
+	assert_no_new_orphans()
+	await get_tree().process_frame
+	assert_false(is_instance_valid(old))
+	assert_eq(pool.get_children()[0].get_meta("key"), -6)

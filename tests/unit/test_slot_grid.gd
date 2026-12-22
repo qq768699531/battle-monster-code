@@ -18,6 +18,22 @@ func _grid(count: int, capacity: int) -> Control:
 	return grid
 
 
+func test_resize_keeps_existing_cells_and_releases_surplus_at_frame_end() -> void:
+	var grid := _grid(18, 18)
+	var first: Button = grid.cell(0)
+	grid.set_rows(3)
+	assert_same(grid.cell(0), first)
+	var surplus: Button = grid.cell(12)
+	grid.set_rows(1)
+	assert_null(grid.cell(12))
+	assert_false(surplus.is_visible_in_tree())
+	grid.set_rows(3)
+	assert_no_new_orphans()
+	await get_tree().process_frame
+	assert_false(is_instance_valid(surplus))
+	assert_true(is_instance_valid(grid.cell(12)))
+
+
 func test_vertical_wrap_keeps_the_column_and_horizontal_keeps_the_row() -> void:
 	var grid := _grid(16, 18)
 	grid.set_cursor(15)          # 第 3 行第 4 列

@@ -37,9 +37,12 @@ func bind(regions: Array[Dictionary]) -> void:
 		return
 	_signature = signature
 	_clear_active()
-	for child in get_children():
-		remove_child(child)
-		child.queue_free()
+	# 旧按钮在帧末释放前仍归本组件管理，内部节点不参与当前命中区的枚举。
+	for button: Button in get_children():
+		button.hide()
+		remove_child(button)
+		add_child(button, false, Node.INTERNAL_MODE_BACK)
+		button.queue_free()
 	for region: Dictionary in regions:
 		var button := _add_button()
 		button.position = Vector2(region.x, region.y)

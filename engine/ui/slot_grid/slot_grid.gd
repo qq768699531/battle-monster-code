@@ -45,14 +45,20 @@ var _first_row := 0
 
 
 func _ready() -> void:
-	_build_cells()
+	_resize_cells()
 	$_Scrollbar.scrolled.connect(_on_scroll)
 
 
-func _build_cells() -> void:
-	if not _cells.is_empty() or cell_scene == null:
+func _resize_cells() -> void:
+	var count := maxi(0, columns * rows)
+	if cell_scene == null or _cells.size() == count:
 		return
-	for slot in columns * rows:
+	# 只回收缩行时多出的格子，帧末删除前仍由父节点管理。
+	while _cells.size() > count:
+		var removed: Button = _cells.pop_back()
+		removed.hide()
+		removed.queue_free()
+	for slot in range(_cells.size(), count):
 		var cell := cell_scene.instantiate() as Button
 		cell.focus_mode = Control.FOCUS_NONE
 		cell.position = Vector2((slot % columns) * (cell_size.x + horizontal_gap),
@@ -95,7 +101,7 @@ func set_capacity(total_capacity: int) -> void:
 
 
 func present_entries(data: Array, describe: Callable) -> void:
-	_build_cells()
+	_resize_cells()
 	entries = data
 	_describe = describe
 	_render()
@@ -167,11 +173,7 @@ func set_rows(value: int) -> void:
 	if next_rows == rows:
 		return
 	rows = next_rows
-	for cell in _cells:
-		$Cells.remove_child(cell)
-		cell.queue_free()
-	_cells.clear()
-	_build_cells()
+	_resize_cells()
 	set_cursor(cursor)
 
 
