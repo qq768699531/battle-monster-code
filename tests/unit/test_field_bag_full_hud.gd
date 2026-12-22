@@ -21,7 +21,12 @@ class MemorySlot extends RefCounted:
 		return {"status": "ready", "progress": progress.duplicate(true)}
 
 class Drops extends RefCounted:
-	var items: Array[Dictionary] = [{"id": 1003, "count": 1}]
+	var applied := false
+
+	func apply(_progress: Dictionary, add_item: Callable, _emit: Callable) -> Dictionary:
+		applied = true
+		add_item.call(1003, 1)
+		return {"items": [1003], "full": []}
 
 
 func _field() -> FieldRuntime:
@@ -134,9 +139,9 @@ func test_battle_drop_and_menu_discard_notify_once() -> void:
 	var changes: Array[bool] = []
 	field.story.item_inventory().full_changed.connect(func(full: bool) -> void: changes.append(full))
 	var drops: Drops = Drops.new()
-	field.story.apply_battle_drops(drops)
+	field.story.apply_battle_settlement(drops)
 	assert_eq(changes, [true], "战斗掉落通过活背包通知")
-	field.story.apply_battle_drops(drops)
+	field.story.apply_battle_settlement(drops)
 	assert_eq(changes, [true], "重复结算不重复通知")
 	field._open_menu()
 	field.menu_view.item_discard_item = ItemInventoryRules.item_row(

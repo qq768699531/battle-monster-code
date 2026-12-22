@@ -77,11 +77,6 @@ var _battle_order: Array = []
 
 var _battle_effect := -1
 
-## 已在结算窗口的 `items` 阶段入包的战斗（原生 `Battle_Win_mRun@0x322F0:179-191` 子状态 2）：
-## 键是 `BattleSettlement` 实例 id，值是那一次入包的报告。确认离开战斗时只把报告并回结果，
-## 不再重复入包，也不再重复推 fxt416 入手提示。
-var _battle_drops: Dictionary = {}
-
 var _opcode := 0
 
 ## 初始精灵选择停在哪一级（`MasteryStage`）。原生用状态 15／16 两个状态号表达，
@@ -261,7 +256,6 @@ func dispose() -> void:
 	notice_sink = Callable()
 	_pending.clear()
 	_motions.clear()
-	_battle_drops.clear()
 	# 宿主与模块互相引用；不在这里断开，RefCounted 的环永远不会被回收。
 	for module: Variant in [_actor_pool, _events, _instructions, _map_state,
 			_party, _inventory, _quests, _battle]:
@@ -430,10 +424,6 @@ func save_snapshot() -> Dictionary:
 
 
 # ---- 对外门面：表现层与测试只调这一段 ----
-
-func apply_battle_drops(settlement: RefCounted) -> Dictionary:
-	return _battle.apply_battle_drops(settlement)
-
 
 func apply_battle_settlement(settlement: RefCounted) -> Dictionary:
 	return _battle.apply_battle_settlement(settlement)

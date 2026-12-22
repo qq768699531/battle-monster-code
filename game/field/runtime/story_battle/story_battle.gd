@@ -24,50 +24,15 @@ func make_ball(catalog: GameplayData, args: Array, nickname: int, passive_slots:
 	return Battle.make_ball(catalog, args, nickname, passive_slots, _story.progress.get("parameter", {}))
 
 
-## 结算窗口的 `items` 阶段（`Battle_Win_mRun@0x322F0:173-191` 进入子状态 2）：这时经验与金币
-## 已经发完、窗口还开着，原生逐件 `Item_stdAddEx`——入包并推 fxt416 入手提示。
-## 经验与金币仍留给 `apply_battle_settlement`，所以这里不碰能力值、金币与队员记录。
-func apply_battle_drops(settlement: RefCounted) -> Dictionary:
-	var report: Dictionary = {"items": [], "full": []}
-	if settlement == null:
-		return report
-	var key: int = settlement.get_instance_id()
-	if _story._battle_drops.has(key):
-		return _story._battle_drops[key]
-	if settlement.get("items") is Array:
-		for item: Dictionary in settlement.get("items"):
-			var item_id: int = int(item.get("id", -1))
-			var count: int = int(item.get("count", 0))
-			if item_id < 0 or count <= 0:
-				continue
-			if _add_battle_drop(item_id, count):
-				report.items.append(item_id)
-			else:
-				report.full.append(item_id)
-	# 原生 `Battle_Win_mRun@0x322F0:192-197` 在同一子状态紧接着对每只在场敌人
-	# `Qst_stdCHECK(0, 定义号)`，所以「击倒 N 只」的进度提示与入手提示同一刻进栈。
-	_check_defeated_monster_quests()
-	_story._battle_drops[key] = report
-	return report
-
-
 ## 战斗胜利结算的唯一入口（原生 `Battle_Win_SetResult`）：奖励与掉落由 `BattleSettlement` 算，
 ## 掉落入包走本文件唯一的背包规则（`Item_stdAddEx@0x85BE4`），因此会推 fxt416 入手提示与素材任务进度；
 ## 随后按 `Battle_Win_mRun@0x322F0:192-197` 对每只在场的敌人推进「击倒 N 只」类任务。
-## 如调用方已单独入包掉落，这里只发放其余奖励，报告沿用那次结果。
+## 只在首次实际发奖时推进击倒任务。重复回调和没有结算行的战斗都不改变任务进度。
 func apply_battle_settlement(settlement: RefCounted) -> Dictionary:
-	var key: int = settlement.get_instance_id()
-	var has_grant: bool = _story._battle_drops.get(key) is Dictionary
-	var drop_handler: Callable = _add_battle_drop
-	if has_grant:
-		drop_handler = _keep_granted_drop
-	var report: Dictionary = settlement.apply(_story.progress, drop_handler, _story.notice_sink)
-	if has_grant:
-		report.items = _story._battle_drops[key].get("items", [])
-		report.full = _story._battle_drops[key].get("full", [])
-		_story._battle_drops.erase(key)
-	else:
-		# 没有经历结算窗口的路径（直接驱动模型）在这里补一次击倒类任务的清点。
+	if settlement == null or settlement.applied:
+		return {"items": [], "full": []}
+	var report: Dictionary = settlement.apply(_story.progress, _add_battle_drop, _story.notice_sink)
+	if settlement.applied:
 		_check_defeated_monster_quests()
 	return report
 
@@ -87,12 +52,6 @@ func _check_defeated_monster_quests() -> void:
 ## 结算掉落的背包入口：与剧情同一条规则；背包满只告警，不把事件推进边界（原生 `Param_ballFULL`）。
 func _add_battle_drop(item_id: int, count: int) -> bool:
 	return _story._inventory._add_inventory_item(item_id, count)
-
-
-## `BattleSettlement.apply()` 再列一遍掉落时的回执：掉落已由 `apply_battle_drops` 入包，
-## 这里只回答「已在包里」，既不重复写背包，也不重复推 fxt416 入手提示。
-func _keep_granted_drop(_item_id: int, _count: int) -> bool:
-	return true
 
 
 ## 出场的 10 个构造参数：物种、等级、成长、`brain_current`、觉醒值、觉醒档、被动号、被动等级、装备索引、占位。

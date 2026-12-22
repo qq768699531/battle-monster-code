@@ -1173,10 +1173,10 @@ func test_snowball_defeat_quest_counts_each_matching_enemy_once() -> void:
 		assert_eq(battle.result, "won")
 		story.combat = battle
 		var settlement := FakeSettlement.new()
-		if expected == 2:
-			story.apply_battle_drops(settlement)
-			assert_eq(log.progress_of(39), 2)
 		story.apply_battle_settlement(settlement)
+		var granted: Dictionary = story.progress.duplicate(true)
+		story.apply_battle_settlement(settlement)
+		assert_eq(story.progress, granted, "同一场胜利不能重复发奖或推进击倒任务")
 		assert_eq(log.progress_of(39), expected)
 	story.dispose()
 
@@ -1309,7 +1309,8 @@ func test_capture_obtained_frame_updates_live_story() -> void:
 	field.name = "Field"
 	view.add_child(field)
 	view._capture_monster = story.capture_monster
-	view._display_balls = [{"species": 49}]
+	view.battle = Battle.new([{"species": 49}, {}, {}], [{}, {}, {}])
+	view._display_balls = view.battle.balls.duplicate(true)
 	view._capture_record = {"species": 49, "level": 10,
 		"nativeArguments": [49, 10, 0, -1, 0], "nickname": 0, "experience": 0}
 	view._show_capture_stage(Battle.CaptureStage.RESULT, 20, 0)
