@@ -2,6 +2,8 @@ extends Node2D
 ## 触控按下时的屏幕提亮效果（原生 `EFC_mainTouchDRAW` 的触环）。
 ## 使用原触环场景的 `feedback` 轨道，播放速度按当前原生帧间隔调整。
 
+signal finished
+
 @onready var player: AnimationPlayer = $Touch/AnimationPlayer
 
 
@@ -24,3 +26,4 @@ func stop_effect() -> void:
 func _on_animation_finished(animation: StringName) -> void:
 	if animation == &"feedback":
 		hide()
+		finished.emit()

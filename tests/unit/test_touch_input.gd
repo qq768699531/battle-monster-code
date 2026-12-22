@@ -124,7 +124,11 @@ func test_touch_feedback_drag_capacity_and_speed() -> void:
 	effect.player.advance(0.1)
 	var frame: Sprite2D = effect.get_node("Touch/Layer000")
 	assert_eq(frame.texture.get_size(), Vector2(20, 20), "速度档位改变原生拍间隔")
-	feedback._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	var batch: Array = feedback._effects.duplicate()
+	effect.player.advance(0.1)
+	assert_true(feedback._effects.is_empty())
+	await get_tree().process_frame
+	assert_false(batch.any(func(node): return is_instance_valid(node)))
 	feedback.frame_interval_ms = feedback.DEFAULT_FRAME_INTERVAL_MS
 
 

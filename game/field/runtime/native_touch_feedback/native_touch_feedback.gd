@@ -54,11 +54,13 @@ func _accept_position(viewport_position: Vector2, dragging: bool) -> void:
 		return
 	for effect: Node2D in _effects:
 		effect.stop_effect()
+	var effect: Node2D
 	if _effects.size() == EFFECT_CAPACITY:
-		var oldest: Node2D = _effects.pop_front()
-		oldest.queue_free()
-	var effect := EFFECT_SCENE.instantiate()
-	$Effects.add_child(effect)
+		effect = _effects.pop_front()
+	else:
+		effect = EFFECT_SCENE.instantiate()
+		$Effects.add_child(effect)
+		effect.finished.connect(_clear_effects)
 	effect.position = Vector2(point)
 	_effects.append(effect)
 	effect.start(frame_interval_ms)
@@ -68,6 +70,13 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		_touch_index = -1
 		_last_position = NO_POSITION
-		for effect: Node2D in _effects:
-			effect.queue_free()
-		_effects.clear()
+		_clear_effects()
+
+
+## 拖动中只有最新的触环在播放。它结束时一并释放已停播的触环。
+func _clear_effects() -> void:
+	for effect: Node2D in _effects:
+		effect.finished.disconnect(_clear_effects)
+		effect.hide()
+		effect.queue_free()
+	_effects.clear()
