@@ -30,64 +30,62 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -1.0
-offset_right = -1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
 [node name="ListFrame" parent="Body" unique_id=1304610982 instance=ExtResource("list_frame")]
 layout_mode = 0
-offset_left = 9.0
-offset_top = 52.0
-offset_right = 221.0
-offset_bottom = 163.0
+offset_left = 8.0
+offset_top = 51.0
+offset_right = 220.0
+offset_bottom = 162.0
 
 [node name="Tab0" parent="Body" unique_id=1969388112 instance=ExtResource("tab")]
 layout_mode = 0
-offset_left = 9.0
-offset_top = 21.0
-offset_right = 42.0
-offset_bottom = 51.0
+offset_left = 8.0
+offset_top = 20.0
+offset_right = 41.0
+offset_bottom = 50.0
 
 [node name="Tab1" parent="Body" unique_id=601733032 instance=ExtResource("tab")]
 layout_mode = 0
-offset_left = 44.0
-offset_top = 21.0
-offset_right = 77.0
-offset_bottom = 51.0
+offset_left = 43.0
+offset_top = 20.0
+offset_right = 76.0
+offset_bottom = 50.0
 
 [node name="Tab2" parent="Body" unique_id=1000682670 instance=ExtResource("tab")]
 layout_mode = 0
-offset_left = 79.0
-offset_top = 21.0
-offset_right = 112.0
-offset_bottom = 51.0
+offset_left = 78.0
+offset_top = 20.0
+offset_right = 111.0
+offset_bottom = 50.0
 
 [node name="Grid" parent="Body" unique_id=603182131 instance=ExtResource("grid")]
 unique_name_in_owner = true
 layout_mode = 0
-offset_left = 13.0
-offset_top = 55.0
-offset_right = 218.0
-offset_bottom = 149.0
+offset_left = 12.0
+offset_top = 54.0
+offset_right = 217.0
+offset_bottom = 148.0
 rows = 3
 cell_scene = ExtResource("cell")
 
 [node name="Detail" parent="Body" unique_id=1364004520 instance=ExtResource("item_desc")]
 layout_mode = 0
-offset_left = 9.0
-offset_top = 164.0
-offset_right = 221.0
-offset_bottom = 223.0
+offset_left = 8.0
+offset_top = 163.0
+offset_right = 220.0
+offset_bottom = 222.0
 
 [node name="BuyPrice" parent="Body" unique_id=108367652 instance=ExtResource("money")]
 unique_name_in_owner = true
 layout_mode = 0
-offset_left = 158.0
-offset_top = 210.0
-offset_right = 218.0
-offset_bottom = 219.0
+offset_left = 157.0
+offset_top = 209.0
+offset_right = 217.0
+offset_bottom = 218.0
 length = 60.0
 height = 9.0
 
@@ -95,10 +93,10 @@ height = 9.0
 unique_name_in_owner = true
 visible = false
 layout_mode = 0
-offset_left = 170.0
-offset_top = 210.0
-offset_right = 218.0
-offset_bottom = 219.0
+offset_left = 169.0
+offset_top = 209.0
+offset_right = 217.0
+offset_bottom = 218.0
 length = 48.0
 height = 9.0
 

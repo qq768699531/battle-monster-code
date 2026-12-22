@@ -17,10 +17,10 @@ extends "res://game/field/runtime/item_grid_window/item_grid_window.gd"
 ##
 ## 页面几何（`Field_Item_Food_mPaint` → `Field_Item_DrawList` 的 n6 = 5）：
 ## 窗口 `Menu_win_Box4_DrawWindow(228, 240, …, side 1, header 16)` 即 (86, 0)；标题 `msg 78`；
-## 单档位的类别格 33×30 在 `(窗x + 9, 窗y + 21)`（`Menu_winDrawIcon14` 对 n5 > 5 取 `common/ui_window`
-## 第 14 帧的 (0, 30) 格）；格子区 `(窗x + 9, 窗y + 52)`、6 列 × 32 步距、格子 30×30；
-## 列表底部 11 px 条画选中名 + 持有金钱；食谱面料板 `(窗x + 9, 窗y + 132, 212, 91)`
-## （`Menu_Item_DrawInfoFood`）；价格牌 48×9 在 `(窗x + 170, 窗y + 210)`，
+## 单档位的类别格 33×30 在 `(窗x + 8, 窗y + 20)`（`Menu_winDrawIcon14` 对 n5 > 5 取 `common/ui_window`
+## 第 14 帧的 (0, 30) 格）；格子区 `(窗x + 8, 窗y + 51)`、6 列 × 32 步距、格子 30×30；
+## 列表底部 11 px 条画选中名 + 持有金钱；食谱面料板 `(窗x + 8, 窗y + 131, 212, 91)`
+## （`Menu_Item_DrawInfoFood`）；价格牌 48×9 在 `(窗x + 169, 窗y + 209)`，
 ## `Field_Item_Food_DrawPrice` 对可造项恒画 100。
 
 signal completed   ## 制作成功过一次（宿主可刷新 HUD 金钱）

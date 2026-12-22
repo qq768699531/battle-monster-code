@@ -5,10 +5,10 @@ extends "res://game/field/runtime/item_grid_window/item_grid_window.gd"
 ## 窗口 `Menu_win_Box4_DrawWindow(228, 240, …, side 1, header 16)`，即 (86, 0)：
 ## - 标题 `msg 71/72`（购买，按 `shop_mode_code` 分道具／装备）、`msg 73/74`（出售）。
 ## - 内容区统一左移 1 像素，使 212 宽的列表和详情在 228 宽的窗口两边各留 8 像素。
-## - 列表框 `Menu_Item_DrawList` 左上 `(窗x + 8, 窗y + 52)`、大小 `32 × 6 + 20 = 212` 宽、
+## - 列表框 `Menu_Item_DrawList` 左上 `(窗x + 8, 窗y + 51)`、大小 `32 × 6 + 20 = 212` 宽、
 ##   `32 × 行数 + 15` 高（`#196485` 1 px 圆角框 + 底部 11 px `#0E1B2F` 条）；6 列 × 32 步距，
 ##   格子左上 `(框x + 4 + 32c, 框y + 3 + 32r)`，格子 30×30。
-## - 详情面板底边固定在 223，技能书高 91，其余高 59。买卖价格牌与余额栏右边对齐。
+## - 详情面板底边固定在 222，技能书高 91，其余高 59。买卖价格牌与余额栏右边对齐。
 ## - 数量／确认框走 `Field_Item_DrawSelect`（`shop_select.tscn`）。
 ##
 ## 货架来源：买页的商品 id 全部来自 `Field_Item_Buy_SetList`（解包仓库生成、资源目录注入），
@@ -130,7 +130,7 @@ func present(story: Object, assets: Node, next_mode: int = BUY, next_shop_mode: 
 	for source: String in ["common/item_basic.dat", "common/item_skill.dat"]:
 		_names.merge(assets.text_messages(source))
 	window.set_title(_text(_title_id()))
-	# 买／卖价格牌的两套原生几何都写在场景：买 60×9 @ (158,210)、卖 48×9 @ (170,210)，
+	# 买／卖价格牌的两套原生几何都写在场景：买 60×9 @ (157,209)、卖 48×9 @ (169,209)，
 	# 只切可见性，不在代码里改 position／size。
 	%BuyPrice.visible = mode == BUY
 	%SellPrice.visible = mode != BUY

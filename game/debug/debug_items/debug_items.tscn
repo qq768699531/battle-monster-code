@@ -35,46 +35,46 @@ mouse_filter = 2
 
 [node name="ListFrame" parent="Body" unique_id=1224650870 instance=ExtResource("list_frame")]
 layout_mode = 0
-offset_left = 9.0
-offset_top = 52.0
-offset_right = 221.0
-offset_bottom = 163.0
+offset_left = 8.0
+offset_top = 51.0
+offset_right = 220.0
+offset_bottom = 162.0
 show_right_content = false
 
 [node name="Tab0" parent="Body" unique_id=1128828517 instance=ExtResource("tab")]
 layout_mode = 0
-offset_left = 9.0
-offset_top = 21.0
-offset_right = 42.0
-offset_bottom = 51.0
+offset_left = 8.0
+offset_top = 20.0
+offset_right = 41.0
+offset_bottom = 50.0
 
 [node name="Tab1" parent="Body" unique_id=829173377 instance=ExtResource("tab")]
 layout_mode = 0
-offset_left = 44.0
-offset_top = 21.0
-offset_right = 77.0
-offset_bottom = 51.0
+offset_left = 43.0
+offset_top = 20.0
+offset_right = 76.0
+offset_bottom = 50.0
 
 [node name="Tab2" parent="Body" unique_id=940896761 instance=ExtResource("tab")]
 layout_mode = 0
-offset_left = 79.0
-offset_top = 21.0
-offset_right = 112.0
-offset_bottom = 51.0
+offset_left = 78.0
+offset_top = 20.0
+offset_right = 111.0
+offset_bottom = 50.0
 
 [node name="Grid" parent="Body" unique_id=165361625 instance=ExtResource("grid")]
 layout_mode = 0
-offset_left = 13.0
-offset_top = 55.0
-offset_right = 218.0
-offset_bottom = 149.0
+offset_left = 12.0
+offset_top = 54.0
+offset_right = 217.0
+offset_bottom = 148.0
 rows = 3
 cell_scene = ExtResource("cell")
 cell_frames = Array[Texture2D]([ExtResource("filled"), ExtResource("filled_focused"), ExtResource("empty"), ExtResource("empty_focused")])
 
 [node name="Detail" parent="Body" unique_id=892322547 instance=ExtResource("detail")]
 layout_mode = 0
-offset_left = 9.0
-offset_top = 165.0
-offset_right = 221.0
-offset_bottom = 224.0
+offset_left = 8.0
+offset_top = 163.0
+offset_right = 220.0
+offset_bottom = 222.0

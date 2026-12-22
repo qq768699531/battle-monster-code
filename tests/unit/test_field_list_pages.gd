@@ -23,6 +23,36 @@ class ShopStory extends RefCounted:
 			"islandStock": {"equipment": [2000, 2002], "books": [4000, 4001]}}
 
 
+## 只检查页面之间的对齐关系，不读取商品、文案或贴图。
+func test_item_grid_windows_align_to_the_same_body() -> void:
+	var host := Control.new()
+	add_child_autofree(host)
+	for layout in [
+		["res://game/debug/debug_items/debug_items.tscn", "Tab0", "ListFrame", "Detail"],
+		[PAGES[3], "Tab0", "ListFrame", "Detail"],
+		[PAGES[4], "Tab", "ListFrame", "Panel"],
+		["res://game/menu/party/party_equipment/party_equipment.tscn", "Category", "GridFrame", "DetailFrame"],
+		["res://game/battle/combat/items/items.tscn", "Category", "GridFrame", "DetailFrame"],
+	]:
+		var page: Control = load(layout[0]).instantiate()
+		host.add_child(page)
+		var window: Control = page.get_node("Window")
+		window.open_window()
+		window.advance_transition(1.0)
+		var body := window.get_node("Bounds/Content/Layout/Body")
+		var tab: Rect2 = body.get_node(layout[1]).get_global_rect()
+		var grid: Rect2 = body.get_node(layout[2]).get_global_rect()
+		var detail: Rect2 = body.get_node(layout[3]).get_global_rect()
+		var inner: Rect2 = window.get_node("Bounds/Body").get_global_rect()
+		assert_eq(grid.get_center().x, inner.get_center().x, layout[0])
+		assert_eq(detail.get_center().x, inner.get_center().x, layout[0])
+		assert_eq(tab.position, Vector2(grid.position.x, inner.position.y + 1), layout[0])
+		assert_eq(grid.position.y, tab.end.y + 1, layout[0])
+		assert_eq(detail.position.y, grid.end.y + 1, layout[0])
+		assert_eq(detail.end.y, inner.end.y - 3, layout[0])
+		page.hide()
+
+
 func test_shop_switches_only_after_the_previous_window_closes() -> void:
 	var page: Control = load(PAGES[2]).instantiate()
 	add_child_autofree(page)

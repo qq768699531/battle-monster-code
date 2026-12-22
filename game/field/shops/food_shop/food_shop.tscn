@@ -43,28 +43,28 @@ mouse_filter = 2
 [node name="Tab" type="TextureRect" parent="Body" unique_id=514825817]
 texture_filter = 1
 layout_mode = 0
-offset_left = 95.0
-offset_top = 21.0
-offset_right = 128.0
-offset_bottom = 51.0
+offset_left = 94.0
+offset_top = 20.0
+offset_right = 127.0
+offset_bottom = 50.0
 mouse_filter = 2
 texture = SubResource("TabCell")
 
 [node name="InfoStrip" type="ColorRect" parent="Body" unique_id=178713658]
 layout_mode = 0
-offset_left = 96.0
-offset_top = 119.0
-offset_right = 306.0
-offset_bottom = 130.0
+offset_left = 95.0
+offset_top = 118.0
+offset_right = 305.0
+offset_bottom = 129.0
 mouse_filter = 2
 color = Color(0.054902, 0.105882, 0.184314, 1)
 
 [node name="ListFrame" type="Control" parent="Body" unique_id=76048633]
 anchors_preset = 0
-offset_left = 95.0
-offset_top = 52.0
-offset_right = 307.0
-offset_bottom = 131.0
+offset_left = 94.0
+offset_top = 51.0
+offset_right = 306.0
+offset_bottom = 130.0
 mouse_filter = 2
 
 [node name="InsetPixelBorder" parent="Body/ListFrame" unique_id=2121965522 instance=ExtResource("pixel_border_component")]
@@ -73,112 +73,112 @@ border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 
 [node name="Cell0" parent="Body" unique_id=1035521584 instance=ExtResource("cell")]
 layout_mode = 0
-offset_left = 99.0
-offset_top = 55.0
-offset_right = 129.0
-offset_bottom = 85.0
+offset_left = 98.0
+offset_top = 54.0
+offset_right = 128.0
+offset_bottom = 84.0
 
 [node name="Cell1" parent="Body" unique_id=753422623 instance=ExtResource("cell")]
 layout_mode = 0
-offset_left = 131.0
-offset_top = 55.0
-offset_right = 161.0
-offset_bottom = 85.0
+offset_left = 130.0
+offset_top = 54.0
+offset_right = 160.0
+offset_bottom = 84.0
 
 [node name="Cell2" parent="Body" unique_id=1171885684 instance=ExtResource("cell")]
 layout_mode = 0
-offset_left = 163.0
-offset_top = 55.0
-offset_right = 193.0
-offset_bottom = 85.0
+offset_left = 162.0
+offset_top = 54.0
+offset_right = 192.0
+offset_bottom = 84.0
 
 [node name="Cell3" parent="Body" unique_id=2131666827 instance=ExtResource("cell")]
 layout_mode = 0
-offset_left = 195.0
-offset_top = 55.0
-offset_right = 225.0
-offset_bottom = 85.0
+offset_left = 194.0
+offset_top = 54.0
+offset_right = 224.0
+offset_bottom = 84.0
 
 [node name="Cell4" parent="Body" unique_id=697489137 instance=ExtResource("cell")]
 layout_mode = 0
-offset_left = 227.0
-offset_top = 55.0
-offset_right = 257.0
-offset_bottom = 85.0
+offset_left = 226.0
+offset_top = 54.0
+offset_right = 256.0
+offset_bottom = 84.0
 
 [node name="Cell5" parent="Body" unique_id=2127280182 instance=ExtResource("cell")]
 layout_mode = 0
-offset_left = 259.0
-offset_top = 55.0
-offset_right = 289.0
-offset_bottom = 85.0
+offset_left = 258.0
+offset_top = 54.0
+offset_right = 288.0
+offset_bottom = 84.0
 
 [node name="Cell6" parent="Body" unique_id=73785504 instance=ExtResource("cell")]
 layout_mode = 0
-offset_left = 99.0
-offset_top = 87.0
-offset_right = 129.0
-offset_bottom = 117.0
+offset_left = 98.0
+offset_top = 86.0
+offset_right = 128.0
+offset_bottom = 116.0
 
 [node name="Cell7" parent="Body" unique_id=1107626000 instance=ExtResource("cell")]
 layout_mode = 0
-offset_left = 131.0
-offset_top = 87.0
-offset_right = 161.0
-offset_bottom = 117.0
+offset_left = 130.0
+offset_top = 86.0
+offset_right = 160.0
+offset_bottom = 116.0
 
 [node name="Cell8" parent="Body" unique_id=1358202253 instance=ExtResource("cell")]
 layout_mode = 0
-offset_left = 163.0
-offset_top = 87.0
-offset_right = 193.0
-offset_bottom = 117.0
+offset_left = 162.0
+offset_top = 86.0
+offset_right = 192.0
+offset_bottom = 116.0
 
 [node name="Cell9" parent="Body" unique_id=1296279597 instance=ExtResource("cell")]
 layout_mode = 0
-offset_left = 195.0
-offset_top = 87.0
-offset_right = 225.0
-offset_bottom = 117.0
+offset_left = 194.0
+offset_top = 86.0
+offset_right = 224.0
+offset_bottom = 116.0
 
 [node name="Cell10" parent="Body" unique_id=2123416661 instance=ExtResource("cell")]
 layout_mode = 0
-offset_left = 227.0
-offset_top = 87.0
-offset_right = 257.0
-offset_bottom = 117.0
+offset_left = 226.0
+offset_top = 86.0
+offset_right = 256.0
+offset_bottom = 116.0
 
 [node name="Cell11" parent="Body" unique_id=816782446 instance=ExtResource("cell")]
 layout_mode = 0
-offset_left = 259.0
-offset_top = 87.0
-offset_right = 289.0
-offset_bottom = 117.0
+offset_left = 258.0
+offset_top = 86.0
+offset_right = 288.0
+offset_bottom = 116.0
 
 [node name="Name" parent="Body" unique_id=1439984750 instance=ExtResource("number_default")]
 unique_name_in_owner = true
 layout_mode = 0
-offset_left = 99.0
-offset_top = 120.0
-offset_right = 209.0
-offset_bottom = 130.0
+offset_left = 98.0
+offset_top = 119.0
+offset_right = 208.0
+offset_bottom = 129.0
 alignment = 0
 
 [node name="Money" parent="Body" unique_id=1449544052 instance=ExtResource("money")]
 unique_name_in_owner = true
 layout_mode = 0
-offset_left = 212.0
-offset_top = 121.0
-offset_right = 304.0
-offset_bottom = 128.0
+offset_left = 211.0
+offset_top = 120.0
+offset_right = 303.0
+offset_bottom = 127.0
 
 [node name="Panel" type="Control" parent="Body" unique_id=1914625893]
 unique_name_in_owner = true
 anchors_preset = 0
-offset_left = 95.0
-offset_top = 132.0
-offset_right = 307.0
-offset_bottom = 223.0
+offset_left = 94.0
+offset_top = 131.0
+offset_right = 306.0
+offset_bottom = 222.0
 mouse_filter = 2
 
 [node name="InsetPixelBorder" parent="Body/Panel" unique_id=1688156505 instance=ExtResource("pixel_border_component")]
@@ -301,17 +301,17 @@ horizontal_alignment = 2
 [node name="Price" parent="Body" unique_id=1118389805 instance=ExtResource("money")]
 unique_name_in_owner = true
 layout_mode = 0
-offset_left = 256.0
-offset_top = 210.0
-offset_right = 304.0
-offset_bottom = 219.0
+offset_left = 255.0
+offset_top = 209.0
+offset_right = 303.0
+offset_bottom = 218.0
 length = 48.0
 height = 9.0
 
 [node name="Scrollbar" parent="Body" unique_id=1388993347 instance=ExtResource("scrollbar")]
 unique_name_in_owner = true
 layout_mode = 0
-offset_left = 291.0
-offset_top = 56.0
-offset_right = 304.0
-offset_bottom = 116.0
+offset_left = 290.0
+offset_top = 55.0
+offset_right = 303.0
+offset_bottom = 115.0

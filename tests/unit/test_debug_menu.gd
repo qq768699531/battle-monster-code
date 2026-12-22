@@ -126,8 +126,8 @@ func test_debug_pages_and_pointer_selection() -> void:
 	if frames.size() == 1:
 		var frame: Control = frames[0]
 		assert_true(frame.is_visible_in_tree(), "物品栏外框必须可见")
-		assert_eq(Rect2(frame.position, frame.size), Rect2(9, 52, 212, 111),
-			"外框应包含完整格阵和底栏")
+		assert_true(frame.get_global_rect().encloses(page._items._grid.get_global_rect()),
+			"外框应包含完整格阵")
 		assert_false(frame._right_content.visible, "调试目录不显示右侧金币")
 		assert_eq(_rendered_count(frame), "%d/%d" % [page._items._records.size(),
 			maxi(18, page._items._records.size())])

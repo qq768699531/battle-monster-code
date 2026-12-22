@@ -36,28 +36,28 @@ script = ExtResource("body_script")
 [node name="Category" type="TextureRect" parent="." unique_id=202309736]
 texture_filter = 1
 layout_mode = 0
-offset_left = 95.0
-offset_top = 21.0
-offset_right = 128.0
-offset_bottom = 51.0
+offset_left = 94.0
+offset_top = 20.0
+offset_right = 127.0
+offset_bottom = 50.0
 mouse_filter = 2
 texture = SubResource("EquipmentCategory")
 
 [node name="GridMask" type="ColorRect" parent="." unique_id=2133361663]
 layout_mode = 0
-offset_left = 96.0
-offset_top = 151.0
-offset_right = 306.0
-offset_bottom = 162.0
+offset_left = 95.0
+offset_top = 150.0
+offset_right = 305.0
+offset_bottom = 161.0
 mouse_filter = 2
 color = Color(0.054902, 0.105882, 0.184314, 1)
 
 [node name="GridFrame" type="Control" parent="." unique_id=1304934851]
 anchors_preset = 0
-offset_left = 95.0
-offset_top = 52.0
-offset_right = 307.0
-offset_bottom = 163.0
+offset_left = 94.0
+offset_top = 51.0
+offset_right = 306.0
+offset_bottom = 162.0
 mouse_filter = 2
 
 [node name="InsetPixelBorder" parent="GridFrame" unique_id=378084527 instance=ExtResource("pixel_border_component")]
@@ -68,35 +68,35 @@ border_color = Color(0.0980392, 0.392157, 0.521569, 1)
 unique_name_in_owner = true
 material = SubResource("NumberPalette")
 layout_mode = 0
-offset_left = 24.0
-offset_top = 153.0
-offset_right = 124.0
-offset_bottom = 160.0
+offset_left = 23.0
+offset_top = 152.0
+offset_right = 123.0
+offset_bottom = 159.0
 texture = SubResource("Atlas_digits")
 
 [node name="Money" parent="." unique_id=1160731528 instance=ExtResource("money")]
 unique_name_in_owner = true
 layout_mode = 0
-offset_left = 212.0
-offset_top = 153.0
-offset_right = 304.0
-offset_bottom = 160.0
+offset_left = 211.0
+offset_top = 152.0
+offset_right = 303.0
+offset_bottom = 159.0
 
 [node name="Scrollbar" parent="." unique_id=1053857095 instance=ExtResource("scroll")]
 unique_name_in_owner = true
 layout_mode = 0
-offset_left = 291.0
-offset_top = 56.0
-offset_right = 304.0
-offset_bottom = 148.0
+offset_left = 290.0
+offset_top = 55.0
+offset_right = 303.0
+offset_bottom = 147.0
 
 [node name="Grid" type="GridContainer" parent="." unique_id=248297257]
 unique_name_in_owner = true
 layout_mode = 0
-offset_left = 99.0
-offset_top = 55.0
-offset_right = 289.0
-offset_bottom = 149.0
+offset_left = 98.0
+offset_top = 54.0
+offset_right = 288.0
+offset_bottom = 148.0
 mouse_filter = 2
 theme_override_constants/h_separation = 2
 theme_override_constants/v_separation = 2
@@ -159,14 +159,14 @@ layout_mode = 2
 [node name="DetailFrame" parent="." unique_id=2062759397 instance=ExtResource("description")]
 unique_name_in_owner = true
 layout_mode = 0
-offset_left = 95.0
-offset_top = 164.0
-offset_right = 307.0
-offset_bottom = 223.0
+offset_left = 94.0
+offset_top = 163.0
+offset_right = 306.0
+offset_bottom = 222.0
 
 [node name="Notice" parent="." unique_id=220103873 instance=ExtResource("label")]
 layout_mode = 0
-offset_left = 134.0
-offset_top = 30.0
-offset_right = 304.0
-offset_bottom = 42.0
+offset_left = 133.0
+offset_top = 29.0
+offset_right = 303.0
+offset_bottom = 41.0

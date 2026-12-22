@@ -65,7 +65,9 @@ func _check() -> void:
 		if first.frame_view.texture != items.frames[1]:
 			push_error("%s 选中框未绑定" % kind)
 			failures += 1
-		if first.get_global_rect().position.distance_to(Vector2(99, 55)) > 1.0:
+		var frame: Rect2 = body.get_node("GridFrame").get_global_rect()
+		if frame.get_center().x != window.window_rect().get_center().x or \
+				cell_rect.position != frame.position + Vector2(4, 3):
 			push_error("%s 网格位置错误：%s" % [kind, first.get_global_rect()])
 			failures += 1
 		items.handle_key("Escape")
