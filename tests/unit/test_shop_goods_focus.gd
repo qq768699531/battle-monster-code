@@ -36,6 +36,20 @@ func _opened() -> Control:
 	return page
 
 
+func test_item_shop_body_has_two_pixels_inside_both_borders() -> void:
+	var page: Control = ShopScene.instantiate()
+	add_child_autofree(page)
+	page.present(FakeStory.new(), AssetCatalog, page.BUY, 0)
+	page.window.advance_transition(0.3)
+	var tab: Rect2 = page._typed_grid.tabs[0].get_global_rect()
+	var detail: Rect2 = page.body.detail.get_global_rect()
+	var frame: Rect2 = page.window.get_global_rect()
+	# Box4 上沿 3 像素，页脚和下沿合计 15 像素，正文上下各有 1 像素灰框。
+	assert_eq(tab.position.y - (frame.position.y + 3 + page.window.header_height + 1), 2.0)
+	assert_eq(frame.end.y - 15 - 1 - detail.end.y, 2.0)
+	assert_eq(frame.position.y + 51 - tab.end.y, 1.0)
+
+
 func test_book_tab_changes_visible_rows_without_shrinking_the_bag() -> void:
 	for mode in [0, 1]:
 		var page: Control = ShopScene.instantiate()

@@ -1,6 +1,8 @@
 extends Control
 
 ## 六列物品窗共用正文。可切换的页签使用格阵导航，单一分类由业务页面处理选择。
+## item_grid_page 的 Box4 标题高从原生 16 调为 14，上下内框在 y=17、224。
+## 分类图标始于 y=20，详情最后一行在 y=221，正文上下各留 2 像素。
 @export_range(2, 3) var rows := 3:
 	set(value):
 		rows = clampi(value, 2, 3)
