@@ -88,9 +88,6 @@ shader_parameter/heat_haze = false
 shader_parameter/heat_phase = 0.0
 shader_parameter/dark_color = Vector3(0.5647059, 0.5647059, 0.5647059)
 
-[sub_resource type="ViewportTexture" id="ViewportTexture_world"]
-viewport_path = NodePath("WorldViewport")
-
 [sub_resource type="AtlasTexture" id="Atlas_exp_digits"]
 atlas = ExtResource("Sheet_common_ui_number")
 region = Rect2(0, 0, 87, 28)
@@ -140,7 +137,6 @@ material = SubResource("ShaderMaterial_tint")
 offset_right = 400.0
 offset_bottom = 240.0
 mouse_filter = 2
-texture = SubResource("ViewportTexture_world")
 
 [node name="HeroSummary" parent="." unique_id=1861391154 instance=ExtResource("8")]
 z_index = 98

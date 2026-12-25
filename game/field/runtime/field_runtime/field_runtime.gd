@@ -260,7 +260,7 @@ var _cover: ColorRect
 ## 世界画面滤镜（原生 `Evt_eftSET`）：世界渲染进 `WorldViewport`，滤镜材质挂在
 ## 显示它的 `WorldView` 上，读的是这张渲染目标而不是屏幕；关闭时把材质置空。
 var _world_filter: ShaderMaterial
-var _world_view: TextureRect
+@onready var _world_view: TextureRect = $WorldView
 var _world_filter_mode: int = 0
 var _heat_haze_enabled: bool = false
 @onready var _heat_haze_animation: AnimationPlayer = $HeatHazeAnimation
@@ -467,7 +467,8 @@ func _ready() -> void:
 	_touch_view.key_released.connect(_on_touch_key_released)
 	_fade = get_node("Fade")
 	_cover = get_node("Cover")
-	_world_view = get_node("WorldView")
+	# 编辑器恢复嵌套场景时根节点可能不同，入树后直接绑定本实例的视口。
+	_world_view.texture = _world_viewport.get_texture()
 	_world_filter = _world_view.material as ShaderMaterial
 	_world_view.material = null
 	_narration_view = get_node("Narration")

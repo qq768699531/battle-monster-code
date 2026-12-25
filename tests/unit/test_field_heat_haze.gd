@@ -41,6 +41,7 @@ func test_haze_only_applies_to_world_view() -> void:
 	add_child_autofree(field)
 	field._set_heat_haze(true)
 	assert_true(field._world_view.texture is ViewportTexture)
+	assert_same(field._world_view.texture, field._world_viewport.get_texture())
 	assert_eq(field._world_view.mouse_filter, Control.MOUSE_FILTER_IGNORE)
 	assert_null(field._hero_summary.material, "角色状态界面不参与扭曲")
 	assert_null(field._minimap.material, "小地图不参与扭曲")
