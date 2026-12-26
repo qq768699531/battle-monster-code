@@ -329,6 +329,32 @@ func test_enemy_turn_and_auto_reject_manual_commands() -> void:
 	page.free()
 
 
+func test_skill_wait_notice_precedes_sp_and_uses_longer_seal() -> void:
+	var model := Battle.new([_ball(0), {}, {}], [_ball(49), {}, {}], func(n): return n - 1)
+	model.actor = 3
+	var actions := ActionsScene.instantiate()
+	var page := _target_selection_page(model, actions)
+	actions.clear()
+	var notices := NoticeCapture.new()
+	add_child_autofree(notices)
+	var previous := MessageStack.active
+	MessageStack.active = notices
+	var caster: Dictionary = model.balls[3]
+	caster.sp = 0
+	caster.ai_target_group = 2
+	page.press("ArrowLeft")
+	caster.statuses[StatusEffect.Code.SEAL] = {"remaining": 3}
+	page.press("ArrowLeft")
+	caster.ai_target_group = 0
+	caster.statuses[StatusEffect.Code.SEAL].remaining = -3
+	page.press("ArrowLeft")
+	caster.statuses.clear()
+	page.press("ArrowLeft")
+	MessageStack.active = previous
+	assert_eq(notices.messages, ["2回合之后可以使用", "3回合之后可以使用", "2回合之后可以使用", "SP不足"])
+	assert_eq(page.phase, "command")
+
+
 func test_manual_command_waits_for_wheel_intro() -> void:
 	var model = Battle.new([_ball(0), _ball(13), _ball(49)],
 		[_ball(49), _ball(62), _ball(86)], func(_limit: int) -> int: return 0)

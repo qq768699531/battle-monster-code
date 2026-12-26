@@ -776,7 +776,8 @@ func auto_action(player_controlled := false) -> Dictionary:
 			"target": confused_targets[_roll(confused_targets.size())]}
 	# 原生 `Battle_Menu_Auto` 的技能那一支还要求 `ext[536] == 0`（`0x30eaa`），
 	# 所以上一手技能留下的「补普攻」计数用光之前不会再选技能。
-	var may_cast := (not player_controlled or charmed) and skill_available(ball)
+	var may_cast := (not player_controlled or charmed) and skill_available(ball) and \
+		int(ball.statuses.get(StatusEffect.Code.SEAL, {}).get("remaining", 0)) == 0
 	var action := "attack"
 	if may_cast and _roll(2) != 0:
 		action = "skill"
@@ -1203,9 +1204,15 @@ func _feel_on_death(ball: Dictionary, previous_hp: int) -> void:
 		MemberState.set_value(ball, "feel", maxi(0, int(MemberState.value(ball, "feel", 0)) - 20))
 
 
+## Battle_Menu_mKeyPressed：技能间隔与封印槽取较大者。负槽值按位取反，
+## 因此 −1 在手动菜单中已可选，Battle_Menu_Auto 仍要求封印槽为零。
+static func skill_wait_turns(ball: Dictionary) -> int:
+	var seal: int = ball.get("statuses", {}).get(StatusEffect.Code.SEAL, {}).get("remaining", 0)
+	return maxi(int(ball["ai_target_group"]), ~seal if seal < 0 else seal)
+
+
 static func skill_available(ball: Dictionary) -> bool:
-	return int(ball["ai_target_group"]) == AiTargetGroup.NONE and int(MemberState.value(ball, "sp")) > 0 and \
-		not ball.get("statuses", {}).has(StatusEffect.Code.SEAL)
+	return skill_wait_turns(ball) == 0 and int(MemberState.value(ball, "sp")) > 0
 
 
 ## 原生 `Param_activeSet`：`id = 槽 +0`、层数 `+1`、强度 = `max(旧值, 本次)`。

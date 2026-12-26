@@ -15,6 +15,8 @@ enum Id {
 	## 自动战斗开启（`BattleCanvas_mKeyPressed:28-36`：`BattleData+24` 从 0 置 1 后，
 	## `+25` 的「本场已提示」闸未置位时 `Game_infoInit(-1, JC_fxt2Return(0))`，随后置位）。
 	AUTO_BATTLE = 0,          ## 自动战斗时,获得60%的经验
+	SKILL_WAIT = 1,           ## %d回合之后可以使用
+	SKILL_SP_SHORTAGE = 2,    ## SP不足
 	FLEE_PROMPT = 7,          ## 要逃跑吗?
 	FLEE_SUCCEEDED = 8,       ## 逃跑成功
 	FLEE_FAILED = 9,          ## 逃跑失败

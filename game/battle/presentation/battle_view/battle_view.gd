@@ -745,14 +745,11 @@ func _choose(action: String) -> void:
 		return
 	var ball: Dictionary = battle.balls[battle.actor]
 	if action == "skill" and not Battle.skill_available(ball):
-		# 指令窗里的不可用提示：原生同类反馈经 `Game_infoInit` 进栈
-		# （`Battle_Menu_mKeyPressed` 是它的调用点之一），所以走提示栈而不是战斗面板。
-		var reason := "技能冷却尚未结束。"
-		if int(MemberState.value(ball, "sp")) <= 0:
-			reason = "SP不足。"
-		elif ball.statuses.has(7):
-			reason = "技能被封印。"
-		_set_note(reason)
+		var wait_turns := Battle.skill_wait_turns(ball)
+		if wait_turns > 0:
+			MessageStack.say_record(Msg.Id.SKILL_WAIT, [wait_turns])
+		else:
+			MessageStack.say_record(Msg.Id.SKILL_SP_SHORTAGE)
 		_refresh_display()
 		return
 	selected_action = action
