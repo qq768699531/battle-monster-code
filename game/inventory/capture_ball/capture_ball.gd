@@ -10,4 +10,4 @@ enum Index {
 
 
 static func is_special(kind: int, index: int) -> bool:
-	return kind == ItemKind.Kind.GROUP_7 and index in [Index.NORMAL, Index.STRONG, Index.ULTIMATE]
+	return kind == ItemKind.Kind.CASH_ITEM and index in [Index.NORMAL, Index.STRONG, Index.ULTIMATE]

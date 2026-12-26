@@ -312,7 +312,7 @@ func _resolve() -> void:
 
 ## `Game_Monster_Enchant_GetJewel` 的槽 0：超级强化剂还在包里才算选中，否则回默认强化剂。
 func _super_ready() -> bool:
-	return selected_super and _owned(ItemKind.id_of(ItemKind.Kind.GROUP_7,
+	return selected_super and _owned(ItemKind.id_of(ItemKind.Kind.CASH_ITEM,
 		MonsterGrowth.SUPER_ENHANCER_INDEX)) > 0
 
 
@@ -528,7 +528,7 @@ func _marked_item(item_id: int) -> bool:
 
 func _orb_item_id() -> int:
 	if orb_index >= 0:
-		return ItemKind.id_of(ItemKind.Kind.GROUP_7, orb_index)
+		return ItemKind.id_of(ItemKind.Kind.CASH_ITEM, orb_index)
 	return -1
 
 

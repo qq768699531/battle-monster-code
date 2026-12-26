@@ -70,7 +70,7 @@ static func native_item_explanation(item: Dictionary, text: Callable) -> String:
 	var type: int = item.type
 	var index: int = item.index
 	match type:
-		1:
+		ItemKind.Kind.CONSUMABLE:
 			if index >= 8 and index <= 16:
 				return str(text.call(426)).replace("%s", str(text.call(417 + index - 8)))
 			if index in [17, 18]:
@@ -86,18 +86,18 @@ static func native_item_explanation(item: Dictionary, text: Callable) -> String:
 				return str(text.call(436))
 			if index == 37:
 				return str(text.call(437))
-		3:
+		ItemKind.Kind.MATERIAL:
 			# `Item_stdExplain@0x82F70:116-118` 只置 `n220 = 220`，`:136-138` 再取
 			# `JC_fxt2Return(2 * n220)`。
 			return str(text.call(Msg.Id.ITEM_EXPLANATION_MATERIAL))
-		5:
+		ItemKind.Kind.ATTRIBUTE_BALL:
 			if index == 0:
 				return str(text.call(438))
 			if index > 0 and index <= 6:
 				return "%s%s" % [text.call(428 + index - 1), text.call(439)]
-		6:
+		ItemKind.Kind.QUEST_ITEM:
 			return str(text.call(441))
-		7:
+		ItemKind.Kind.CASH_ITEM:
 			if index == ItemEffect.AUTO_EXPERIENCE_INDEX:
 				return str(text.call(452)).replace("%%", "%")
 			if index == ItemEffect.MONSTER_LEVEL_INDEX:
@@ -606,7 +606,7 @@ static func use_item(progress: Dictionary, catalog: GameplayData,
 		"level": level, "progress": progress}
 	if random_seed >= 0:
 		context["random_seed"] = random_seed
-	var talent_book := ItemKind.kind_of(item_id) == ItemKind.Kind.GROUP_7 and \
+	var talent_book := ItemKind.kind_of(item_id) == ItemKind.Kind.CASH_ITEM and \
 		ItemKind.index_of(item_id) == ItemEffect.TALENT_BOOK_INDEX
 	if talent_book and direct:
 		return {"ok": false, "error": ItemEffect.item_text("select_monster")}
@@ -646,10 +646,10 @@ static func use_item(progress: Dictionary, catalog: GameplayData,
 	var result: Dictionary
 	if talent_book:
 		result = {"ok": true, "code": ItemEffect.Code.TALENT_ASSIGNED, "consumed": true}
-	elif ItemKind.kind_of(item_id) == ItemKind.Kind.GROUP_7 and \
+	elif ItemKind.kind_of(item_id) == ItemKind.Kind.CASH_ITEM and \
 			ItemKind.index_of(item_id) in [ItemEffect.MONSTER_LEVEL_INDEX, ItemEffect.HERO_LEVEL_INDEX]:
 		result = _use_level_item(progress, catalog, item_id, member_index, member, ball)
-	elif ItemKind.kind_of(item_id) == ItemKind.Kind.GROUP_7 and \
+	elif ItemKind.kind_of(item_id) == ItemKind.Kind.CASH_ITEM and \
 			ItemKind.index_of(item_id) in [ItemEffect.RANK_LEVEL_INDEX,
 				ItemEffect.MONSTER_ENHANCEMENT_INDEX, ItemEffect.MASTERY_LEVEL_INDEX]:
 		result = _use_growth_supplement(progress, item_id, member_index, member, ball)
@@ -933,7 +933,7 @@ static func item_actions(item: Dictionary) -> Array[int]:
 		if type == ItemKind.Kind.CONSUMABLE and \
 				(index <= 7 or (index >= 19 and index <= 24) or (index >= 31 and index <= 37)):
 			return [ITEM_ACTION_USE, ITEM_ACTION_DISCARD]
-		if type == ItemKind.Kind.GROUP_7 and \
+		if type == ItemKind.Kind.CASH_ITEM and \
 				(index in [3, 8, 20, 21, ItemEffect.HERO_LEVEL_INDEX,
 					ItemEffect.MONSTER_LEVEL_INDEX, ItemEffect.RANK_LEVEL_INDEX,
 					ItemEffect.MONSTER_ENHANCEMENT_INDEX, ItemEffect.MASTERY_LEVEL_INDEX,

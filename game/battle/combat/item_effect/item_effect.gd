@@ -168,7 +168,7 @@ const FLAG_SP_FULL := 0x20
 
 
 static func super_marble_id() -> int:
-	return ItemKind.id_of(ItemKind.Kind.GROUP_7, SUPER_MARBLE_INDEX)
+	return ItemKind.id_of(ItemKind.Kind.CASH_ITEM, SUPER_MARBLE_INDEX)
 
 
 static func item_text(record_id: String) -> String:
@@ -191,7 +191,7 @@ static func slots_of(item: Dictionary) -> Array:
 ## 橙／黄／蓝色直接使用，紫／青色与天赋咒语书选择目标。
 static func needs_target(item: Dictionary) -> bool:
 	var item_id := int(item.get("id", -1))
-	if ItemKind.kind_of(item_id) != ItemKind.Kind.GROUP_7:
+	if ItemKind.kind_of(item_id) != ItemKind.Kind.CASH_ITEM:
 		return true
 	var index := ItemKind.index_of(item_id)
 	if index in [MONSTER_LEVEL_INDEX, MONSTER_ENHANCEMENT_INDEX, TALENT_BOOK_INDEX]:
@@ -212,7 +212,7 @@ static func supports(item: Dictionary) -> bool:
 	if kind == ItemKind.Kind.SKILL_BOOK:
 		# `Ball_stdUse:128` 只有 kind 4 一支：组内索引就是被动号，材料在记录里。
 		return index >= 0
-	if kind == ItemKind.Kind.GROUP_7:
+	if kind == ItemKind.Kind.CASH_ITEM:
 		return index in [CAPACITY_INDEX, BRAIN_BOOST_INDEX, ABILITY_RECOVERY_INDEX,
 			CLEAR_PASSIVES_INDEX, EXP_BONUS_INDEX, SUPER_MARBLE_INDEX,
 			MASTERY_CHANGE_INDEX, AUTO_EXPERIENCE_INDEX, MONSTER_LEVEL_INDEX, HERO_LEVEL_INDEX,
@@ -359,7 +359,7 @@ static func apply(subject: Dictionary, item: Dictionary,
 	var hp := int(MemberState.value(subject, "hp", 0))
 	# 原生 `Ball_stdUse:123-127` 的守卫只在 `n2 != 0` 时生效：没传目标（直用）就不查倒下。
 	var guarded := not subject.is_empty()
-	if ItemKind.kind_of(int(item["id"])) == ItemKind.Kind.GROUP_7:
+	if ItemKind.kind_of(int(item["id"])) == ItemKind.Kind.CASH_ITEM:
 		# `Ball_stdUse:123-127`：守卫是 `if (n2 != 0 && *(_WORD *)(n2 + 26) == 0)` —— 只有传了目标才检查
 		# 倒没倒下；直接使用（`Ball_stdUseEx(0, 0, record)`）的目标是 0 号，这一支整段跳过。
 		if not subject.is_empty() and hp <= 0:

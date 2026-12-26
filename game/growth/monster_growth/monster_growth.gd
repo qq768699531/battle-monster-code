@@ -60,7 +60,7 @@ static func attribute_enhancer_id(species: MonsterDefinition,
 
 ## `Game_Monster_Enchant_SetJewel` 的过滤：`kind 7` 且定义号在 `0x80007` 的位里。
 static func is_enhancer(item_id: int) -> bool:
-	return ItemKind.kind_of(item_id) == ItemKind.Kind.GROUP_7 and \
+	return ItemKind.kind_of(item_id) == ItemKind.Kind.CASH_ITEM and \
 		ENHANCER_INDEXES.has(ItemKind.index_of(item_id))
 
 
@@ -103,7 +103,7 @@ static func ability_bonus(ability: int, grade: int, roll: int) -> int:
 static func enhancer_requirement(species: MonsterDefinition, brain_current: int,
 		super_selected: bool, item_indexes_by_attribute: Array[int]) -> Dictionary:
 	if super_selected:
-		return {"id": ItemKind.id_of(ItemKind.Kind.GROUP_7, SUPER_ENHANCER_INDEX), "count": 1}
+		return {"id": ItemKind.id_of(ItemKind.Kind.CASH_ITEM, SUPER_ENHANCER_INDEX), "count": 1}
 	return {"id": attribute_enhancer_id(species, item_indexes_by_attribute),
 		"count": brain_current + 1}
 

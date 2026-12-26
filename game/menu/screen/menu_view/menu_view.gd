@@ -989,7 +989,7 @@ func buy_network_offer(offer: Dictionary) -> Error:
 			or int(offer.id) <= 0 or int(offer.quantity) <= 0:
 		push_error("NET 商品数据无效：%s" % offer)
 		return ERR_BUG
-	if int(offer.id) == ItemKind.id_of(ItemKind.Kind.GROUP_7, ItemEffect.AUTO_EXPERIENCE_INDEX) \
+	if int(offer.id) == ItemKind.id_of(ItemKind.Kind.CASH_ITEM, ItemEffect.AUTO_EXPERIENCE_INDEX) \
 			and story_runtime.progress.parameter.get(Story.AUTO_EXPERIENCE_BONUS_KEY, false) == true:
 		notice = "不能再购买了"
 		_render_content()

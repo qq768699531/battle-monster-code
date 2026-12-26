@@ -396,7 +396,7 @@ func _monster_slot_capacity() -> int:
 
 ## 道具表上限：袋子容量由全局存档数据决定。
 func _item_slot_capacity() -> int:
-	var bag := ItemInventoryRules.bag_of(ItemKind.Kind.GROUP_7, 0)
+	var bag := ItemInventoryRules.bag_of(ItemKind.Kind.CASH_ITEM, 0)
 	return SaveData.item_capacity(_story.progress, bag)
 
 

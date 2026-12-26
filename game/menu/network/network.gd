@@ -97,7 +97,7 @@ func _confirm() -> void:
 	if preview.is_empty():
 		return
 	if not preview.get("ok", false):
-		var owned_green: bool = int(offer.id) == ItemKind.id_of(ItemKind.Kind.GROUP_7,
+		var owned_green: bool = int(offer.id) == ItemKind.id_of(ItemKind.Kind.CASH_ITEM,
 			ItemEffect.AUTO_EXPERIENCE_INDEX) and \
 			host.story_runtime.progress.get("parameter", {}).get(StoryRuntime.AUTO_EXPERIENCE_BONUS_KEY, false) == true
 		if owned_green:

@@ -86,7 +86,7 @@ func test_item_bag_warning_uses_each_bag_capacity() -> void:
 	var last_bag_capacities: Array[int] = [2, 2, 2, 2, 2, 1]
 	last_bag_progress["itemCapacity"] = last_bag_capacities
 	var last_bag_inventory: Dictionary = last_bag_progress["inventory"]
-	var last_bag_item: int = ItemKind.id_of(ItemKind.Kind.GROUP_6, 0)
+	var last_bag_item: int = ItemKind.id_of(ItemKind.Kind.QUEST_ITEM, 0)
 	last_bag_inventory[str(last_bag_item)] = 1
 	assert_true(RewardGrant.any_item_bag_full(last_bag_progress), "第六类物品袋满格也显示警示")
 

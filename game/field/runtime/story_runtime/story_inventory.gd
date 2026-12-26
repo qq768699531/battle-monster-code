@@ -77,7 +77,7 @@ func _add_inventory_item_status(item_id: int, quantity: int) -> int:
 		# 原生 `Item_stdAddEx@0x85BE4:47-59`：组 23–26 入账后一律由 `Item_datBasic` 填好的
 		# detail_text（组 23／25「经验值」、组 24／26「金币」）与数量套 `JC_fxt2Return(415)`，
 		# 最后 `Game_infoInit(0xFFFFFFFF, s)` 推一条**无图标**的入手提示。
-		if type in [ItemInventoryRules.Pseudo.GROUP_23, ItemInventoryRules.Pseudo.GROUP_24]:
+		if type in [ItemInventoryRules.Pseudo.EXPERIENCE_NOTICE, ItemInventoryRules.Pseudo.MONEY_NOTICE]:
 			RewardGrant.announce({"itemId": item_id, "count": quantity, "iconFrame": -1},
 				_story.notice_sink)
 		return RewardGrant.ItemStatus.SUCCESS
@@ -92,7 +92,7 @@ func _add_inventory_item_status(item_id: int, quantity: int) -> int:
 		else:
 			push_error(result.message)
 		return int(result.status)
-	if type == ItemKind.Kind.GROUP_7 and ItemKind.index_of(item_id) in [
+	if type == ItemKind.Kind.CASH_ITEM and ItemKind.index_of(item_id) in [
 			ItemEffect.CAPACITY_INDEX, ItemEffect.AUTO_EXPERIENCE_INDEX]:
 		return RewardGrant.ItemStatus.SUCCESS
 	update_full()

@@ -132,7 +132,7 @@ const REGEN_PERCENT := {2: 50, 3: 100, 4: 150, 5: 200}
 const DEFENCE_FRAMES := 21
 ## 复活道具：`Battle_Die_init` 用 `Item_fndCount(ITEM_KIND_UNKNOWN_7, 23)` 判有没有
 ## （第 7 组第 23 号，`item_basic.group.7.entry.23.name`＝妖姬之眼）。
-const REVIVE_ITEM_GROUP := ItemKind.Kind.GROUP_7
+const REVIVE_ITEM_GROUP := ItemKind.Kind.CASH_ITEM
 const REVIVE_ITEM_INDEX := 23
 
 ## 原版用物种号偏移表示觉醒；本工程保留完整物种号，觉醒由 feel_state 单独表示。
@@ -1607,7 +1607,7 @@ enum CaptureStage {
 static func capture_rating(target: Dictionary, item: Dictionary, bonus_roll: int,
 		ability: int, preferred_mastery: int, standard_level: int) -> int:
 	# 究极球只跳过概率修正（含觉醒减成），战斗资格和扣球仍由 capture 检查。
-	if item.get("type") == ItemKind.Kind.GROUP_7 and item.get("index") == CaptureBall.Index.ULTIMATE:
+	if item.get("type") == ItemKind.Kind.CASH_ITEM and item.get("index") == CaptureBall.Index.ULTIMATE:
 		return 100
 	var grade := clampi(int(target.get("grade", 0)), 0, CAPTURE_BASE.size() - 1)
 	var rating := int(CAPTURE_BASE[grade]) - CAPTURE_BASE_OFFSET
@@ -1633,9 +1633,9 @@ static func capture_rating(target: Dictionary, item: Dictionary, bonus_roll: int
 	if type == ItemKind.Kind.ATTRIBUTE_BALL and index >= 1 and index <= 6 and \
 			index - 1 == int(target.get("attribute", -1)):
 		rating = CAPTURE_ATTRIBUTE_BALL_PERCENT * rating / 100
-	elif type == ItemKind.Kind.GROUP_7 and index == CaptureBall.Index.NORMAL:
+	elif type == ItemKind.Kind.CASH_ITEM and index == CaptureBall.Index.NORMAL:
 		rating = CAPTURE_BALL_PERCENT * rating / 100
-	elif type == ItemKind.Kind.GROUP_7 and index == CaptureBall.Index.STRONG:
+	elif type == ItemKind.Kind.CASH_ITEM and index == CaptureBall.Index.STRONG:
 		rating = CAPTURE_STRONG_BALL_PERCENT * rating / 100
 	if is_awakened(target):
 		rating /= 8

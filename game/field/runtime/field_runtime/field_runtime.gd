@@ -308,7 +308,7 @@ var _touch_key := 0
 ## 帧号分派见 `MapItemInteraction`（166 → 167、152 反应帧 153..155、0／5／10 只对第 0 组）。
 ## 组号门控（`MapData.map_file_number` 由 `Map_mifLOAD:47` 从 MIF 头读出，
 ## 对应地图 Scene 根节点的 `map_group`）。
-const MAP_OBJECT_GROUP_0 := 0
+const TREE_MAP_GROUP := 0
 var _walk_direction := Vector2i.ZERO
 var _walk_stick := GameKeys.Stick.new()
 ## 方向键堆栈：后按下的在栈顶，移动方向永远取栈顶；松开栈顶就回到底下那个按着的方向。
@@ -580,7 +580,7 @@ func _prepare_exp_bonus_hud() -> void:
 		var catalog: Variant = _resources.call("load_gameplay")
 		if catalog is GameplayData:
 			var bonus: ItemDefinition = catalog.item(ItemKind.id_of(
-				ItemKind.Kind.GROUP_7, ItemEffect.EXP_BONUS_INDEX))
+				ItemKind.Kind.CASH_ITEM, ItemEffect.EXP_BONUS_INDEX))
 			if bonus != null:
 				icon = _assets.item_icon(bonus.icon)
 	_exp_bonus_icon.texture = icon
@@ -3166,7 +3166,7 @@ func interact_map_object() -> bool:
 	var action := int(target.action)
 	var record: Dictionary = target.record
 	var tile := Vector2i(int(record.tile_x), int(record.tile_y))
-	match MapItemInteraction.kind_of(action, int(story.map.info.map_group) == MAP_OBJECT_GROUP_0):
+	match MapItemInteraction.kind_of(action, int(story.map.info.map_group) == TREE_MAP_GROUP):
 		MapItemInteraction.Kind.ORE:
 			return _mine_map_object(hero, tile, facing, action)
 		MapItemInteraction.Kind.TREE:

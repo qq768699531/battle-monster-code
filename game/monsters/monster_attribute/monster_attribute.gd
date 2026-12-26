@@ -2,8 +2,7 @@ extends RefCounted
 # 原生怪物的六属性（`item_mon.dat` 记录的第 134 字节是「属性组 − 1」，取值 0..5；
 # `item_attr.dat` 的 1..6 组与之逐一对应，见 `wiki\data-format\dat-item-mon.md`／`wiki\data-format\dat-item-attr.md`）。
 #
-# 原生没有给这六个属性起名（`wiki\data-format\dat-item-attr.md`：「具体能力名称与单位尚未确证」），
-# 所以按组号命名，不要按外观猜。同一个下标是这几处的下标，共用这一份枚举：
+# 属性顺序见 common/msg.fxt 428–433，与属性球索引 1–6 一致。同一个下标是这几处的下标，共用这一份枚举：
 #
 # - `Ball_datBasic` 输出的 `kind_specific_86_bits`（＝记录第 134 字节）；
 # - `ParamData.mastery_progress[6]`：`Ball_stdBasic` 拿它当流派成长值；
@@ -25,14 +24,14 @@ const LEVEL_MIN := 1
 const THRESHOLD_FACTOR_PREFERRED := 120
 const THRESHOLD_FACTOR_OTHER := 130
 
-## 六属性本身；成员名就是原生 `item_attr.dat` 的组号（1..6），值是可作下标的 0..5。
+## 枚举值为原生属性组号减一，可直接用作下标。
 enum Code {
-	GROUP_1 = 0,
-	GROUP_2 = 1,
-	GROUP_3 = 2,
-	GROUP_4 = 3,
-	GROUP_5 = 4,
-	GROUP_6 = 5,
+	FIRE = 0,
+	WATER = 1,
+	WOOD = 2,
+	DARK = 3,
+	LIGHT = 4,
+	WIND = 5,
 }
 
 

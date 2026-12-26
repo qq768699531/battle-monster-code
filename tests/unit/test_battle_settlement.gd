@@ -385,7 +385,7 @@ func test_ranked_battle_adds_ranking_drop() -> void:
 	var catalog := Fixtures.battle_catalog()
 	var item := ItemDefinition.new()
 	item.id = 7000
-	item.type = ItemKind.Kind.GROUP_7
+	item.type = ItemKind.Kind.CASH_ITEM
 	item.index = 0
 	catalog.items.append(item)
 	var battle := _won_battle(catalog)
@@ -393,7 +393,7 @@ func test_ranked_battle_adds_ranking_drop() -> void:
 	var settlement: BattleSettlement = Settlement.create(battle, _progress(), catalog, _quiet)
 	settlement._random = _sequence([99, 99, 99, 99, 99, 99, 99, 99, 99, 1, 0])
 	settlement._build_items(battle)
-	assert_eq(settlement.items, [{"id": 7000, "type": ItemKind.Kind.GROUP_7, "index": 0, "count": 1}])
+	assert_eq(settlement.items, [{"id": 7000, "type": ItemKind.Kind.CASH_ITEM, "index": 0, "count": 1}])
 	settlement._random = _sequence([2])
 	assert_eq(settlement._drop_ranking(), -1)
 

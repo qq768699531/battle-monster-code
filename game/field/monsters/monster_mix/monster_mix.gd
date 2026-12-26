@@ -314,7 +314,7 @@ func _resolve() -> void:
 		success)
 	var record: Dictionary = MonsterMix.child_record(int(result.species), primary, secondary,
 		func(limit: int) -> int: return randi() % limit)
-	var stone_id := ItemKind.id_of(ItemKind.Kind.GROUP_7, stone_index) if stone_index >= 0 else -1
+	var stone_id := ItemKind.id_of(ItemKind.Kind.CASH_ITEM, stone_index) if stone_index >= 0 else -1
 	if not _story.commit_mix(primary_index, secondary_index, stone_id, record):
 		sub_state = Phase.MONSTER
 		_refresh()
@@ -455,7 +455,7 @@ func _refresh_stone_cell() -> void:
 	if stone_index < 0:
 		cell.present_cell(null, SlotFilled, false, null, 0)
 		return
-	var item_id := ItemKind.id_of(ItemKind.Kind.GROUP_7, stone_index)
+	var item_id := ItemKind.id_of(ItemKind.Kind.CASH_ITEM, stone_index)
 	var record: ItemDefinition = _catalog().item(item_id)
 	var icon: Texture2D = null
 	if record != null and record.icon >= 0:
@@ -596,7 +596,7 @@ func _percent() -> int:
 		return 0
 	# Game_Monster_Mix_Percent:13–30，确认后若库存变化，空堆不再提供加成。
 	var stone := stone_index
-	if stone >= 0 and _owned(ItemKind.id_of(ItemKind.Kind.GROUP_7, stone)) <= 0:
+	if stone >= 0 and _owned(ItemKind.id_of(ItemKind.Kind.CASH_ITEM, stone)) <= 0:
 		stone = MonsterMixTable.NO_STONE
 	return MonsterMixTable.percent(int(species.attribute_entry), stone)
 

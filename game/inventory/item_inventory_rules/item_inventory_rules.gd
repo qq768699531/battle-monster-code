@@ -7,13 +7,13 @@ const CaptureBall = preload("res://game/inventory/capture_ball/capture_ball.gd")
 
 ## `Item_stdAdd` 在查袋前分派伪道具；23／24 只发提示，25／26 分别入账经验与金币。
 enum Pseudo {
-	GROUP_23 = 23,
-	GROUP_24 = 24,
+	EXPERIENCE_NOTICE = 23,
+	MONEY_NOTICE = 24,
 	EXPERIENCE = 25,
 	MONEY = 26,
 }
 
-const PSEUDO_KINDS := [Pseudo.GROUP_23, Pseudo.GROUP_24, Pseudo.EXPERIENCE, Pseudo.MONEY]
+const PSEUDO_KINDS := [Pseudo.EXPERIENCE_NOTICE, Pseudo.MONEY_NOTICE, Pseudo.EXPERIENCE, Pseudo.MONEY]
 
 enum Bag {
 	ITEMS = 0,          ## 原生袋 0：第 1／7 组，战斗道具窗口的普通道具页
@@ -35,11 +35,11 @@ static func is_pseudo(kind: int) -> bool:
 
 ## 原生 ``Menu_Item_*`` 的背包归属；不属于任何袋时返回 -1。
 static func bag_of(kind: int, index: int) -> int:
-	if kind >= ItemKind.Kind.EQUIPMENT and kind <= ItemKind.Kind.GROUP_6:
+	if kind >= ItemKind.Kind.EQUIPMENT and kind <= ItemKind.Kind.QUEST_ITEM:
 		return kind - 1
 	if CaptureBall.is_special(kind, index):
 		return Bag.CAPTURE_BALLS
-	if kind == ItemKind.Kind.CONSUMABLE or kind == ItemKind.Kind.GROUP_7:
+	if kind == ItemKind.Kind.CONSUMABLE or kind == ItemKind.Kind.CASH_ITEM:
 		return Bag.ITEMS
 	return -1
 
@@ -55,7 +55,7 @@ static func max_stack(kind: int, index: int) -> int:
 			return 99
 		ItemKind.Kind.SKILL_BOOK:
 			return 10
-		ItemKind.Kind.GROUP_7:
+		ItemKind.Kind.CASH_ITEM:
 			if CaptureBall.is_special(kind, index):
 				return 1
 			return 20

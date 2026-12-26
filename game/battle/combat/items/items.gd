@@ -49,7 +49,7 @@ func open_items(kind: String, progress: Dictionary, presentation: RefCounted,
 		rows = rows.filter(func(item: Dictionary) -> bool:
 			var consumable := int(item.type) == ItemKind.Kind.CONSUMABLE and \
 				not int(item.index) in range(19, 31)
-			return consumable or int(item.id) == ItemKind.id_of(ItemKind.Kind.GROUP_7, 20))
+			return consumable or int(item.id) == ItemKind.id_of(ItemKind.Kind.CASH_ITEM, 20))
 	selected = clampi(int(previous.get("selected", 0)), 0, maxi(0, slot_count() - 1))
 	scroll_start = 0
 	_accepted = false

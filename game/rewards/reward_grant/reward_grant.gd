@@ -36,7 +36,7 @@ static func experience(progress: Dictionary, amount: int, emit := Callable()) ->
 		push_error("获得经验失败：存档经验无效")
 		return
 	ExperienceProgress.add_hero_experience(parameter, amount)
-	announce(_effect(InventoryRules.Pseudo.GROUP_23, amount), emit)
+	announce(_effect(InventoryRules.Pseudo.EXPERIENCE_NOTICE, amount), emit)
 
 
 ## `Item_stdAddEx` 的精灵包和绿色补充剂入手即生效，不占背包，也不触发物品任务清点。
@@ -54,14 +54,14 @@ static func item_result(progress: Dictionary, item_id: int, quantity: int,
 			record.type != type or record.index != index:
 		return {"status": ItemStatus.ERROR, "message": "原物品目录缺少 %d:%d" % [type, index]}
 	# Item_stdAddEx:18–31 只调用一次 Ball_bagPlus(20)，即使已满也不转入物品袋。
-	if type == ItemKind.Kind.GROUP_7 and index == ItemEffect.CAPACITY_INDEX:
+	if type == ItemKind.Kind.CASH_ITEM and index == ItemEffect.CAPACITY_INDEX:
 		var capacity := SaveData.monster_capacity(progress)
 		if capacity <= 0:
 			return {"status": ItemStatus.ERROR, "message": "获得精灵包失败：存档容量无效"}
 		progress.monsterCapacity = mini(ItemEffect.CAPACITY_MAX, capacity + ItemEffect.CAPACITY_GAIN)
 		announce({"itemId": item_id, "count": quantity, "iconFrame": record.icon}, emit)
 		return {"status": ItemStatus.SUCCESS, "message": ""}
-	if type == ItemKind.Kind.GROUP_7 and index == ItemEffect.AUTO_EXPERIENCE_INDEX:
+	if type == ItemKind.Kind.CASH_ITEM and index == ItemEffect.AUTO_EXPERIENCE_INDEX:
 		var parameter: Variant = progress.get("parameter")
 		if not parameter is Dictionary:
 			return {"status": ItemStatus.ERROR, "message": "获得绿色补充剂失败：存档参数无效"}
@@ -149,7 +149,7 @@ static func any_item_bag_full(progress: Dictionary) -> bool:
 
 
 static func money_effect(amount: int) -> Dictionary:
-	return _effect(InventoryRules.Pseudo.GROUP_24, amount)
+	return _effect(InventoryRules.Pseudo.MONEY_NOTICE, amount)
 
 
 static func _effect(kind: int, amount: int) -> Dictionary:
@@ -191,9 +191,9 @@ static func present_effects(effects: Array) -> void:
 		# `Item_datBasic:54–64` 以组号选经验或金币，`Item_stdAddEx:56–57` 套用无图标提示。
 		var label: int
 		match kind:
-			InventoryRules.Pseudo.GROUP_23, InventoryRules.Pseudo.EXPERIENCE:
+			InventoryRules.Pseudo.EXPERIENCE_NOTICE, InventoryRules.Pseudo.EXPERIENCE:
 				label = Msg.Id.EXPERIENCE_LABEL
-			InventoryRules.Pseudo.GROUP_24, InventoryRules.Pseudo.MONEY:
+			InventoryRules.Pseudo.MONEY_NOTICE, InventoryRules.Pseudo.MONEY:
 				label = Msg.Id.MONEY_LABEL
 			_:
 				push_item(int(effect.itemId), int(effect.count))

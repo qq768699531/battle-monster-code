@@ -34,7 +34,7 @@ const ATTRIBUTE_INDEX_COUNT := 6
 ## `Game_Monster_Mix_SetJewel` 的过滤：袋 0 里 `item_kind == 7` 且定义号存在于内容的合成石表。
 static func is_stone(item_id: int) -> bool:
 	var stones := AssetCatalog.monster_mix_stones as MonsterMixStones
-	return ItemKind.kind_of(item_id) == ItemKind.Kind.GROUP_7 and \
+	return ItemKind.kind_of(item_id) == ItemKind.Kind.CASH_ITEM and \
 		stones.scales.has(ItemKind.index_of(item_id))
 
 

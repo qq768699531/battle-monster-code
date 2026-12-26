@@ -331,7 +331,7 @@ func _build_items(combat: RefCounted) -> void:
 func _drop_ranking() -> int:
 	if _roll(100) > 1:
 		return -1
-	return ItemKind.id_of(ItemKind.Kind.GROUP_7,
+	return ItemKind.id_of(ItemKind.Kind.CASH_ITEM,
 		_drop_tables.ranking[_roll(_drop_tables.ranking.size())])
 
 

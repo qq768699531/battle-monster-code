@@ -289,7 +289,7 @@ func test_selected_stone_shows_center_cell_and_marker() -> void:
 	assert_true(view.stone_index >= 0, "选中合成石")
 	assert_true(center.visible and center.icon_view.texture != null, "圆环中心显示合成石")
 	assert_eq(center.frame_view.texture, SlotFilled, "选中后仍使用可用格底")
-	var record: ItemDefinition = view._catalog().item(ItemKind.id_of(ItemKind.Kind.GROUP_7,
+	var record: ItemDefinition = view._catalog().item(ItemKind.id_of(ItemKind.Kind.CASH_ITEM,
 		view.stone_index))
 	var material: ShaderMaterial = center.frame_view.material
 	assert_true(bool(material.get_shader_parameter("grade_enabled")), "按道具品级画描边")

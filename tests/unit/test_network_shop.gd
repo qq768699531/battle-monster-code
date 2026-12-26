@@ -193,7 +193,7 @@ func test_story_reads_and_deletes_padded_inventory_keys() -> void:
 	assert_eq(InventoryRules.canonical_numeric_key(""), "")
 	assert_eq(InventoryRules.canonical_numeric_key("0009223372036854775808"),
 		"9223372036854775808")
-	assert_eq(InventoryRules.stack_slots(InventoryRules.ItemKind.Kind.GROUP_7, 0, 21), 2)
+	assert_eq(InventoryRules.stack_slots(InventoryRules.ItemKind.Kind.CASH_ITEM, 0, 21), 2)
 	story.dispose()
 
 

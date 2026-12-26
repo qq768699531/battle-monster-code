@@ -51,7 +51,7 @@ const TREE_REACTION_BASE := {0: 1, 5: 6, 10: 11}
 const ORE_DROPS: Array[int] = [24, 25, 26]
 const TREE_DROPS: Array[int] = [27, 28, 29]
 const CONSUMABLE_DROPS: Array[int] = [1, 8, 9, 10, 11, 12, 13, 14, 15, 16, 37]
-const GROUP_7_DROPS: Array[int] = [0, 4, 6]
+const CASH_ITEM_DROPS: Array[int] = [0, 4, 6]
 
 ## 采集节奏与次数上限（对齐原生 `Field_Hero_procCurr` 的 active_state）：
 ## 一次采集播两遍英雄动作（第一遍计数 0，结束回调重播时计数变 1），
@@ -178,11 +178,11 @@ static func gather_drop(kind: int, roll: Callable) -> GatherDrop:
 		if kind == Kind.TREE:
 			candidates = TREE_DROPS
 	elif group_roll > 96:
-		group = ItemKind.Kind.GROUP_7
-		candidates = GROUP_7_DROPS
+		group = ItemKind.Kind.CASH_ITEM
+		candidates = CASH_ITEM_DROPS
 	var index: int = candidates[int(roll.call(candidates.size()))]
 	var quantity: int = 1
-	if group != ItemKind.Kind.GROUP_7:
+	if group != ItemKind.Kind.CASH_ITEM:
 		var limit: int = 4
 		if kind == Kind.TREE:
 			limit = 2

@@ -171,7 +171,7 @@ func _init(provider: Object, state: Dictionary, battle_driver: Script,
 			progress[key] = []
 	# 旧版错误地把已购买的绿色补充剂放入背包；读取时迁为原版入手即生效。
 	for key: Variant in progress.inventory.keys():
-		if str(key).is_valid_int() and int(key) == ItemKind.id_of(ItemKind.Kind.GROUP_7,
+		if str(key).is_valid_int() and int(key) == ItemKind.id_of(ItemKind.Kind.CASH_ITEM,
 				ItemEffect.AUTO_EXPERIENCE_INDEX):
 			progress.parameter[AUTO_EXPERIENCE_BONUS_KEY] = true
 			progress.inventory.erase(key)

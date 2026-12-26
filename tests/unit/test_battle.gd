@@ -1008,7 +1008,7 @@ func test_legacy_suite() -> void:
 	# 经验 +20% 窗口（`Ball_stdUse:1060-1070` 的第 7 组第 18 号）：第一次开窗 1 小时并扣道具，
 	# 窗口还在时再用返回 36 且不重置；行上的 `parameter` 是存档参数表的同一份引用。
 	var window := {StoryRuntime.EXP_BONUS_KEY: 0}
-	var bonus_item := {"id": ItemKind.id_of(ItemKind.Kind.GROUP_7, ItemEffect.EXP_BONUS_INDEX),
+	var bonus_item := {"id": ItemKind.id_of(ItemKind.Kind.CASH_ITEM, ItemEffect.EXP_BONUS_INDEX),
 		"detail_slots": [], "parameter": window}
 	var opened: Dictionary = ItemEffect.apply(items.balls[4].duplicate(true), bonus_item)
 	var reopened: Dictionary = ItemEffect.apply(items.balls[4].duplicate(true), bonus_item)

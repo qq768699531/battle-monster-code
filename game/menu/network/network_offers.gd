@@ -37,7 +37,7 @@ static func buy_network_offer(progress: Dictionary, offer: Dictionary) -> Dictio
 	if item_id <= 0 or count <= 0:
 		push_error("NET 商品数据无效：%s" % offer)
 		return {}
-	if item_id == ItemKind.id_of(ItemKind.Kind.GROUP_7, ItemEffect.AUTO_EXPERIENCE_INDEX) and \
+	if item_id == ItemKind.id_of(ItemKind.Kind.CASH_ITEM, ItemEffect.AUTO_EXPERIENCE_INDEX) and \
 			progress.get("parameter", {}).get(Story.AUTO_EXPERIENCE_BONUS_KEY, false) == true:
 		return {"ok": false, "error": "不能再购买了"}
 	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()

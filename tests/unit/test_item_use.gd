@@ -138,10 +138,10 @@ func test_discard_items_can_be_reopened_after_cancel_and_confirmation() -> void:
 
 ## `Menu_Item_SetMenuList@0x4A49C`：第 7 组 9–18 的第二层状态号是 5（直用），其余是 9（选精灵）。
 func test_capacity_item_expands_monster_capacity() -> void:
-	assert_true(Menu.item_actions(_item(ItemKind.Kind.GROUP_7, 8)).has(Menu.ITEM_ACTION_USE),
+	assert_true(Menu.item_actions(_item(ItemKind.Kind.CASH_ITEM, 8)).has(Menu.ITEM_ACTION_USE),
 		"精灵包菜单有使用选项")
 	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
-	var item_id := ItemKind.id_of(ItemKind.Kind.GROUP_7, 8)
+	var item_id := ItemKind.id_of(ItemKind.Kind.CASH_ITEM, 8)
 	var live := {"inventory": {str(item_id): 1}, "monsters": [], "monsterCapacity": 24,
 		"itemCapacity": [99, 99, 99, 99, 99, 99], "parameter": {"moneyBalance": 0},
 		"quests": {"slots": []}}
@@ -245,14 +245,14 @@ func test_partial_discard_exits_and_blocks_grid_during_close() -> void:
 
 
 func test_needs_target_follows_the_native_menu_list() -> void:
-	assert_false(ItemEffect.needs_target(_item(ItemKind.Kind.GROUP_7, 9)), "随机球直用")
-	assert_false(ItemEffect.needs_target(_item(ItemKind.Kind.GROUP_7, 13)), "随机书直用")
-	assert_false(ItemEffect.needs_target(_item(ItemKind.Kind.GROUP_7, 18)), "经验加成直用")
-	assert_true(ItemEffect.needs_target(_item(ItemKind.Kind.GROUP_7, 3)), "脑力上限要选精灵")
-	assert_true(ItemEffect.needs_target(_item(ItemKind.Kind.GROUP_7, 21)), "清被动要选精灵")
+	assert_false(ItemEffect.needs_target(_item(ItemKind.Kind.CASH_ITEM, 9)), "随机球直用")
+	assert_false(ItemEffect.needs_target(_item(ItemKind.Kind.CASH_ITEM, 13)), "随机书直用")
+	assert_false(ItemEffect.needs_target(_item(ItemKind.Kind.CASH_ITEM, 18)), "经验加成直用")
+	assert_true(ItemEffect.needs_target(_item(ItemKind.Kind.CASH_ITEM, 3)), "脑力上限要选精灵")
+	assert_true(ItemEffect.needs_target(_item(ItemKind.Kind.CASH_ITEM, 21)), "清被动要选精灵")
 	assert_true(ItemEffect.needs_target(_item(ItemKind.Kind.CONSUMABLE, 1)), "第 1 组都要选精灵")
-	assert_false(ItemEffect.needs_target(_item(ItemKind.Kind.GROUP_7, 24)), "橙色直接使用")
-	assert_true(ItemEffect.needs_target(_item(ItemKind.Kind.GROUP_7, 25)), "紫色选择精灵")
+	assert_false(ItemEffect.needs_target(_item(ItemKind.Kind.CASH_ITEM, 24)), "橙色直接使用")
+	assert_true(ItemEffect.needs_target(_item(ItemKind.Kind.CASH_ITEM, 25)), "紫色选择精灵")
 
 
 func test_level_supplements_catalog_and_replay() -> void:
@@ -325,9 +325,9 @@ func test_growth_supplements_catalog_effects_and_replay() -> void:
 	for id in [7026, 7027, 7028]:
 		var item: ItemDefinition = catalog.item(id)
 		assert_not_null(item)
-		assert_true(ItemEffect.supports(_item(ItemKind.Kind.GROUP_7, id - 7000)))
-		assert_eq(ItemEffect.needs_target(_item(ItemKind.Kind.GROUP_7, id - 7000)), id == 7027)
-		assert_eq(ItemEffect.apply({}, _item(ItemKind.Kind.GROUP_7, id - 7000)).error,
+		assert_true(ItemEffect.supports(_item(ItemKind.Kind.CASH_ITEM, id - 7000)))
+		assert_eq(ItemEffect.needs_target(_item(ItemKind.Kind.CASH_ITEM, id - 7000)), id == 7027)
+		assert_eq(ItemEffect.apply({}, _item(ItemKind.Kind.CASH_ITEM, id - 7000)).error,
 			ItemEffect.item_text("menu_only"), "战斗中不可使用")
 		assert_eq(AssetCatalog.text_message("common/item_basic.dat", item.name_record), names[id - 7026])
 		assert_false(Menu.native_item_explanation(ItemInventoryRules.item_row(item), Callable()).is_empty())
@@ -800,17 +800,17 @@ func test_supplement_text_uses_active_translation() -> void:
 	translation.add_message("game/item:hero_level_max", "Hero level maximum")
 	TranslationServer.add_translation(translation)
 	TranslationServer.set_locale("en")
-	assert_eq(Menu.native_item_explanation(_item(ItemKind.Kind.GROUP_7, 17),
+	assert_eq(Menu.native_item_explanation(_item(ItemKind.Kind.CASH_ITEM, 17),
 		func(_id: int) -> String: return "Automatic 100%% experience"),
 		"Automatic 100% experience", "绿色说明使用原版记录并还原百分号")
-	assert_eq(Menu.native_item_explanation(_item(ItemKind.Kind.GROUP_7, 24), Callable()),
+	assert_eq(Menu.native_item_explanation(_item(ItemKind.Kind.CASH_ITEM, 24), Callable()),
 		"Hero experience", "橙色说明使用当前语言")
-	assert_eq(Menu.native_item_explanation(_item(ItemKind.Kind.GROUP_7, 25), Callable()),
+	assert_eq(Menu.native_item_explanation(_item(ItemKind.Kind.CASH_ITEM, 25), Callable()),
 		"Monster experience", "紫色说明使用当前语言")
 	for entry in [[26, "Rank"], [27, "Enhancement"], [28, "Mastery"]]:
-		assert_eq(Menu.native_item_explanation(_item(ItemKind.Kind.GROUP_7, entry[0]), Callable()),
+		assert_eq(Menu.native_item_explanation(_item(ItemKind.Kind.CASH_ITEM, entry[0]), Callable()),
 			entry[1], "新道具说明使用当前语言")
-	assert_eq(ItemEffect.apply({}, _item(ItemKind.Kind.GROUP_7, 24)).error,
+	assert_eq(ItemEffect.apply({}, _item(ItemKind.Kind.CASH_ITEM, 24)).error,
 		"Menu only", "使用错误使用当前语言")
 	var progress: Dictionary = Story.initial_progress(0, 2)
 	progress.parameter.level = 99
@@ -883,7 +883,7 @@ func test_supplement_icon_highlights_match_their_colors() -> void:
 ## 无目标直用：`Ball_stdUse:123-127` 的守卫只在传了目标时才查「对象倒下」。
 ## 第 7 组 17：有目标且 hp=0 → TARGET_DOWN；没目标则开启永久加成。
 func test_direct_use_skips_the_target_down_guard() -> void:
-	var item := _item(ItemKind.Kind.GROUP_7, 17)
+	var item := _item(ItemKind.Kind.CASH_ITEM, 17)
 	item["parameter"] = {}
 	var targeted: Dictionary = ItemEffect.apply({"hp": 0}, item)
 	assert_eq(int(targeted.get("code", -1)), ItemEffect.Code.TARGET_DOWN,
@@ -893,7 +893,7 @@ func test_direct_use_skips_the_target_down_guard() -> void:
 		"不传目标就不查倒下")
 	assert_true(bool(direct.get("consumed", false)), "直接使用会消耗一件")
 	# 第 7 组 18（经验加成）也是直用：没有精灵也要能生效并扣掉一件。
-	var bonus := _item(ItemKind.Kind.GROUP_7, 18)
+	var bonus := _item(ItemKind.Kind.CASH_ITEM, 18)
 	bonus["parameter"] = {"moneyBalance": 0}
 	var used: Dictionary = ItemEffect.apply({}, bonus)
 	assert_true(bool(used.get("ok", false)) and bool(used.get("consumed", false)),
@@ -902,7 +902,7 @@ func test_direct_use_skips_the_target_down_guard() -> void:
 func test_direct_use_updates_shared_progress() -> void:
 	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
 	for index in [9, 13]:
-		var item_id: int = ItemKind.id_of(ItemKind.Kind.GROUP_7, index)
+		var item_id: int = ItemKind.id_of(ItemKind.Kind.CASH_ITEM, index)
 		var live := {"inventory": {str(item_id): 1}, "monsters": [], "monsterCapacity": 24,
 			"itemCapacity": [99, 99, 99, 99, 99, 99], "parameter": {"moneyBalance": 0},
 			"quests": QuestLog.empty_dict()}
@@ -922,7 +922,7 @@ class FakeStack extends Control:
 ## `progress`，否则只有栈消息、背包里没有精灵（NET 买的随机球走同一条直用分支）。
 func test_random_ball_adds_a_monster_to_the_live_progress() -> void:
 	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
-	var item_id := ItemKind.id_of(ItemKind.Kind.GROUP_7, 9)
+	var item_id := ItemKind.id_of(ItemKind.Kind.CASH_ITEM, 9)
 	var progress: Dictionary = Story.initial_progress(0, 2)
 	progress["inventory"] = {str(item_id): 1}
 	var before: int = progress["monsters"].size()
@@ -977,7 +977,7 @@ func test_random_books_push_the_obtained_book_message() -> void:
 	var stack := FakeStack.new()
 	add_child_autofree(stack)
 	for index in [13, 14]:
-		var item_id := ItemKind.id_of(ItemKind.Kind.GROUP_7, index)
+		var item_id := ItemKind.id_of(ItemKind.Kind.CASH_ITEM, index)
 		var progress: Dictionary = Story.initial_progress(0, 2)
 		progress["inventory"] = {str(item_id): 1}
 		menu.bind(menu_fixture_story(progress), catalog, null)
@@ -1065,8 +1065,8 @@ func test_expert_seal_requests_mastery_page() -> void:
 ## 精灵包扩容后继续用随机球拿第 21 只，上限使用存档里的运行时值。
 func test_expanded_capacity_accepts_the_twenty_first_monster() -> void:
 	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
-	var bag_id := ItemKind.id_of(ItemKind.Kind.GROUP_7, 8)
-	var ball_id := ItemKind.id_of(ItemKind.Kind.GROUP_7, 9)
+	var bag_id := ItemKind.id_of(ItemKind.Kind.CASH_ITEM, 8)
+	var ball_id := ItemKind.id_of(ItemKind.Kind.CASH_ITEM, 9)
 	var live: Dictionary = Story.initial_progress(0)
 	live["monsterCapacity"] = SaveData.INITIAL_MONSTER_CAPACITY
 	live["monsters"] = []
