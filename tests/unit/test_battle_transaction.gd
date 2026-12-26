@@ -78,6 +78,14 @@ class FixtureTransitionEntry extends Entry:
 		pass
 
 
+class LocalBattleEntry extends FixtureTransitionEntry:
+	func _report_battle_result(_slot: int) -> void:
+		pass
+
+	func _present_state(_paint: Dictionary) -> void:
+		pass
+
+
 func _bind_account(entry: Node, store: FixtureStore, client: FixtureClient) -> void:
 	store.progress["networkId"] = "01123456789"
 	entry._service_slot = 0
@@ -334,11 +342,16 @@ func test_network_battle_uses_shared_transition_before_opening_view() -> void:
 			"status": "active", "own_team": [member], "team": [member]}}
 	store.progress = Transactions.activate(prepared.progress, 201, receipt).progress
 	var entry: Node2D = MainScene.instantiate()
-	entry.set_script(FixtureTransitionEntry)
+	entry.set_script(LocalBattleEntry)
 	add_child_autofree(entry)
+	AudioManager.activate(entry)
+	AudioManager.apply_settings(entry, {"volume": 2, "sound_mode": AudioManager.SoundMode.ALL})
+	assert_true(AudioManager.play_music(entry, 101))
 	entry._save_store = store
 	entry._runtime = Prime.new()
 	entry._runtime.scene = Prime.NETWORK
+	assert_true(entry._prime_view.configure(AssetCatalog))
+	entry._runtime.set_notice(Prime.NETWORK, entry._prime_view.notice_resource(Prime.NETWORK))
 	BigScenes.bind_menu([entry._prime_view])
 	for round_index in 2:
 		entry._runtime.network_request_pending = true
@@ -354,16 +367,18 @@ func test_network_battle_uses_shared_transition_before_opening_view() -> void:
 		transition.start(Image.create(400, 240, false, Image.FORMAT_RGBA8), Vector2(200, 120))
 		transition.timeline.advance(0.749)
 		assert_null(entry._battle_session.battle_view)
+		assert_eq(AudioManager.music_id, 101)
 		transition.timeline.advance(0.002)
+		assert_eq(AudioManager.music_id, 109)
 		assert_not_null(entry._battle_session.battle_view, "准备动画结束时交接战斗")
 		assert_eq(BigScenes.current, BigScenes.Scene.BATTLE)
 		assert_eq(entry._battle_transition, transition, "战斗打开后继续播放淡出")
 		transition.timeline.advance(0.251)
 		assert_null(entry._battle_transition)
-		entry._battle_session.queue_free()
-		entry._battle_session = null
+		entry._battle_session.finished.emit("won", "")
 		# 等本场退出树并恢复全局提示位置，再建立下一场。
 		await get_tree().process_frame
+		assert_eq(AudioManager.music_id, 101, "回到联网外壳恢复标题曲")
 		assert_eq(Messages.message_position, previous_position)
 	BigScenes.bind_menu([])
 	BigScenes.enter_menu()

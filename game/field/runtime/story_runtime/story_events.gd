@@ -264,6 +264,9 @@ func pump() -> void:
 			# 这个标志只服务于一次触发器 7／8 的判定，不能留到后面的事件。
 			_story._battle_returned = false
 			_story.progress["cursor"] += 1
+			# 步号从 0 进入执行态后，保留的事件曲重新生效，后续同号 MUSIC 不会再次写入。
+			if int(_story.progress[MUSIC_TRACK_KEY]) > 0:
+				_story._refresh_music()
 		else:
 			var event_id: int = _story.progress["eventId"]
 			var cursor: int = _story.progress["cursor"]

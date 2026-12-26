@@ -27,6 +27,41 @@ func test_active_owner_releases_audio_on_exit() -> void:
 		"active scene destruction stops and releases all loaded audio")
 
 
+func test_bgm_changes_replace_playback_but_repeated_requests_keep_it() -> void:
+	var owner := _activate_audio_owner(AudioManager)
+	var music: AudioStreamPlayer = AudioManager.find_child("Music", false, false)
+	for track in [101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114]:
+		assert_true(AudioManager.play_music(owner, track))
+		assert_true(music.playing)
+		assert_same(music.stream, AssetCatalog.load_audio(track))
+		var playback := music.get_stream_playback()
+		assert_not_null(playback)
+		assert_true(AudioManager.play_music(owner, track))
+		assert_same(music.get_stream_playback(), playback, "同一曲号不从头重播")
+	AudioManager.stop_all(owner)
+
+
+func test_muted_switches_resume_only_latest_music_and_ignore_previous_owner() -> void:
+	var owner := _activate_audio_owner(AudioManager)
+	var music: AudioStreamPlayer = AudioManager.find_child("Music", false, false)
+	assert_true(AudioManager.play_music(owner, 110))
+	for settings in [{"volume": 0, "sound_mode": Audio.SoundMode.ALL},
+			{"volume": 2, "sound_mode": Audio.SoundMode.EFFECTS_ONLY}]:
+		assert_true(AudioManager.apply_settings(owner, settings))
+		assert_true(AudioManager.play_music(owner, 111))
+		assert_true(AudioManager.play_music(owner, 109))
+		assert_false(music.playing)
+		assert_true(AudioManager.apply_settings(owner, {"volume": 2, "sound_mode": Audio.SoundMode.ALL}))
+		assert_true(music.playing)
+		assert_same(music.stream, AssetCatalog.load_audio(109))
+	var next := _activate_audio_owner(AudioManager)
+	assert_true(AudioManager.play_music(next, 101))
+	assert_false(AudioManager.play_music(owner, 110))
+	assert_push_warning("Ignoring audio request from inactive scene")
+	assert_same(music.stream, AssetCatalog.load_audio(101))
+	AudioManager.stop_all(next)
+
+
 func test_exclusive_effect_respects_sound_mode() -> void:
 	var audio: Node = get_tree().root.get_node("AudioManager")
 	var music: AudioStreamPlayer = audio.get_node("Music")

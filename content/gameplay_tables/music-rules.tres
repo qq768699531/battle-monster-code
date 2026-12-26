@@ -16,5 +16,6 @@ tracks_by_map_group = Dictionary[int, int]({
 })
 airship_map_group = 6
 airship_track = 110
+interaction_track = 111
 battle_track = 108
 guild_battle_track = 109

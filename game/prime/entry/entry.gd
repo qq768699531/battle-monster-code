@@ -1391,7 +1391,7 @@ func _network_battle_ready() -> void:
 	_runtime._clear_input()
 	BigScenes.enter_battle(_battle_session.battle_view)
 	_audio.stop_all(self)
-	_audio.play_music(self, _battle_session.story.battle_music_id(false))
+	_audio.play_music(self, _battle_session.story.battle_music_id())
 
 
 func _network_battle_transition_finished() -> void:
@@ -1414,6 +1414,8 @@ func _close_network_battle(_result: String, error: String, slot: int) -> void:
 	_battle_session.queue_free()
 	_battle_session = null
 	BigScenes.enter_menu()
+	# GameCanvas_mdaPlay:100–101，战斗返回联网外壳（状态 27）即恢复 101。
+	_audio.play_music(self, TITLE_MUSIC)
 	_runtime.window_state = 1
 	_runtime._clear_input()
 	if not error.is_empty():

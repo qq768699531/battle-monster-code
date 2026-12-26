@@ -22,6 +22,7 @@ signal island_box_requested(map_id: int, tile: Vector2i, interior: bool)
 signal island_progress_requested(map_id: int)
 
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
+const MusicContext = Story.StoryMusic.Context
 const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
 const BagFullIndicator = preload(
 	"res://game/inventory/bag_full_indicator/bag_full_indicator.gd")
@@ -146,6 +147,10 @@ enum ServicePage {
 ## 当前在用的服务页（`ServicePage.NONE` = 地图本身）。
 var service_page := ServicePage.NONE
 var _service_direction_pad_enabled := true
+## 剧情给出的曲号与野外实际请求的曲号可能不同，例如飞艇交互期间。
+var _field_track := 0
+var _music_context := MusicContext.MAP
+var _requested_track := 0
 ## 野外是不是当前输入层：开 Prime 页时 `set_focused(false)` 暂停输入与剧情，页面收起恢复。
 ## 和窗口焦点无关——切窗只调 `release_input()` 松开按住的输入，野外照常推进。
 var focused := true
@@ -501,6 +506,9 @@ func start_slot(store: RefCounted, slot: int, resources: Object, assets: Node,
 	# 在切回 GameCanvas 前就写好了 `MapData.map_id` 与 `hero_tile`，不是「先读档再传送」）。
 	_visiting_island = start.has("island_id")
 	_ordinary_dialogue_count = 0
+	_field_track = 0
+	_music_context = MusicContext.MAP
+	_requested_track = 0
 	if _visiting_island:
 		Story.apply_island_visit(loaded.progress, start, assets.load_gameplay_catalog().items)
 	if not start.is_empty():
@@ -1011,6 +1019,7 @@ func _update_world_material() -> void:
 
 func _drain_effects() -> bool:
 	_sync_story_npc_prompt()
+	var music_changed := false
 	for effect: Dictionary in story.take_effects():
 		if false:
 			break
@@ -1125,12 +1134,14 @@ func _drain_effects() -> bool:
 				_back_to_title()
 				return false
 			"music":
-				music_requested.emit(int(effect.track))
+				_field_track = int(effect.track)
+				music_changed = true
 			"changed":
 				pass
 			_:
 				push_error("原场景效果尚未接通：%s" % effect.kind)
 	_map_name_source = MapNameView.Source.STORY
+	_sync_field_music(music_changed)
 	return true
 
 
@@ -2981,10 +2992,11 @@ func _start_guild_challenge(constructors: Array) -> void:
 	if not bool(built.get("ok", false)):
 		push_error("公会战无法开始：%s" % built.error)
 		return
-	close_service_page()
 	story.combat = built.battle
 	guild_battle_kind = GuildBattle.KIND_CHALLENGE
+	# 先进入战斗准备再释放公会页，关窗刷新不能把管理曲切回飞艇行走曲。
 	_begin_battle_transition(-2)
+	close_service_page()
 
 
 ## 原生交互码 1 → 6 → 9：`Field_Guild_Info_Detail_*/0x3FFFC/0x3B61C/0x3E9B0`，
@@ -3818,8 +3830,9 @@ func _capture_battle_transition() -> void:
 
 func _create_battle_view(id: int) -> void:
 	_battle_id = id
-	# 战斗画布一开就换战斗曲（`GameCanvas_mdaPlay:84-92`）：普通战 108、公会战 109。
-	music_requested.emit(story.battle_music_id(guild_battle_kind != 0))
+	# 战斗画布一开就换曲。回图时即使地图不变也要恢复野外曲。
+	_requested_track = 0
+	_resume_battle_music()
 	# 敌方 3 只在开战前补进预读队列并一次读完；队内 3 只已由 `start_slot` 排过。
 	# `battle_view.start()` 的 `_load_action` 对没读过的物种要同步 `load()` ANI 场景
 	# （冷缓存 12～15 ms／只，见 `wiki\battle\battle-performance-notes.md`）。
@@ -3874,7 +3887,7 @@ func _create_battle_view(id: int) -> void:
 
 ## GameCanvas_mdaPlay 在 CAPTURE_ACTION 切回 POSITION 后重新选择本场战斗曲。
 func _resume_battle_music() -> void:
-	music_requested.emit(story.battle_music_id(guild_battle_kind != 0))
+	music_requested.emit(story.battle_music_id())
 
 
 func _battle_capture_monster(record: Dictionary) -> MonsterAcquisition.Outcome:
@@ -3966,8 +3979,6 @@ func _finish_story_battle(outcome: Dictionary) -> void:
 		return
 	# `game-over`（原事件战败北：`Game_out()`）已经把 `story.combat` 置空并回了标题，没有场景可刷。
 	if story.combat != null:
-		# 回野外画布（原生 GameCanvas 状态 1）：战斗曲换回事件曲或本图默认曲。
-		music_requested.emit(story.current_music_id())
 		_refresh()
 	if island_victory:
 		island_progress_requested.emit(island_map)
@@ -4055,8 +4066,6 @@ func _return_from_wild_battle() -> void:
 	_battle_id = -1
 	_restore_field_pause()
 	_clear_walk_input()
-	# 回图时的曲目：事件曲还在播就恢复它，否则回本图默认曲（`GameCanvas_mdaPlay:110`）。
-	music_requested.emit(story.current_music_id())
 	_refresh()
 
 
@@ -4220,9 +4229,28 @@ func press(key: int) -> void:
 	_refresh()
 
 
+## 同一批事件可能先清除事件曲，再打开对话。完成交接后再选曲，避免中途闪回行走曲。
+func _sync_field_music(music_changed := false) -> void:
+	if _field_track == 0 or not _encounter.is_empty() or battle_view != null:
+		return
+	var context := MusicContext.MAP
+	if service_page in [ServicePage.MONSTER_MENU, ServicePage.MONSTER_MIX, ServicePage.MONSTER_ENCHANT]:
+		context = MusicContext.MONSTER_OFFICE
+	elif not dialogue.is_empty() or service_open():
+		context = MusicContext.INTERACTION
+	if not music_changed and _music_context == context and _requested_track > 0:
+		return
+	_music_context = context
+	var track := _field_track if context == MusicContext.MAP else story.current_music_id(context)
+	if track > 0 and track != _requested_track:
+		_requested_track = track
+		music_requested.emit(track)
+
+
 ## 把模型状态同步到视图；只在真正需要时重建，不改动编辑器里的固定布局。
 func _refresh() -> void:
 	_sync_story_npc_prompt()
+	_sync_field_music()
 	if _chat_view == null:
 		return
 	# 头顶与小地图的任务图标都读 actor 上的 `quest_status`（原生 `Qst_icoSET` 在任务页确认、

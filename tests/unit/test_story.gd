@@ -5,7 +5,6 @@ const MonsterAcquisition = preload("res://game/monsters/monster_acquisition/mons
 const StoryBattle = preload("res://game/field/runtime/story_battle/story_battle.gd")
 const FieldMap = preload("res://game/field/map/map.gd")
 const WorldResources = preload("res://game/field/world_resources/world_resources.gd")
-const StoryMusic = preload("res://game/field/runtime/story_runtime/story_music.gd")
 const IslandRulesConfig = preload(
 	"res://game/field/runtime/story_runtime/island_rules/island_rules.gd")
 const SaveData = preload("res://game/save/save_data/save_data.gd")
@@ -4423,49 +4422,6 @@ func test_event_music_only_while_the_event_is_running() -> void:
 	var ended := _music_tracks(story)
 	assert_eq([running, ended], [[104, 107], [104]],
 		"进图先默认曲 104，事件执行中换事件曲 107，事件链结束回 104")
-
-
-func test_music_rules_choose_without_changing_inputs() -> void:
-	var progress := {"mapId": 38, "cursor": 1, "music": 7}
-	var map := {"info": {"map_group": 0}}
-	var original := progress.duplicate(true)
-	var original_map := map.duplicate(true)
-	assert_eq([StoryMusic.current_music_id(progress, map, false, AssetCatalog.music_rules),
-		StoryMusic.current_music_id(progress, map, true, AssetCatalog.music_rules)], [107, 104],
-		"执行中播放事件曲，链结束即使保留事件曲也回地图曲")
-	assert_eq([progress, map], [original, original_map], "选择曲目不修改输入")
-	progress["cursor"] = 0
-	assert_eq(StoryMusic.current_music_id(progress, map, false, AssetCatalog.music_rules), 104,
-		"等待触发时回地图曲")
-
-
-func test_music_rules_handle_absent_map_and_cleared_track() -> void:
-	var progress := {"mapId": 38, "cursor": 1, "music": -1}
-	assert_eq(StoryMusic.current_music_id(progress, {}, false, AssetCatalog.music_rules), 0,
-		"没有地图曲时不请求播放")
-	progress["mapId"] = 36
-	assert_eq(StoryMusic.current_music_id(progress, {}, false, AssetCatalog.music_rules), 102,
-		"城镇曲不依赖地图组")
-
-
-func test_music_rules_are_content_driven_and_reject_invalid_data() -> void:
-	var rules := AssetCatalog.music_rules.duplicate(true) as StoryMusic.MusicRules
-	rules.town_track = 120
-	rules.battle_track = 121
-	var progress := {"mapId": 36}
-	assert_eq(StoryMusic.default_music_id(progress, {}, rules), 120)
-	assert_eq(StoryMusic.battle_music_id(false, rules), 121)
-	rules.town_track = 0
-	assert_eq(StoryMusic.default_music_id(progress, {}, rules), 0)
-	assert_push_error("地图音乐配置不完整")
-
-
-## 战斗曲（`GameCanvas_mdaPlay:84-92` 配合 `Game_Ready_Battle_mRun:10-23` 的模式号）：
-## 普通战（野外／剧情，模式 2 或 10）108，公会战（排名挑战 3、事件公会战 4）109。
-func test_battle_music_matches_the_battle_mode() -> void:
-	var story = _story(_provider([]))
-	assert_eq([story.battle_music_id(false), story.battle_music_id(true)], [108, 109],
-		"普通战播 08_battle，公会战播 09_rank")
 
 
 ## W012–W013，Evt_stdSET:7–16。

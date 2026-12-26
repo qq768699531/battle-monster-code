@@ -494,21 +494,26 @@ func consume_items(items: Dictionary[int, int]) -> bool:
 	return _inventory.consume_items(items)
 
 
-func current_music_id() -> int:
+func current_music_id(context := StoryMusic.Context.MAP) -> int:
 	if _provider == null or not _provider.has_method("load_music_rules"):
 		push_error("资源接口缺少 load_music_rules")
 		return 0
-	return StoryMusic.current_music_id(progress, map, _step_index_idle, _provider.load_music_rules())
+	return StoryMusic.current_music_id(progress, map, _step_index_idle,
+		_provider.load_music_rules(), context)
 
 
-func battle_music_id(guild_battle: bool) -> int:
+func battle_music_id() -> int:
+	# 联网对局只借用存档组队，不执行存档里的地图事件。
+	var event_track := StoryMusic.event_music_id(progress, not _initialized or _step_index_idle)
+	if event_track > 0:
+		return event_track
 	if _provider == null or not _provider.has_method("load_music_rules"):
 		push_error("资源接口缺少 load_music_rules")
 		return 0
-	return StoryMusic.battle_music_id(guild_battle, _provider.load_music_rules())
+	return StoryMusic.battle_music_id(combat.kind, _provider.load_music_rules())
 
 
-## 宿主负责发出音乐效果；规则只返回曲号。音频层负责相同曲号的去重。
+## 剧情只请求当前事件或地图曲。对话和服务页的交接由野外场景统一处理。
 func _refresh_music() -> void:
 	var id := current_music_id()
 	if id > 0:
