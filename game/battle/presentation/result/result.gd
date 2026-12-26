@@ -44,6 +44,8 @@ const HERO_IDENTITY := "hero/h_b_01"
 ## 原生 `Object_drawBASIC(rectangle_outa.x + 18, rectangle_outa.y + 67, …, 11, …)`：
 ## 减去格子左上角（窗口 x + 12、y + 26）后相对剪裁框的锚点 = (6, 41)。
 const HERO_ICON_OFFSET := Vector2(6, 41)
+## Battle_Win_Draw 阵亡分支在 22×22 裁切区内取 x + 11、y + (55 − 26)。
+const GRAVE_ICON_OFFSET := Vector2(11, 29)
 const HIGHLIGHT := Color("#fccf45")
 
 var settlement: RefCounted
@@ -340,6 +342,11 @@ func _apply(label: Control, parts: Array) -> void:
 ## 就是这一档（`convert_ani.py` 用 direction 0），所以 `present(..., 0)` 不加额外翻转，
 ## 锚点也按原生原值直接摆在剪裁框里。
 func _place_icon(icon: Node2D, data: Dictionary) -> void:
+	# 使用结算时的存活记录，战后回复体力不改变本次结算的头像。
+	if data.kind == "member" and not data.get("survived", true):
+		icon.position = GRAVE_ICON_OFFSET
+		icon.visible = icon.present("special/battle_grave", 0, 0, false)
+		return
 	var identity := HERO_IDENTITY
 	var anchor := HERO_ICON_OFFSET
 	if data.kind == "member":

@@ -69,6 +69,23 @@ func test_experience_preview_interpolates_without_changing_settlement() -> void:
 	assert_eq(ResultPage._experience_ratio(row, 0, 0.5), 0.0, "满级后不预览经验增长")
 
 
+func test_fallen_member_keeps_grave_and_existing_experience_in_result() -> void:
+	var page: Control = ResultScene.instantiate()
+	add_child_autofree(page)
+	page._presentation = StubPresentation.new()
+	var row := RewardProgress.make_row("member", 0, 13, 0, 1, 17)
+	row.survived = false
+	var icon: Node2D = page._rows[1].find_child("Monster", true, false)
+	page._place_icon(icon, row)
+	assert_true(icon.visible)
+	assert_eq(icon.playback_state().identity, "special/battle_grave")
+	assert_eq(icon.position, Vector2(11, 29))
+	assert_almost_eq(ResultPage._experience_ratio(row, 10, 0.5), 17.0 / 65.0, 0.0001)
+	row.survived = true
+	page._place_icon(icon, row)
+	assert_ne(icon.playback_state().identity, "special/battle_grave")
+
+
 func test_result_avatar_frames_reuse_pixel_border_and_keep_the_clip() -> void:
 	var page: Control = ResultScene.instantiate()
 	add_child_autofree(page)
@@ -238,6 +255,9 @@ class InvalidCaptureBattle extends RefCounted:
 
 
 class StubCatalog:
+	func monster(id: int) -> MonsterDefinition:
+		return AssetCatalog.load_gameplay_catalog().monster(id)
+
 	func item(_id: int) -> ItemDefinition:
 		return null
 
