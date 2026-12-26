@@ -1,4 +1,5 @@
 shader_type canvas_item;
+render_mode unshaded;
 
 #include "res://engine/anim/monster_animation/pixel_sampling.gdshaderinc"
 

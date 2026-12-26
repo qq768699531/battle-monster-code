@@ -9,6 +9,7 @@ extends "res://tests/unit/gut_case.gd"
 
 const FIELD_SCENE := "res://game/battle/field/field.tscn"
 const MonsterScene = preload("res://engine/anim/monster_animation/monster_animation.tscn")
+const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
 const BattleScene = preload("res://game/battle/combat/battle.tscn")
 const MonsterAcquisition = preload("res://game/monsters/monster_acquisition/monster_acquisition.gd")
@@ -317,9 +318,10 @@ func test_frozen_enemy_between_graves_remains_visible_when_targeted() -> void:
 	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
 	var balls: Array = []
 	var poses: Array[Dictionary] = []
+	var species := [86, 86, 86, 129, 19, 87]
 	for slot in 6:
 		var ball := Battle.make_ball(catalog,
-			[86, 100, -1, 0, 0, 0, 0, 0, -1, -1], 4)
+			[species[slot], 100, -1, 0, 0, int(slot >= 3), 0, 0, -1, -1], 4)
 		if slot < 3:
 			ball.hp = 72 if slot == 1 else 0
 		else:
@@ -328,37 +330,59 @@ func test_frozen_enemy_between_graves_remains_visible_when_targeted() -> void:
 		balls.append(ball)
 		poses.append({"action": AniAction.Clip.IDLE})
 	var auxiliary: Array[Dictionary] = []
+	var battle := Battle.new(balls.slice(0, 3), balls.slice(3), func(_limit: int) -> int: return 0)
 	field.present(balls, poses, auxiliary, -1, "action", 3, 1)
-	await get_tree().process_frame
-	poses[1] = {"action": AniAction.Clip.DAMAGED, "revision": 1, "looped": false}
-	field.present(balls, poses, auxiliary, 3, "action", 3, 1)
-	await get_tree().process_frame
-	balls[1].statuses[2] = {"stacks": 1, "remaining": 3}
-	poses[1].revision = 2
-	field.present(balls, poses, auxiliary, 3, "action", 3, 1)
+	# 德古拉先变蛙，女娲再冰冻。按实际技能命中表结算，保留两个状态。
+	for slot in [3, 4]:
+		battle.actor = slot
+		var identity := MonsterAnimation.battle_identity_for(species[slot], true)
+		var result := battle.act("skill", 1, {species[slot]: MonsterAnimation.frame_counts(identity)})
+		assert_true(result.ok, str(result.get("error", "")))
+		field.present(balls, poses, auxiliary, slot, "action", slot, 1)
+		await wait_seconds(0.5)
+	field.present(balls, poses, auxiliary, -1, "target", 4, 1, [1], [], 6.0)
 	var enemy: Control = field._actors[1]
-	var ice: Node2D = enemy.status_icons.get_child(0)
-	ice.set_manual(true)
-	ice.advance(10.0)
-	poses[1] = {"action": AniAction.Clip.IDLE}
+	var frozen: Dictionary = enemy.battle_pose.monster.playback_state()
+	assert_eq([frozen.identity, frozen.action, frozen.time],
+		["special/monster_transform", AniAction.Clip.DAMAGED, 0.0], "冰冻定格的是青蛙替身")
+	var ice: Node2D = enemy.status_icons.get_child(-1)
+	assert_eq(ice.playback_state().action, 4, "原版冰晶入场后循环")
+	for slot in [0, 2, 3, 4, 5]:
+		_assert_slot_drawn(viewport, field, slot)
+	# 原版冰晶会遮住小青蛙，单独检查被遮挡的受击帧。
+	enemy.status_icons.hide()
+	_assert_slot_drawn(viewport, field, 1)
+	enemy.status_icons.show()
+	balls[1].statuses.erase(26)
 	field.present(balls, poses, auxiliary, -1, "target", 4, 1, [1], [], 6.0)
-	enemy.battle_pose.set_shadow_visible(false)
 	await get_tree().process_frame
-	field.present(balls, poses, auxiliary, -1, "target", 4, 1, [1], [], 6.0)
-	RenderingServer.force_draw(false)
-	var combined: Image = viewport.get_texture().get_image()
-	enemy.battle_pose.hide()
-	RenderingServer.force_draw(false)
-	var ice_only: Image = viewport.get_texture().get_image()
-	var center := Vector2i(field.actor_render_position(1))
-	var area := Rect2i(center - Vector2i(24, 48), Vector2i(48, 48))
-	assert_eq(ice.playback_state().action, 4, "选敌时冰晶进入循环")
-	assert_ne(combined.get_region(area).get_data(), ice_only.get_region(area).get_data(),
-		"两座墓碑之间的选中目标仍画出本体")
+	_assert_slot_drawn(viewport, field, 1)
 	balls[1].statuses.clear()
 	field.present(balls, poses, auxiliary, -1, "target", 4, 1, [1], [], 6.0)
-	assert_true(enemy.battle_pose.monster.pixel_aligned_sampling and not ice.visible,
-		"解冻后还原精灵采样并收起冰晶")
+	assert_false(ice.visible, "解冻后收起冰晶")
+	_assert_slot_drawn(viewport, field, 1)
+
+
+## 同一帧只撤下指定槽的姿态，保持冰晶、护盾、光标和其他槽不动。
+## 取脚底上方的躯干区域，排除单独绘制的地面阴影。
+func _assert_slot_drawn(viewport: SubViewport, field: Control, slot: int) -> void:
+	var pose: Control = field._actors[slot].battle_pose
+	var area := Rect2i(Vector2i(field.actor_render_position(slot)) - Vector2i(24, 60), Vector2i(48, 50))
+	pose.set_shadow_visible(false)
+	RenderingServer.force_draw(false)
+	var combined := viewport.get_texture().get_image().get_region(area)
+	pose.hide()
+	RenderingServer.force_draw(false)
+	var without_body := viewport.get_texture().get_image().get_region(area)
+	pose.show()
+	pose.set_shadow_visible(true)
+	# 只比较是否有差异会把特效边缘的零星变化误判为精灵。
+	var changed := 0
+	for y in area.size.y:
+		for x in area.size.x:
+			if combined.get_pixel(x, y) != without_body.get_pixel(x, y):
+				changed += 1
+	assert_gte(changed, 100, "选敌时槽 %d 的本体或墓碑可见" % slot)
 
 
 func test_graves_stay_on_the_ground_until_revival() -> void:
