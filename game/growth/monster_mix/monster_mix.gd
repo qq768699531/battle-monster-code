@@ -31,6 +31,17 @@ const ABILITY_VALUE_INDEX := 0
 const ATTRIBUTE_INDEX_COUNT := 6
 
 
+## Game_Monster_Mix_mKeyPressed 在选择任一亲代前拒绝最高品级。
+static func can_be_parent(species: MonsterDefinition) -> bool:
+	return species != null and species.attribute_entry < MonsterMixTable.GRADE_MAX
+
+
+## msg 119 的「同等级」按物种品级比较，个体经验等级不影响配对。
+static func can_pair(primary: MonsterDefinition, secondary: MonsterDefinition) -> bool:
+	return can_be_parent(primary) and can_be_parent(secondary) and \
+		primary.attribute_entry == secondary.attribute_entry
+
+
 ## `Game_Monster_Mix_SetJewel` 的过滤：袋 0 里 `item_kind == 7` 且定义号存在于内容的合成石表。
 static func is_stone(item_id: int) -> bool:
 	var stones := AssetCatalog.monster_mix_stones as MonsterMixStones

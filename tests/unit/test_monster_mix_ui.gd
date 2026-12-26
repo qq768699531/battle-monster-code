@@ -491,8 +491,7 @@ func test_m104_m105_selection_and_equipment_warning() -> void:
 	MessageStack.active = previous
 
 
-## 项目提交 d3a606de9 明确允许原版 Game_Monster_Mix_mKeyPressed:108 所拒绝的品级 5。
-func test_m103_project_permits_highest_grade_parent() -> void:
+func test_m103_highest_grade_cannot_enter_either_mix_slot() -> void:
 	var view := _view()
 	var story: Story = view._story
 	var primary: Dictionary = story.progress.monsters[0]
@@ -505,10 +504,37 @@ func test_m103_project_permits_highest_grade_parent() -> void:
 	primary.nativeArguments[0] = primary.species
 	view.present(story, AssetCatalog)
 	view.stop_transition()
-	for key in ["Enter", "ArrowRight", "Enter", "Space"]:
+	var previous: Node = MessageStack.active
+	var stack := FakeStack.new()
+	add_child_autofree(stack)
+	MessageStack.active = stack
+	for key in ["Enter", "ArrowRight", "Enter", "ArrowLeft", "Enter", "0"]:
 		view.handle_key(key)
-	assert_eq([view.primary_index, view.secondary_index], [0,1])
-	assert_eq(view.sub_state, view.Phase.CONFIRM)
+	MessageStack.active = previous
+	assert_eq([view.primary_index, view.secondary_index, view.sub_state], [1, -1, view.Phase.MONSTER])
+	var refused := MessageStack.resolve(Msg.SOURCE, 117)
+	assert_eq(stack.messages, [refused, refused])
+	assert_false(story.commit_mix(0, 1, 7004, story.progress.monsters[1]))
+
+
+func test_mix_rejects_different_rarity_even_at_equal_level() -> void:
+	var view := _view()
+	var story: Story = view._story
+	var secondary: Dictionary = story.progress.monsters[1]
+	secondary.species = 53
+	secondary.nativeArguments[0] = secondary.species
+	view.present(story, AssetCatalog)
+	view.stop_transition()
+	var previous := MessageStack.active
+	var stack := FakeStack.new()
+	add_child_autofree(stack)
+	MessageStack.active = stack
+	for key in ["Enter", "ArrowRight", "Enter", "0"]:
+		view.handle_key(key)
+	MessageStack.active = previous
+	assert_eq([view.primary_index, view.secondary_index, view.sub_state], [0, -1, view.Phase.MONSTER])
+	assert_eq(stack.messages, [MessageStack.resolve(Msg.SOURCE, 119)])
+	assert_false(story.commit_mix(0, 1, 7004, secondary))
 
 
 func test_m106_confirmation_checks_fee_before_mixing() -> void:

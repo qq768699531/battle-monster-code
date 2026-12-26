@@ -253,6 +253,9 @@ func commit_mix(first: int, second: int, stone_id: int, child: Dictionary) -> bo
 	var catalog: GameplayData = _story._gameplay()
 	if catalog == null:
 		return false
+	if not MixRules.can_pair(catalog.monster(live.monsters[first].species),
+			catalog.monster(live.monsters[second].species)):
+		return false
 	var inherited := MixRules.inherited_passives(catalog, live.monsters[first], live.monsters[second])
 	if inherited.is_empty():
 		return false

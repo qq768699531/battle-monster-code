@@ -211,7 +211,7 @@ func _return_to_confirm() -> void:
 
 ## 精灵表按 6 列分页；右例滚动条用同一页号。
 
-## 子状态 0 的 −5：本作允许品级 5 参与合成，跳过原生 `msg 117` 限制。
+## 子状态 0 的 −5：品级 5 弹 msg 117，两个槽都不能选。
 ## 按已选主位再按一次是「主位 ← 副位、副位清空」；
 ## 主位为空时置主位（带装备弹 `msg 118`）；否则置副位。
 ## 原生把 −5（键盘 OK）与 48（触控 OK）分成两条，48 只在两只都选好后才进确认框；
@@ -222,6 +222,9 @@ func _press_ok() -> void:
 	var entry: Dictionary = _monsters[cursor]
 	var species: MonsterDefinition = _catalog().monster(int(entry["species"]))
 	if species == null:
+		return
+	if not MonsterMix.can_be_parent(species):
+		MessageStack.say_record(Msg.Id.MONSTER_MIX_REFUSED)
 		return
 	var index := int(entry["index"])
 	# 任选/任意取消，最多两只：取消主位时把副位提升为主位，另一只保留。
@@ -235,6 +238,10 @@ func _press_ok() -> void:
 		if _has_equipment(entry):
 			MessageStack.say_record(Msg.Id.MONSTER_MIX_EQUIPMENT)
 	elif secondary_index < 0:
+		var primary := _catalog().monster(int(_monster_record(primary_index).get("species", -1)))
+		if not MonsterMix.can_pair(primary, species):
+			MessageStack.say_record(Msg.Id.MONSTER_MIX_LEVEL)
+			return
 		secondary_index = index
 	_refresh()
 
