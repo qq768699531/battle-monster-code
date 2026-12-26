@@ -4,6 +4,7 @@ const PixelBorderScript = preload("res://engine/ui/pixel_border/pixel_border.gd"
 const StatusMonsterScene = preload("res://game/menu/status/status_monster/status_monster.tscn")
 const PartyMonsterScene = preload("res://game/menu/party/party_monster.tscn")
 const PartyDetailMonsterScene = preload("res://game/menu/party/party_detail/party_detail_monster.tscn")
+const CompactSkillScene = preload("res://game/menu/status/status_skill/status_skill_compact.tscn")
 const BookMonsterScene = preload("res://game/menu/book/book_monster/book_monster.tscn")
 const StoryChoiceScene = preload("res://game/field/runtime/story_choice/story_choice.tscn")
 const OptionCardScene = preload("res://game/menu/options/option_card/option_card.tscn")
@@ -30,6 +31,30 @@ func test_monster_attribute_frames_reuse_pixel_border() -> void:
 		var attribute: Control = border.get_parent().find_child("Attribute", false, false)
 		assert_lt(attribute.get_index(), border.get_index(), scene.resource_path)
 		root.free()
+
+
+## Menu_Monster_DrawSkill 的紧凑格是 22×22 的纯色填充，四角各空一个像素。
+func test_compact_passive_skill_pixel_corners_and_colors() -> void:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(44, 22)
+	viewport.transparent_bg = true
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child_autofree(viewport)
+	for index in 2:
+		var slot := CompactSkillScene.instantiate()
+		viewport.add_child(slot)
+		slot.position = Vector2(index * 22, 0)
+		slot.present(slot.State.EMPTY, index == 0, true)
+	await get_tree().process_frame
+	RenderingServer.force_draw(false)
+	var pixels := viewport.get_texture().get_image()
+	for left in [0, 22]:
+		var color := Color("#ffb618") if left == 0 else Color("#070f1b")
+		assert_eq([pixels.get_pixel(left, 0).a, pixels.get_pixel(left + 21, 0).a,
+			pixels.get_pixel(left, 21).a, pixels.get_pixel(left + 21, 21).a],
+			[0.0, 0.0, 0.0, 0.0], "四角透明")
+		assert_eq([pixels.get_pixel(left + 1, 0), pixels.get_pixel(left, 1),
+			pixels.get_pixel(left + 1, 1)], [color, color, color], "切角相邻像素保持原版填色")
 
 
 func test_story_and_option_frames_reuse_pixel_border() -> void:

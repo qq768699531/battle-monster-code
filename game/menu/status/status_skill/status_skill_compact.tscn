@@ -3,6 +3,7 @@
 [ext_resource type="PackedScene" uid="uid://clonouqaeqxnn" path="res://engine/ui/item_icon/item_icon.tscn" id="icon"]
 [ext_resource type="PackedScene" uid="uid://bo4krl0le6cad" path="res://engine/ui/native_label/native_label.tscn" id="label"]
 [ext_resource type="PackedScene" uid="uid://cxub8ik57qttf" path="res://engine/ui/number/number_top.tscn" id="number"]
+[ext_resource type="PackedScene" uid="uid://bwhcyydhcmqdn" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border"]
 [ext_resource type="Script" uid="uid://bgtm1fyea7pyt" path="res://game/menu/status/status_skill/status_skill.gd" id="script"]
 [ext_resource type="Texture2D" uid="uid://nejilp7341w8" path="res://game/menu/status/status_skill/status_skill.webp" id="sheet"]
 
@@ -20,22 +21,6 @@ region = Rect2(30, 0, 30, 30)
 atlas = SubResource("Atlas_status_header")
 region = Rect2(0, 0, 30, 30)
 
-[sub_resource type="StyleBoxFlat" id="Compact"]
-bg_color = Color(0.027451, 0.058824, 0.105882, 1)
-corner_radius_top_left = 1
-corner_radius_top_right = 1
-corner_radius_bottom_right = 1
-corner_radius_bottom_left = 1
-anti_aliasing = false
-
-[sub_resource type="StyleBoxFlat" id="CompactSelected"]
-bg_color = Color(1, 0.713725, 0.0941176, 1)
-corner_radius_top_left = 1
-corner_radius_top_right = 1
-corner_radius_bottom_right = 1
-corner_radius_bottom_left = 1
-anti_aliasing = false
-
 [sub_resource type="AtlasTexture" id="Atlas_empty_book"]
 atlas = ExtResource("sheet")
 region = Rect2(60, 0, 15, 19)
@@ -45,9 +30,9 @@ atlas = ExtResource("sheet")
 region = Rect2(0, 30, 10, 13)
 
 [node name="Skill" type="Button" unique_id=182767369]
-custom_minimum_size = Vector2(30, 30)
-offset_right = 30.0
-offset_bottom = 30.0
+custom_minimum_size = Vector2(22, 22)
+offset_right = 22.0
+offset_bottom = 22.0
 focus_mode = 0
 theme_override_styles/normal = SubResource("Empty")
 theme_override_styles/pressed = SubResource("Empty")
@@ -76,20 +61,16 @@ mouse_filter = 2
 texture = SubResource("SelectedFrame")
 expand_mode = 1
 
-[node name="CompactFrame" type="Panel" parent="." unique_id=822777644]
-layout_mode = 0
-anchor_right = 1.0
-anchor_bottom = 1.0
-mouse_filter = 2
-theme_override_styles/panel = SubResource("Compact")
+[node name="CompactFrame" parent="." unique_id=822777644 instance=ExtResource("pixel_border")]
+layout_mode = 1
+bg_color = Color(0.02745098, 0.05882353, 0.10588235, 1)
+border_width = 0
 
-[node name="CompactSelection" type="Panel" parent="." unique_id=1935925914]
+[node name="CompactSelection" parent="." unique_id=1935925914 instance=ExtResource("pixel_border")]
 visible = false
-layout_mode = 0
-anchor_right = 1.0
-anchor_bottom = 1.0
-mouse_filter = 2
-theme_override_styles/panel = SubResource("CompactSelected")
+layout_mode = 1
+bg_color = Color(1, 0.7137255, 0.09411765, 1)
+border_width = 0
 
 [node name="EmptyBook" type="TextureRect" parent="." unique_id=1230974099]
 texture_filter = 1
