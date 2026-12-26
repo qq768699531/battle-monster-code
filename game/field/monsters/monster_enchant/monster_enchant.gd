@@ -28,18 +28,12 @@ extends "res://game/field/monsters/monster_work_window/monster_work_window.gd"
 ## 关窗（`Game_Monster_Enchant_mRun` 相位 −4）回 `GAME_STATE_MONSTER_LIST`(21) 且 `transition = 1`
 ## ——关窗只是回上一页，不是回野外。
 
-signal completed
-signal effect_requested(resource_id: int)
-
 const SlotFilled = preload("res://engine/ui/window_frame/slot_filled.tres")
 const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
 const EMPTY_SLOT_MESSAGE := 120
 const PORTRAIT_DIRECTION := 2
-## `Game_Monster_Enchant_Draw` 结算失败／成功调用 `EFC_mdaPlayEFFECT(120/121)`。
-const FAILED_SOUND := 120
-const SUCCEEDED_SOUND := 121
 
 ## `GameData.current_state_index_bits + 1`（原生 `current_state_index_bits[1]`）的六个子状态。
 enum Phase {
@@ -65,13 +59,10 @@ var choice := Choice.ITEM
 var selected_super := false
 ## `ItemData.selected_enchant_item_1` 的定义号，−1 表示没选。
 var orb_index := -1
-## Game_Monster_Enchant_Proc:38、78 依次为能力和结果掷骰，可注入同一序列重放结算。
-var random_roll: Callable = func() -> int: return randi() % MonsterGrowth.ROLL_MODULUS
 
 ## 整组挂入内框，保留动画关键帧和结果缓动所使用的页面坐标。
 @onready var ring: Sprite2D = $Body/Display/Ring
 @onready var result_effect: Node2D = $Body/Display/Effect
-@onready var run_player: AnimationPlayer = $RunPlayer
 @onready var primary_material: ItemCell = $Body/Materials/Primary
 @onready var secondary_material: ItemCell = $Body/Materials/Secondary
 @onready var result_name: Control = $Body/Outcome/Name
@@ -86,7 +77,7 @@ var random_roll: Callable = func() -> int: return randi() % MonsterGrowth.ROLL_M
 
 func _ready() -> void:
 	super()
-	$RunPlayer.animation_finished.connect(_run_finished)
+	run_player.animation_finished.connect(_run_finished)
 	item_button.pressed.connect(_choose.bind(Choice.ITEM))
 	run_button.pressed.connect(_choose.bind(Choice.RUN))
 	%Items/Grid.focused.connect(_on_item_focused)
@@ -234,7 +225,7 @@ func _confirm() -> void:
 		return
 	sub_state = Phase.RUNNING
 	_refresh()
-	$RunPlayer.play("run")
+	run_player.play("run")
 
 
 ## `transition_parameter_bits + 7 > 24` 才调 `Game_Monster_Enchant_Proc`；原生按 paint 帧计数，
@@ -250,7 +241,7 @@ func _effect_finished() -> void:
 
 
 func _reset_animation() -> void:
-	$RunPlayer.stop()
+	run_player.stop()
 	_stop_screen_shake()
 	_stop_result_animation()
 	%Ring.position.x = 142.0
@@ -309,10 +300,7 @@ func _resolve() -> void:
 	else:
 		sub_state = Phase.FAILED
 	completed.emit()
-	if success:
-		effect_requested.emit(SUCCEEDED_SOUND)
-	else:
-		effect_requested.emit(FAILED_SOUND)
+	effect_requested.emit(ResultSound.ENCHANT_SUCCESS if success else ResultSound.FAILURE)
 	_rebuild_items()
 	_refresh()
 	_play_result_effect(result_effect, success)

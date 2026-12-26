@@ -50,8 +50,7 @@ func _select(next: String) -> void:
 	action = next
 	_mount(MonsterMixScene if action == "mix" else MonsterEnchantScene)
 	view.completed.connect(completed.emit)
-	if action == "enchant":
-		view.effect_requested.connect(effect_requested.emit)
+	view.effect_requested.connect(effect_requested.emit)
 	view.present(_story, _assets)
 	changed.emit()
 

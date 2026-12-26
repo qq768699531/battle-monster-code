@@ -94,6 +94,7 @@ func test_portrait_uses_the_recorded_awakened_state() -> void:
 
 func test_enchant_rechecks_resources_before_settlement() -> void:
 	var view := _view()
+	watch_signals(view)
 	view._press_enchant()
 	view.choice = view.Choice.RUN
 	view._confirm()
@@ -102,6 +103,7 @@ func test_enchant_rechecks_resources_before_settlement() -> void:
 	view._resolve()
 	assert_eq(view._story.progress, before)
 	assert_eq(view.sub_state, view.Phase.CONFIRM)
+	assert_signal_not_emitted(view, "effect_requested")
 	assert_push_error("强化结算时金币或强化剂不足，未执行强化。")
 
 
@@ -139,9 +141,8 @@ func test_failed_enchant_requests_failure_sound() -> void:
 	view._press_enchant()
 	view.choice = view.Choice.RUN
 	view._confirm()
-	seed(0)
+	view.random_roll = func() -> int: return 99
 	view._resolve()
-	randomize()
 	assert_eq(view.sub_state, view.Phase.FAILED)
 	assert_eq(get_signal_parameters(view, "effect_requested"), [120])
 	assert_eq(view.result_effect.playback_state()["action"], 34, "失败爆点与合成共用动作 34")
@@ -159,6 +160,7 @@ func test_result_sound_resources_are_available() -> void:
 
 func test_confirmation_footer_routes_accept_and_back() -> void:
 	var view := _view()
+	watch_signals(view)
 	watch_signals(view.window)
 	var middle: int = view.window.FooterSlot.MIDDLE
 	assert_true(view.window.footer_available(middle))
@@ -178,6 +180,7 @@ func test_confirmation_footer_routes_accept_and_back() -> void:
 	assert_true(view.window.footer_available(view.window.FooterSlot.RIGHT))
 	_tap_footer(view.window, view.window.FooterSlot.RIGHT, true)
 	assert_eq(view.sub_state, view.Phase.MONSTER)
+	assert_signal_not_emitted(view, "effect_requested")
 	assert_true(view.window.footer_available(middle))
 	assert_false(view.window.footer_available(view.window.FooterSlot.LEFT))
 	assert_false(view.window.footer_available(view.window.FooterSlot.RIGHT))

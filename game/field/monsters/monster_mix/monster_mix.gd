@@ -27,8 +27,6 @@ extends "res://game/field/monsters/monster_work_window/monster_work_window.gd"
 ## 关窗（`Game_Monster_Mix_mRun` 相位 −4）回 `GAME_STATE_MONSTER_LIST`(21) 且 transition 0
 ## （关窗回精灵管理所，游标停在「精灵合成」那一行）。
 
-signal completed
-
 const SlotFilled = preload("res://engine/ui/window_frame/slot_filled.tres")
 const SlotGrade = preload("res://game/menu/party/slot_grade/slot_grade.gd")
 const MonsterAnimation = preload("res://engine/anim/monster_animation/monster_animation.gd")
@@ -81,7 +79,7 @@ func _ready() -> void:
 	# 运行时等 `present()` 再显示，避免进页前闪一帧。
 	hide()
 	%Portraits/Effect.animation_finished.connect(_on_effect_finished)
-	$RunPlayer.animation_finished.connect(_run_finished)
+	run_player.animation_finished.connect(_run_finished)
 	item_button.pressed.connect(_choose.bind(Choice.STONE))
 	run_button.pressed.connect(_choose.bind(Choice.RUN))
 	%Items/Grid.focused.connect(_on_item_focused)
@@ -265,7 +263,7 @@ func _confirm() -> void:
 		return
 	sub_state = Phase.RUNNING
 	_refresh()
-	$RunPlayer.play("run")
+	run_player.play("run")
 
 
 ## 子状态 2 的 −5：选中／取消合成石；该格没有道具时回确认框（原生递归 −16）。
@@ -307,11 +305,11 @@ func _resolve() -> void:
 		return
 	var grade := int(primary_species.attribute_entry)
 	var percent := _percent()
-	var bonus := MonsterMix.ability_bonus(_ability(), grade, randi() % MonsterGrowth.ROLL_MODULUS)
+	var bonus := MonsterMix.ability_bonus(_ability(), grade, random_roll.call())
 	if bonus > 0:
 		percent += bonus
 		MessageStack.say_record(Msg.Id.MONSTER_MIX_BONUS, [bonus])
-	var success: bool = MonsterMix.is_success(percent, randi() % MonsterGrowth.ROLL_MODULUS)
+	var success: bool = MonsterMix.is_success(percent, random_roll.call())
 	var result: Dictionary = MonsterMix.resolve(_catalog(), primary_species, secondary_species,
 		success)
 	var record: Dictionary = MonsterMix.child_record(int(result.species), primary, secondary,
@@ -334,6 +332,7 @@ func _resolve() -> void:
 	_rebuild_items()
 	cursor = maxi(0, _position_of(added_index))
 	completed.emit()
+	effect_requested.emit(ResultSound.MIX_SUCCESS if success else ResultSound.FAILURE)
 	_refresh()
 
 

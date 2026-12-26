@@ -101,6 +101,7 @@ func test_mix_rechecks_money_after_animation() -> void:
 	view._run_finished(&"run")
 	assert_eq(view._story.progress, before)
 	assert_signal_not_emitted(view, "completed")
+	assert_signal_not_emitted(view, "effect_requested")
 
 
 func test_native_zero_stone_quantity_restores_base_chance() -> void:
@@ -133,6 +134,7 @@ func test_missing_stone_does_not_commit_candidate() -> void:
 	assert_push_error("合成石扣除失败")
 	assert_eq(view._story.progress, before)
 	assert_signal_not_emitted(view, "completed")
+	assert_signal_not_emitted(view, "effect_requested")
 
 
 func test_resolve_consumes_both_parents() -> void:
@@ -307,6 +309,7 @@ func test_selected_stone_shows_center_cell_and_marker() -> void:
 
 func test_confirmation_footer_routes_accept_and_back() -> void:
 	var view := _view()
+	watch_signals(view)
 	watch_signals(view.window)
 	var middle: int = view.window.FooterSlot.MIDDLE
 	assert_false(view.window.footer_available(middle))
@@ -329,6 +332,7 @@ func test_confirmation_footer_routes_accept_and_back() -> void:
 	assert_true(view.window.footer_available(view.window.FooterSlot.RIGHT))
 	_tap_footer(view.window, view.window.FooterSlot.RIGHT, true)
 	assert_eq(view.sub_state, view.Phase.MONSTER)
+	assert_signal_not_emitted(view, "effect_requested")
 	assert_true(view.window.footer_available(middle))
 	assert_false(view.window.footer_available(view.window.FooterSlot.LEFT))
 	assert_false(view.window.footer_available(view.window.FooterSlot.RIGHT))

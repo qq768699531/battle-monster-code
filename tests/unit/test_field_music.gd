@@ -334,6 +334,86 @@ func test_airship_expert_dialogue_flows_into_office_without_restarting() -> void
 	assert_eq(tracks, [110, 111, 110])
 
 
+class WorkshopSlot extends FieldSlot:
+	func load_slot(slot: int) -> Dictionary:
+		var loaded := super.load_slot(slot)
+		var progress: Dictionary = loaded.progress
+		progress.parameter.moneyBalance = 1000
+		for id in [1, 2]:
+			progress.monsters.append({"species": id, "level": 5, "brainCurrent": 1, "brainLimit": 99,
+				"nickname": 0, "nativeArguments": [id, 5, 0, -1, 0], "experience": 0})
+		progress.monsters[0].brainCurrent = 1
+		progress.monsters[0].brainLimit = 99
+		var species := AssetCatalog.load_gameplay_catalog().monster(49)
+		var item := MonsterGrowth.attribute_enhancer_id(species, AssetCatalog.default_enhancer_item_indexes())
+		progress.inventory[str(item)] = 10
+		return loaded
+
+	func save(_slot: int, _state: Dictionary) -> int:
+		return OK
+
+
+func test_mix_success_and_failure_play_over_uninterrupted_music() -> void:
+	_check_workshop_audio(false, 0, 119)
+	_check_workshop_audio(false, 99, 120)
+
+
+func test_enchant_success_and_failure_play_over_uninterrupted_music() -> void:
+	_check_workshop_audio(true, 0, 121)
+	_check_workshop_audio(true, 99, 120)
+
+
+func _check_workshop_audio(enchant: bool, roll: int, expected: int) -> void:
+	var slot := WorkshopSlot.new()
+	slot.tile = Vector2i(15, 8)
+	var tracks: Array[int] = []
+	var field := _start_field(WorldResources.new(), tracks, slot)
+	AudioManager.activate(field)
+	AudioManager.apply_settings(field, {"volume": 2, "sound_mode": AudioManager.SoundMode.ALL})
+	AudioManager.play_music(field, tracks.back())
+	field.music_requested.connect(func(id: int): AudioManager.play_music(field, id))
+	var sounds: Array[int] = []
+	field.effect_requested.connect(func(id: int):
+		sounds.append(id)
+		AudioManager.play_effect(field, id))
+	var music: AudioStreamPlayer = AudioManager.find_child("Music", false, false)
+	assert_true(field.interact_npc())
+	assert_true(field.cancel_dialogue())
+	assert_eq(music.stream.resource_path.get_file(), "11_air2.ogg")
+	var playback := music.get_stream_playback()
+	if enchant:
+		field.press(KEY_DOWN)
+	field.press(KEY_ENTER)
+	var page: Control = field.monster_service_view
+	page.stop_transition()
+	page.random_roll = func() -> int: return roll
+	assert_same(music.get_stream_playback(), playback)
+	if not enchant:
+		for key in ["Enter", "ArrowRight", "Enter", "Space"]:
+			assert_true(page.handle_key(key))
+	else:
+		assert_true(page.handle_key("Enter"))
+	for key in ["ArrowDown", "Enter"]:
+		assert_true(page.handle_key(key))
+	assert_eq(page.sub_state, page.Phase.RUNNING)
+	page.run_player.advance(1.2)
+	assert_eq(sounds, [], "第 24 帧不提前播结果音")
+	page.run_player.advance(0.051)
+	assert_eq(page.sub_state, page.Phase.FAILED if roll == 99 else page.Phase.SUCCEEDED)
+	assert_eq(sounds, [expected])
+	assert_true(AudioManager.is_effect_playing(expected))
+	assert_same(music.get_stream_playback(), playback)
+	assert_true(music.playing and not music.stream_paused)
+	page.run_player.advance(0.5)
+	assert_eq(sounds, [expected], "结果停留期间不重复播放")
+	field.close_service_page()
+	assert_same(music.get_stream_playback(), playback)
+	field.close_service_page()
+	assert_eq(tracks, [110, 111, 110])
+	assert_eq(music.stream.resource_path.get_file(), "10_air1.ogg")
+	AudioManager.stop_all(field)
+
+
 func test_forest_encounter_and_escape_restore_forest_music() -> void:
 	var tracks: Array[int] = []
 	var slot := FieldSlot.new()

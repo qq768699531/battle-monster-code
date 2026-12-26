@@ -9,6 +9,13 @@ extends "res://game/field/runtime/field_window/field_window.gd"
 ## 资料条切片、包裹和金额读数放这里；子状态机、材料效果、成功率与
 ## 结算仍留在各自页面（原生 `Game_Monster_Mix_Proc` 与 `Game_Monster_Enchant_Proc` 完全不同）。
 
+signal completed
+signal effect_requested(resource_id: int)
+
+## Game_Monster_Mix_Draw 与 Game_Monster_Enchant_Draw 在第 25 帧只发一次普通音效。
+## 合成成功虽与进化共用 119，仍走 EFC_mdaPlayEFFECT，不占用背景音乐通道。
+enum ResultSound { MIX_SUCCESS = 119, FAILURE = 120, ENCHANT_SUCCESS = 121 }
+
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 const Menu = preload("res://game/menu/screen/menu_model/menu_model.gd")
 const MarkerSheet = preload("res://engine/ui/mix_marker/mix_marker.webp")
@@ -32,7 +39,10 @@ enum InfoLabel { LEVEL = 0, BRAIN = 6 }
 
 var cursor := 0
 var item_cursor := 0
+## 两种结算均依次掷能力加成和成功判定。
+var random_roll: Callable = func() -> int: return randi() % MonsterGrowth.ROLL_MODULUS
 
+@onready var run_player: AnimationPlayer = $RunPlayer
 @onready var _shake_player: AnimationPlayer = $ShakeAnimation
 @onready var _result_player: AnimationPlayer = $ResultAnimation
 var _shake_home := Vector2.ZERO
