@@ -412,6 +412,32 @@ func test_cyan_supplement_opens_monster_selection() -> void:
 	assert_eq(menu.story_runtime.progress.monsters[0].brainCurrent, 4)
 
 
+func test_ultimate_ball_is_a_debug_capture_item() -> void:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var item := catalog.item(7030)
+	assert_eq(AssetCatalog.text_message("common/item_basic.dat", item.name_record), "究极M精灵球")
+	assert_eq(ItemInventoryRules.bag_of(item.type, item.index), ItemInventoryRules.Bag.CAPTURE_BALLS)
+	assert_eq(ItemInventoryRules.max_stack(item.type, item.index), 1)
+	var row := ItemInventoryRules.item_row(item)
+	assert_false(ItemEffect.supports(row))
+	assert_true(Menu.native_item_explanation(row, Callable()).contains("必定捕获"))
+	assert_false(Menu.native_network_offers().any(func(offer: Dictionary) -> bool:
+		return offer.id == item.id))
+	var icon: Image = AssetCatalog.item_icon(item.icon).get_image()
+	var original: Image = AssetCatalog.item_icon(catalog.item(7007).icon).get_image()
+	assert_eq(icon.get_size(), original.get_size())
+	var hues := {}
+	for y in icon.get_height():
+		for x in icon.get_width():
+			var pixel := icon.get_pixel(x, y)
+			var source := original.get_pixel(x, y)
+			if pixel != source:
+				assert_eq(pixel.a, source.a)
+				assert_true(source.g > source.r and source.b > source.r)
+				hues[int(pixel.h * 6)] = true
+	assert_eq(hues.size(), 6)
+
+
 func test_talent_book_assigns_and_replays() -> void:
 	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
 	var item: ItemDefinition = catalog.item(7029)

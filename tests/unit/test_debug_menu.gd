@@ -64,6 +64,10 @@ func test_debug_grants_and_cycles_owned_monster() -> void:
 	page._item_id = 1003
 	page._amount_decided(2)
 	assert_eq(int(story.progress.inventory.get("1003", 0)), 2)
+	assert_false(story.progress.inventory.has("7030"))
+	page._item_id = 7030
+	page._amount_decided(1)
+	assert_eq(story.progress.inventory.get("7030", 0), 1)
 	page._page = page.Page.MONEY
 	page._money_decided(123)
 	assert_eq(story.progress.parameter.moneyBalance, 123)

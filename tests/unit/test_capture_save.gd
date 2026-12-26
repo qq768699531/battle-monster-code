@@ -41,11 +41,11 @@ func _capture(store: MemorySlot, item_id: int, success: bool, island := false, v
 		story.progress.openedBoxes = [109]
 		story.progress.questProgress = 9
 	var enemy := Battle.make_ball(world.load_gameplay(), [49, 10, -1, 0, 0, 0, 0, 0, -1, -1], 0)
-	enemy.grade = 0 if success else 5
+	enemy.grade = 0 if success and item_id != 7030 else 5
 	var random := func(limit: int) -> int:
 		if limit == 1000:
 			store.actions.append("catch")
-			return 0 if success else 999
+			return 0 if success and item_id != 7030 else 999
 		if limit == 100 and store.actions.has("catch"):
 			store.actions.append("escape")
 		return limit - 1
@@ -78,7 +78,7 @@ func test_special_capture_failure_saves_before_escape() -> void:
 
 
 func test_special_capture_success_saves_after_grant() -> void:
-	for id in [7006, 7007, 5000]:
+	for id in [7006, 7007, 7030, 5000]:
 		var store := MemorySlot.new()
 		var count: int = store.saved.monsters.size()
 		_capture(store, id, true)

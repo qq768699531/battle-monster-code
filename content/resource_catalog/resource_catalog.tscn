@@ -59,6 +59,7 @@ animation_scene_provider = ExtResource("3_animation")
 sprite_index_provider = ExtResource("8_sprite_index")
 scrollbar_arrow_sprite_id = "common/ui_battle/frame-001"
 item_icon_sprite_prefix = "common/ui_item/frame-"
+rainbow_item_icons = Dictionary[int, int]({172: 133})
 sprite_origins = ExtResource("10_sprite_origins")
 gameplay_table_files = Dictionary[String, String]({
 "encounters": "res://content/gameplay_tables/encounters.tres",

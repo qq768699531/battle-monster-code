@@ -37,8 +37,7 @@ static func is_pseudo(kind: int) -> bool:
 static func bag_of(kind: int, index: int) -> int:
 	if kind >= ItemKind.Kind.EQUIPMENT and kind <= ItemKind.Kind.GROUP_6:
 		return kind - 1
-	if kind == ItemKind.Kind.GROUP_7 and \
-			index in [CaptureBall.Index.NORMAL, CaptureBall.Index.STRONG]:
+	if CaptureBall.is_special(kind, index):
 		return Bag.CAPTURE_BALLS
 	if kind == ItemKind.Kind.CONSUMABLE or kind == ItemKind.Kind.GROUP_7:
 		return Bag.ITEMS
@@ -57,7 +56,7 @@ static func max_stack(kind: int, index: int) -> int:
 		ItemKind.Kind.SKILL_BOOK:
 			return 10
 		ItemKind.Kind.GROUP_7:
-			if index in [CaptureBall.Index.NORMAL, CaptureBall.Index.STRONG]:
+			if CaptureBall.is_special(kind, index):
 				return 1
 			return 20
 	return 1

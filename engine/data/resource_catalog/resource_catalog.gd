@@ -37,6 +37,8 @@ const GAMEPLAY_TABLE_FIELDS := ["passives", "items", "encounters", "script_battl
 @export var scrollbar_arrow_sprite_id: String
 ## 道具图标编号对应的精灵帧前缀由内容组装提供。
 @export var item_icon_sprite_prefix: String = ""
+## 彩虹变体图标号 → 原图标号。共用图集原帧，首次请求时才生成独立纹理。
+@export var rainbow_item_icons: Dictionary[int, int] = {}
 @export var sprite_origins: SpriteOrigins
 ## 动态 NPC 的默认对白来源由内容配置。
 ## 字段到资源目录／表文件的映射；首次加载后结果会被缓存。
@@ -344,7 +346,27 @@ func item_icon(icon_id: int) -> Texture2D:
 	if item_icon_sprite_prefix.is_empty():
 		_report_error("Item icon sprite prefix is not configured")
 		return null
-	return load_sprite(item_icon_sprite_prefix + ("%03d" % icon_id))
+	var key := item_icon_sprite_prefix + ("%03d" % icon_id)
+	if not rainbow_item_icons.has(icon_id):
+		return load_sprite(key)
+	if not _sprite_cache.has(key):
+		var source := load_sprite(item_icon_sprite_prefix + ("%03d" % rainbow_item_icons[icon_id]))
+		if source == null:
+			return null
+		_sprite_cache[key] = _rainbow_icon(source.get_image())
+	return _sprite_cache[key]
+
+
+## 沿球壳斜向分布色相，只给青色区域换色，保留原有明暗、金属高光和轮廓。
+static func _rainbow_icon(pixels: Image) -> Texture2D:
+	for y in pixels.get_height():
+		for x in pixels.get_width():
+			var color := pixels.get_pixel(x, y)
+			if color.g <= color.r or color.b <= color.r:
+				continue
+			var hue := fposmod((x + 0.4 * y) / pixels.get_width() - 0.25, 1.0)
+			pixels.set_pixel(x, y, Color.from_hsv(hue, color.s, sqrt(color.v), color.a))
+	return ImageTexture.create_from_image(pixels)
 
 
 func map_scene_path(map_id: int) -> String:

@@ -1606,6 +1606,9 @@ enum CaptureStage {
 ## **最后**除以 8（`if (*(_BYTE *)(ball + 42) == 3) v6 /= 8;` 在所有倍率之后）。
 static func capture_rating(target: Dictionary, item: Dictionary, bonus_roll: int,
 		ability: int, preferred_mastery: int, standard_level: int) -> int:
+	# 究极球只跳过概率修正（含觉醒减成），战斗资格和扣球仍由 capture 检查。
+	if item.get("type") == ItemKind.Kind.GROUP_7 and item.get("index") == CaptureBall.Index.ULTIMATE:
+		return 100
 	var grade := clampi(int(target.get("grade", 0)), 0, CAPTURE_BASE.size() - 1)
 	var rating := int(CAPTURE_BASE[grade]) - CAPTURE_BASE_OFFSET
 	var step := 1
@@ -1712,9 +1715,8 @@ func capture(item: Dictionary, target_index: int, consume_item: Callable) -> Dic
 		_tick_statuses(actor, CAPTURE_ACTION_TYPE)
 	_delay(balls[actor])
 	var caught: bool = _roll(1000) < 10 * rating
-	# Battle_Capture_Action_IsCapture:99–124 仅第 7 组的 6、7 号球设置保存标志。
-	var special := int(item.type) == ItemKind.Kind.GROUP_7 and \
-		int(item.index) in [CaptureBall.Index.NORMAL, CaptureBall.Index.STRONG]
+	# Battle_Capture_Action_IsCapture:99–124 原生 6、7 号球设置保存标志，究极球沿用同一规则。
+	var special := CaptureBall.is_special(item.type, item.index)
 	_capture_save_pending = special and caught
 	var record: Dictionary = {}
 	if caught:

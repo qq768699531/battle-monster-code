@@ -9,6 +9,7 @@ class_name MenuModel
 const Battle = preload("res://game/battle/combat/battle.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const Book = preload("res://game/collection/book_records/book_records.gd")
+const CaptureBall = preload("res://game/inventory/capture_ball/capture_ball.gd")
 const ItemInventoryRules = preload("res://game/inventory/item_inventory_rules/item_inventory_rules.gd")
 const MonsterAttribute = preload("res://game/monsters/monster_attribute/monster_attribute.gd")
 const ExperienceProgress = preload("res://game/growth/experience_progress/experience_progress.gd")
@@ -117,7 +118,9 @@ static func native_item_explanation(item: Dictionary, text: Callable) -> String:
 				return str(text.call(443))
 			if index in [4, 5]:
 				return str(text.call(444)).replace("%d", str(50 * index - 30)).replace("%%", "%")
-			if index in [6, 7]:
+			if index == CaptureBall.Index.ULTIMATE:
+				return ItemEffect.item_text("ultimate_ball_description")
+			if index in [CaptureBall.Index.NORMAL, CaptureBall.Index.STRONG]:
 				return str(text.call(445)).replace("%d", str(60 * index - 140)).replace("%%", "%")
 			if index >= 8 and index <= 16:
 				return str(text.call([446, 447, 447, 447, 447, 448, 449, 450, 451][index - 8]))

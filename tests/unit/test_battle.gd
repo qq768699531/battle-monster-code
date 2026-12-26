@@ -40,6 +40,7 @@ func test_high_species_id_and_awakening_are_independent() -> void:
 	assert_ne(species.ability_inputs, boosted_abilities, "觉醒不能修改共享物种定义")
 	var normal_rating := Battle.capture_rating(normal, {}, 99, 0, -1, 0)
 	assert_eq(Battle.capture_rating(awakened, {}, 99, 0, -1, 0), normal_rating / 8)
+	assert_eq(Battle.capture_rating(awakened, {"type": 7, "index": 30}, 99, 0, -1, 0), 100)
 	assert_eq(Battle.capture_record(awakened).nativeArguments[2], 1)
 
 
