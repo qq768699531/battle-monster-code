@@ -153,6 +153,7 @@ func test_freeze_renders_damaged_pose_and_keeps_it_still() -> void:
 	RenderingServer.force_draw(false)
 	var frozen: Image = viewport.get_texture().get_image()
 	assert_gt(idle.get_used_rect().get_area(), 0, "正常姿态有可见像素")
+	assert_gt(frozen.get_used_rect().get_area(), 0, "隐藏冰晶后受击定格帧仍有可见像素")
 	assert_ne(frozen.get_data(), idle.get_data(), "冻结时实际显示受击姿态")
 	actor.battle_pose.monster.advance(0.2)
 	await get_tree().process_frame

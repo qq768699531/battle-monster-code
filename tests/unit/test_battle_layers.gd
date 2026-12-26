@@ -303,6 +303,64 @@ func test_enemy_vitals_highlight_uses_white_pixel_border_for_current_actor() -> 
 	view.free()
 
 
+func test_frozen_enemy_between_graves_remains_visible_when_targeted() -> void:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(400, 240)
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child_autofree(viewport)
+	var field: Control = (load(FIELD_SCENE) as PackedScene).instantiate()
+	viewport.add_child(field)
+	field.configure(AssetCatalog)
+	field.backdrop_id = 21
+	field._fill_backdrop()
+	field.reset_camera()
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var balls: Array = []
+	var poses: Array[Dictionary] = []
+	for slot in 6:
+		var ball := Battle.make_ball(catalog,
+			[86, 100, -1, 0, 0, 0, 0, 0, -1, -1], 4)
+		if slot < 3:
+			ball.hp = 72 if slot == 1 else 0
+		else:
+			ball.direction = BattleSide.Code.PLAYER
+			ball.statuses[33] = {"stacks": 1, "remaining": 1}
+		balls.append(ball)
+		poses.append({"action": AniAction.Clip.IDLE})
+	var auxiliary: Array[Dictionary] = []
+	field.present(balls, poses, auxiliary, -1, "action", 3, 1)
+	await get_tree().process_frame
+	poses[1] = {"action": AniAction.Clip.DAMAGED, "revision": 1, "looped": false}
+	field.present(balls, poses, auxiliary, 3, "action", 3, 1)
+	await get_tree().process_frame
+	balls[1].statuses[2] = {"stacks": 1, "remaining": 3}
+	poses[1].revision = 2
+	field.present(balls, poses, auxiliary, 3, "action", 3, 1)
+	var enemy: Control = field._actors[1]
+	var ice: Node2D = enemy.status_icons.get_child(0)
+	ice.set_manual(true)
+	ice.advance(10.0)
+	poses[1] = {"action": AniAction.Clip.IDLE}
+	field.present(balls, poses, auxiliary, -1, "target", 4, 1, [1], [], 6.0)
+	enemy.battle_pose.set_shadow_visible(false)
+	await get_tree().process_frame
+	field.present(balls, poses, auxiliary, -1, "target", 4, 1, [1], [], 6.0)
+	RenderingServer.force_draw(false)
+	var combined: Image = viewport.get_texture().get_image()
+	enemy.battle_pose.hide()
+	RenderingServer.force_draw(false)
+	var ice_only: Image = viewport.get_texture().get_image()
+	var center := Vector2i(field.actor_render_position(1))
+	var area := Rect2i(center - Vector2i(24, 48), Vector2i(48, 48))
+	assert_eq(ice.playback_state().action, 4, "选敌时冰晶进入循环")
+	assert_ne(combined.get_region(area).get_data(), ice_only.get_region(area).get_data(),
+		"两座墓碑之间的选中目标仍画出本体")
+	balls[1].statuses.clear()
+	field.present(balls, poses, auxiliary, -1, "target", 4, 1, [1], [], 6.0)
+	assert_true(enemy.battle_pose.monster.pixel_aligned_sampling and not ice.visible,
+		"解冻后还原精灵采样并收起冰晶")
+
+
 func test_graves_stay_on_the_ground_until_revival() -> void:
 	var field: Control = (load(FIELD_SCENE) as PackedScene).instantiate()
 	add_child_autofree(field)

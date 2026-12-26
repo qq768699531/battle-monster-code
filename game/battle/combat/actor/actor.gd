@@ -34,8 +34,13 @@ func idle_return_shift(ball: Dictionary) -> Vector2:
 func present(ball: Dictionary, pose: Dictionary) -> void:
 	visible = true
 	var statuses: Dictionary = ball.get("statuses", {})
+	var was_frozen := _frozen
 	_frozen = ball.get("hp") != null and int(ball.hp) > 0 and \
 		StatusEffect.FROZEN_CODES.any(func(code: int) -> bool: return statuses.has(code))
+	# Android GLES 上受击定格帧的像素对齐材质可能整层透明。
+	# 只在定格期间用 Sprite2D 原生采样，冰晶仍走独立的 b_effect 动画。
+	if was_frozen != _frozen and OS.has_feature("android"):
+		battle_pose.monster.pixel_aligned_sampling = not _frozen
 	if not _frozen:
 		_frozen_pose_applied = false
 	battle_pose.monster.set_running(not _frozen)
