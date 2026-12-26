@@ -36,7 +36,6 @@ enum Id {
 	DAMAGE_DISADVANTAGE = 408, ## 属性相克导致技能伤害下降
 	REVIVE_PROMPT = 23,       ## 使用%s[%s]复活吗?
 	REVIVE_DONE = 24,         ## 全部复活了
-	REVIVE_INFO_FEE = 25,     ## 使用100元的情报使用费可以复活（`Game_Cash_*`，P3-4）
 	## 战斗内系统菜单（原生状态 30 CLEAR 的标题与四行；`Battle_Clear_mPaint` 逐条
 	## `JC_fxt2Return(31..35)`，顺序＝列表行序＝返回码 0–3，见 `battle_ui/sys_menu.gd`）。
 	BATTLE_CLEAR_TITLE = 31,       ## 设定

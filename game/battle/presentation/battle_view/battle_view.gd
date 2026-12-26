@@ -76,9 +76,8 @@ enum TouchStyle {
 ## 黑底再画字（见 `wiki\ui\message-stack.md`）。战斗侧的调用点见 `Battle_Menu_mKeyPressed`、
 ## `Battle_Target_mKeyPressed`、`Battle_Capture_Action_mRun`、`Battle_Win_mRun`（饱食度）、
 ## `Battle_Character_init`（被动／开场）；边界态也走这里，不再单独开浮层。
-## 原生状态 28 DIE 的 Box2 页（`Battle_Die_mPaint`）：3「使用%s[%s]复活吗?」、
-## 5「使用100元的情报使用费可以复活」、2／6「返回主菜单吗?」、4／8「全部复活了」。
-enum DefeatPage { ITEM, FEE, REVIVED, RETURN, NETWORK, WILD_REVIVE }
+## 全灭确认窗口，免费复活替代原版的现金购买页。
+enum DefeatPage { ITEM, FREE_REVIVE, REVIVED, RETURN, NETWORK }
 ## 本场战斗的动作演出（时间轴、步骤、逐帧姿态与位移）。动作相位的全部逻辑在
 ## `battle_action.gd`，本页只接信号并把状态落到节点上；`_action` 在 `_ready` 里就绪。
 @onready var _action: BattleAction = $BattleAction
@@ -591,9 +590,6 @@ func _next() -> void:
 			if continue_after_defeat:
 				call_deferred("_finish")
 				return
-			# 原生状态 28 DIE：`Battle_Die_init` 按复活道具决定第一页（子状态 1／5），
-			# 之后 3／2 或 5／7／6、4／8 在同一个 Box2 窗口里换页；确认「返回主菜单吗?」
-			# 走 `Game_out()` 回标题，复活则 `SetNext(POSITION)` 继续打。
 			_open_defeat()
 			return
 		elif battle.result == "escaped":
@@ -1455,9 +1451,8 @@ func _choose_flee() -> void:
 	_refresh_display()
 
 
-## 原生状态 28 DIE（`Battle_Die_init`）：有复活道具先出子状态 3 的「使用%s[%s]复活吗?」，
-## 没有就出子状态 5 的「使用100元的情报使用费可以复活」；两页的「否／确定」都落到
-## 子状态 2／6 的「返回主菜单吗?」。野外战斗改为免费确认，不进入现金购买或消耗道具。
+## Battle_Position_mRun 先处理剧情触发器 8，再按 0x2E0 分流至 DIE2（5、6、7、9）。
+## 其余类型（含挑战战 8）进入 DIE，按 Battle_Die_init 优先使用道具，仅无道具时免费复活。
 ## 整屏先 `Battle_info_Capture()` 拍成模糊半透明底
 ## （`$Defeat` 是 WindowTransition，背景层由 `UiWindows` 的窗口栈统一挂），每条消息均完整收窗后再开窗。
 func _open_defeat() -> void:
@@ -1469,13 +1464,10 @@ func _open_defeat() -> void:
 	if battle.kind in [Battle.Kind.QUICK, Battle.Kind.RANKED, Battle.Kind.FRIENDLY, Battle.Kind.REMATCH]:
 		network_defeat_ready.emit()
 		_show_defeat_page(DefeatPage.NETWORK)
-	elif battle.allow_flee:
-		_show_defeat_page(DefeatPage.WILD_REVIVE)
+	elif _revive_available():
+		_show_defeat_page(DefeatPage.ITEM)
 	else:
-		var page := DefeatPage.FEE
-		if _revive_available():
-			page = DefeatPage.ITEM
-		_show_defeat_page(page)
+		_show_defeat_page(DefeatPage.FREE_REVIVE)
 	$Defeat.open_window()
 	_refresh_display()
 
@@ -1484,13 +1476,11 @@ func _open_defeat() -> void:
 func _show_defeat_page(page: int) -> void:
 	_defeat_page = page
 	match page:
-		DefeatPage.WILD_REVIVE:
+		DefeatPage.FREE_REVIVE:
 			$Defeat.present_select("免费复活吗?", 1)
 		DefeatPage.ITEM:
 			$Defeat.present_select(_assets.text_message(Msg.SOURCE,
 				Msg.Id.REVIVE_PROMPT) % ["", _revive_item_name()], 1)
-		DefeatPage.FEE:
-			$Defeat.present_message(_assets.text_message(Msg.SOURCE, Msg.Id.REVIVE_INFO_FEE))
 		DefeatPage.REVIVED:
 			$Defeat.present_message(_assets.text_message(Msg.SOURCE, Msg.Id.REVIVE_DONE))
 		DefeatPage.RETURN:
@@ -1511,17 +1501,11 @@ func _defeat_chosen(accepted: bool) -> void:
 	if phase != "defeat" or _closed:
 		return
 	match _defeat_page:
-		DefeatPage.WILD_REVIVE:
-			if accepted:
-				_defeat_revive(true)
-			else:
-				_defeat_previous = DefeatPage.WILD_REVIVE
-				_show_defeat_page(DefeatPage.RETURN)
-		DefeatPage.ITEM:
+		DefeatPage.FREE_REVIVE, DefeatPage.ITEM:
 			if accepted:
 				_defeat_revive()
 			else:
-				_defeat_previous = DefeatPage.ITEM
+				_defeat_previous = _defeat_page
 				_show_defeat_page(DefeatPage.RETURN)
 		DefeatPage.RETURN:
 			if accepted:
@@ -1535,12 +1519,6 @@ func _defeat_confirmed() -> void:
 	if phase != "defeat" or _closed:
 		return
 	match _defeat_page:
-		DefeatPage.FEE:
-			# 原生子状态 7 是 `Game_Cash` 的现金购买（`JB_sysPurchase`，真实货币）。离线工程没有
-			# 这条支付通道，与其余现金功能同口径：只提示，然后落到「返回主菜单吗?」。
-			_set_note("情报使用费需要现金商店，离线工程无法支付；请用复活道具或返回主菜单。")
-			_defeat_previous = DefeatPage.FEE
-			_show_defeat_page(DefeatPage.RETURN)
 		DefeatPage.REVIVED:
 			_defeat_exit("resume")
 		DefeatPage.NETWORK:
@@ -1549,11 +1527,11 @@ func _defeat_confirmed() -> void:
 
 ## 原生子状态 3 的「是」：扣 1 个复活道具（`Item_stdDels(7, 23, 1, 1)`）→ 全队
 ## `Battle_Die_Revival` 回满 → 子状态 4「全部复活了」；确定后 `SetNext(POSITION)` 继续战斗。
-## 野外免费复活复用恢复和后续时序，但不调用道具扣除或现金购买。
-func _defeat_revive(free: bool = false) -> void:
+## 没有复活道具时免费恢复，跳过现金购买。
+func _defeat_revive() -> void:
 	if battle.result != "lost":
 		return
-	if not free:
+	if _defeat_page == DefeatPage.ITEM:
 		var item_id: int = Battle.revive_item_id()
 		if not _consume_item.is_valid():
 			push_error("复活道具扣除入口不可用")

@@ -321,20 +321,27 @@ class DefeatedBattle extends RefCounted:
 
 
 func test_network_defeat_uses_native_message_and_finishes_after_confirmation() -> void:
-	var view := FixtureBattleView.new()
-	var window := DefeatWindow.new()
-	window.name = "Defeat"
-	view.add_child(window)
-	var assets := DefeatAssets.new()
-	view.add_child(assets)
-	view._assets = assets
-	view.battle = DefeatedBattle.new()
-	view._open_defeat()
-	assert_eq(view._defeat_page, view.DefeatPage.NETWORK)
-	assert_eq(window.message, "%d %d " % [Msg.Id.NETWORK_DEFEAT_QUICK, Msg.Id.NETWORK_DEFEAT_SUFFIX])
-	view._defeat_confirmed()
-	assert_true(window.closed)
-	view.free()
+	var messages := {Battle.Kind.QUICK: Msg.Id.NETWORK_DEFEAT_QUICK,
+		Battle.Kind.RANKED: Msg.Id.NETWORK_DEFEAT_RANKED,
+		Battle.Kind.FRIENDLY: Msg.Id.NETWORK_DEFEAT_FRIENDLY,
+		Battle.Kind.REMATCH: Msg.Id.NETWORK_DEFEAT_REMATCH}
+	for kind: int in messages:
+		var view := FixtureBattleView.new()
+		var window := DefeatWindow.new()
+		window.name = "Defeat"
+		view.add_child(window)
+		var assets := DefeatAssets.new()
+		view.add_child(assets)
+		view._assets = assets
+		view.battle = DefeatedBattle.new()
+		view.battle.kind = kind
+		view._progress = {"inventory": {7023: 1}}
+		view._open_defeat()
+		assert_eq(view._defeat_page, view.DefeatPage.NETWORK)
+		assert_eq(window.message, "%d %d " % [messages[kind], Msg.Id.NETWORK_DEFEAT_SUFFIX])
+		view._defeat_confirmed()
+		assert_true(window.closed)
+		view.free()
 
 
 class WildDefeatView extends FixtureBattleView:
@@ -373,25 +380,55 @@ func _wild_defeat_view(roll := 0) -> WildDefeatView:
 	return view
 
 
-func test_wild_defeat_yes_revives_without_payment_and_resumes_battle() -> void:
-	for balance: int in [0, 500]:
+func test_defeat_yes_revives_without_payment_and_resumes_battle() -> void:
+	for kind: int in [Battle.Kind.STANDARD, Battle.Kind.WILD, Battle.Kind.GUILD,
+			Battle.Kind.GUILD_EVENT, Battle.Kind.CHALLENGE, Battle.Kind.ISLAND]:
 		var view := _wild_defeat_view()
-		view._progress = {"parameter": {"moneyBalance": balance}, "inventory": {7023: 1}}
+		view.battle.kind = kind
+		view.battle.allow_flee = kind == Battle.Kind.WILD
+		view._progress = {"parameter": {"moneyBalance": 0}, "inventory": {}}
 		var charges: Array = []
 		view._consume_item = func(id: int, count: int) -> bool:
 			charges.append([id, count])
 			return true
 		view._open_defeat()
-		assert_eq(view._defeat_page, view.DefeatPage.WILD_REVIVE)
+		assert_eq(view._defeat_page, view.DefeatPage.FREE_REVIVE)
 		view._defeat_chosen(true)
 		assert_eq([view.battle.result, view.battle.balls[3].hp, view.battle.balls[3].sp],
 			[null, view.battle.balls[3].max_hp, view.battle.balls[3].max_sp])
-		assert_eq([view._progress.parameter.moneyBalance, view._progress.inventory[7023], charges],
-			[balance, 1, []])
+		assert_eq([view._progress.parameter.moneyBalance, view._progress.inventory, charges],
+			[0, {}, []])
 		assert_eq(view._defeat_page, view.DefeatPage.REVIVED)
 		view._defeat_confirmed()
 		view._defeat_transition_finished(false)
 		assert_true(view.resumed and not view._closed and view.phase == "position")
+		view.free()
+
+
+func test_defeat_offers_revive_item_first_and_consumes_once_on_acceptance() -> void:
+	for kind: int in [Battle.Kind.WILD, Battle.Kind.STANDARD]:
+		var view := _wild_defeat_view()
+		view.battle.kind = kind
+		view.battle.allow_flee = kind == Battle.Kind.WILD
+		view._assets = AssetCatalog
+		view._presentation = Presentation.new(AssetCatalog)
+		view._progress = {"inventory": {7023: 1}}
+		var charges: Array = []
+		view._consume_item = func(id: int, count: int) -> bool:
+			charges.append([id, count])
+			return true
+		view._open_defeat()
+		assert_eq(view._defeat_page, view.DefeatPage.ITEM)
+		view._defeat_chosen(false)
+		assert_eq(view._defeat_page, view.DefeatPage.RETURN)
+		view._defeat_chosen(false)
+		assert_eq(view._defeat_page, view.DefeatPage.ITEM)
+		assert_eq(charges, [])
+		view._defeat_chosen(true)
+		view._defeat_chosen(true)
+		assert_eq(charges, [[7023, 1]])
+		assert_eq(view._defeat_page, view.DefeatPage.REVIVED)
+		assert_eq(view.battle.balls[3].hp, view.battle.balls[3].max_hp)
 		view.free()
 
 
@@ -403,7 +440,7 @@ func test_wild_defeat_no_preserves_return_confirmation_and_failure_exit() -> voi
 	view._defeat_chosen(false)
 	assert_eq(view._defeat_page, view.DefeatPage.RETURN)
 	view._defeat_chosen(false)
-	assert_eq(view._defeat_page, view.DefeatPage.WILD_REVIVE)
+	assert_eq(view._defeat_page, view.DefeatPage.FREE_REVIVE)
 	assert_eq([view.battle.result, view.battle.balls[3].hp], ["lost", 0])
 	view._defeat_chosen(false)
 	view._defeat_chosen(true)
