@@ -688,14 +688,14 @@ func test_status_snapshots_follow_freeze_and_reflection() -> void:
 	var frozen: Dictionary = battle._skill_status_hit(3, 0, 2, 2, 10)
 	action._apply_hit(frozen)
 	assert_true(display[0].statuses.has(2), "冻结命中时立即显示状态")
-	var damage: Dictionary = battle._attack_hit(3, 0, 100, {0: 10}, false)
+	var damage: Dictionary = battle._percent_hp_hit(3, 0, 0, 100, {0: 10}, {}, false)[0]
 	action._apply_hit(damage)
 	assert_false(display[0].statuses.has(2), "受到伤害解除冻结时同步移除效果")
 	battle.balls[3].passives[25] = 100
 	battle.balls[0].passives[48] = 100
-	var reflected: Dictionary = battle._attack_hit(3, 0, 100, {0: 10, 3: 10}, false)
+	var reflected: Dictionary = battle._percent_hp_hit(3, 0, 0, 100, {0: 10, 3: 10}, {}, false)[0]
 	action._apply_hit(reflected)
-	reflected = battle._attack_hit(3, 0, 100, {0: 10, 3: 10}, false)
+	reflected = battle._percent_hp_hit(3, 0, 0, 100, {0: 10, 3: 10}, {}, false)[0]
 	action._apply_hit(reflected)
 	assert_true(display[3].statuses.has(StatusEffect.Code.POISON_HIGH), "反弹状态显示在攻击者")
 	assert_eq(events.slice(-4), [{"owner": 3, "effect": 25}, {"owner": 0, "effect": 48},
@@ -1156,7 +1156,7 @@ func test_legacy_suite() -> void:
 		func(_limit: int) -> int: return 0)
 	dying.balls[0].feel = 50
 	dying.balls[0].hp = 1
-	dying._attack_hit(3, 0, 100, {0: 999}, false)
+	dying._percent_hp_hit(3, 0, 0, 100, {0: 999}, {}, false)
 	assert_eq(int(dying.balls[0].feel), 30, "a defeated monster loses 20 feel")
 	# 饱食度 0 时 `atk1/atk2` 与 `def1/def2` 的百分比减半（`Param_dmg1BASIC`／`Param_dmg2BASIC`）。
 	var hungry := Battle.new(_battle_enemies(), _battle_party(),
@@ -1229,7 +1229,7 @@ func test_legacy_suite() -> void:
 	assert_eq(int(backoff.balls[3]["ai_target_group"]), Battle.AiTargetGroup.NONE,
 		"passive 64 clears the backoff it was queued with on the same turn")
 	# 普攻侧的被动（`Param_dmg1BASIC`）：37／38／39 是必杀（伤害 = 目标最大 HP）、
-	# 31／32／33 是无效化（伤害归零）、30 把伤害记进攻击方的吸血池（受伤时按池回血）、
+	# 31／32／33 是无效化（伤害归零）、30 把伤害记进攻击方的吸血池（命中时按段回血）、
 	# 35／36 让受方立即反击（把自己的 `ext[539]` 置成 35、锁住攻击方，见下方断言）。
 	var brutal := Battle.new(_battle_enemies(), _battle_party(),
 		func(_limit: int) -> int: return 0)
@@ -1276,7 +1276,7 @@ func test_legacy_suite() -> void:
 		int(ordinary.stats[5]) - int(ordinary.speed)],
 		[before_delay, 0, 200],
 		"a priority turn skips the native 200-speed delay")
-	# 技能侧按属性分档的免疫（40–45）与「倒下后自动复活一次」的 58（`Battle_Position_mRun`）。
+	# 技能侧按属性吸收（40–45）与「倒下后自动复活一次」的 58（`Battle_Position_mRun`）。
 	var warded := Battle.new(_battle_enemies(), _battle_party(),
 		func(_limit: int) -> int: return 0)
 	warded.balls[0].passives[40 + int(warded.balls[3].attribute)] = 100
@@ -1309,8 +1309,7 @@ func test_legacy_suite() -> void:
 		"passive 25 inflicts poison, the 48 resistance rebounds it, and a lethal hit carries none")
 	# 同一份名单要随命中结果交给界面（`battle_view` 据此推 556「发动」）。
 	passive_events.clear()
-	var landing: Dictionary = inflicting._attack_hit(3, 0, 100,
-		{0: int(inflicting.balls[0].hp) / 2}, false)
+	inflicting._percent_hp_hit(3, 0, 0, 100, {0: int(inflicting.balls[0].hp) / 2}, {}, false)
 	assert_eq(passive_events, [{"owner": 3, "effect": 25}],
 		"the landed hit carries the passive owner for the 556 notice")
 	# 技能附状态时的反弹（`Param_dmg2SKILL` 的 `case 1`／`0x18–1A`／`case 6`）：受方被动
@@ -1662,7 +1661,7 @@ func test_freeze_changes_damage_pool_not_hp() -> void:
 	target.statuses = {2: {"stacks": 1}, 9: {"stacks": 1}, 24: {"stacks": 1},
 		StatusEffect.Code.DEFENCE: {"stacks": 1}}
 	var pool := {0: 100}
-	var hit: Dictionary = battle._attack_hit(3, 0, 50, pool, false)
+	var hit: Dictionary = battle._percent_hp_hit(3, 0, 0, 50, pool, {}, false)[0]
 	assert_eq(int(hit.damage), 75, "槽 2 增加整份伤害池，再消费 50%")
 	assert_eq([int(target.hp), int(pool[0])], [9925, 75])
 	assert_false(target.statuses.has(2))
@@ -2284,6 +2283,26 @@ func test_native_lethal_poison_only_penalizes_first_death() -> void:
 		assert_eq(ball.feel, 80)
 
 
+func test_flee_counts_fallen_party_member_but_not_vacant_slot() -> void:
+	for present in [true, false]:
+		var party := _battle_party()
+		party[0].passives[63] = 0
+		party[1].passives[63] = 50
+		party[1].hp = 0
+		if not present:
+			party[1] = {}
+		party[2] = {}
+		var battle := Battle.new(_battle_enemies(), party, func(limit: int) -> int: return 70 % limit)
+		battle.actor = 3
+		battle.allow_flee = true
+		battle.hero_level = 41
+		var events := []
+		battle.passive_activated.connect(func(owner: int, effect: int): events.append([owner, effect]))
+		var outcome := battle.flee()
+		assert_eq([outcome.escaped, events], [present, [[4, 63]] if present else []],
+			"同级基础逃亡率 50%，倒下但仍在队的成员额外提供 50%")
+
+
 ## Param_atkIsRUNAWAY:13–56，比较敌方最高等级，逐只累计逃跑被动。
 func test_native_flee_thresholds() -> void:
 	for sample in [[4, 70], [-3, 50], [3, 50], [-7, 30], [-4, 30], [-8, 10], [0, 75]]:
@@ -2423,6 +2442,23 @@ func test_native_forced_party_attack() -> void:
 		battle.balls[slot].designated_target = 1
 		assert_true(battle.forced_auto())
 		assert_eq(battle.auto_action(true).action, "attack")
+
+
+func test_opening_priority_ignores_vacant_slots_on_both_sides() -> void:
+	# 目标只有一只时，原版按参战人数取余。按固定三槽取余会选中空位。
+	for owner in [0, 3]:
+		var enemy: Dictionary = _battle_enemies()[0]
+		var ally: Dictionary = _battle_party()[0]
+		var holder := enemy if owner == 0 else ally
+		var opponent := ally if owner == 0 else enemy
+		holder.speed = 100
+		holder.passives[Battle.PRIORITY_PASSIVE] = 70
+		opponent.speed = 1000
+		opponent.passives[Battle.PRIORITY_PASSIVE] = 0
+		var battle := Battle.new([enemy, {}, {}], [ally, {}, {}],
+			func(limit: int) -> int: return 2 % limit)
+		assert_eq([battle.opening_passive_owner, battle.actor, holder.designated_target],
+			[owner, owner, 3 - owner], "先发制人命中时应锁定对方唯一参战者并抢先行动")
 
 
 func test_native_opening_probability() -> void:

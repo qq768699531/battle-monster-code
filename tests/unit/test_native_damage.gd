@@ -318,6 +318,74 @@ func test_native_special_mode_death() -> void:
 		assert_eq([battle.balls[0].hp, battle.balls[0].feel], [0, 100])
 
 
+func test_physical_passives_settle_both_sides_on_the_same_hit() -> void:
+	# Param_dmg1SKILL 先结算目标，再结算攻击方。每段按剩余量取份额。
+	var hit := {"percent": 40, "all": false, "behind": false}
+	var observed := []
+	for effect in [30, 55, 47]:
+		var battle := _setup()
+		var source: Dictionary = battle.balls[3]
+		var target: Dictionary = battle.balls[0]
+		source.hp = 200
+		target.hp = 200
+		_roll = 25
+		if effect == 47:
+			source.passives[37] = 30
+			target.passives[47] = 60
+		else:
+			source.passives[30] = 40
+			if effect == 55:
+				target.passives[55] = 60
+		assert_true(battle.act("attack", 0, {}, {}, true, [hit]).ok)
+		var changes := []
+		for percent in [40, 100]:
+			var segment := hit.duplicate()
+			segment.percent = percent
+			for entry: Dictionary in battle.resolve_content_hit(segment, 0, []):
+				if entry.damage != 0:
+					changes.append([entry.target, entry.damage])
+		observed.append([source.hp, target.hp, changes])
+	assert_eq(observed, [
+		[300, 100, [[0, 40], [3, -40], [0, 60], [3, -60]]],
+		[100, 300, [[0, -40], [3, 40], [0, -60], [3, 60]]],
+		[0, 200, [[3, 200], [3, 300]]],
+	], "刃刀者、吸血反射、即死反射要同时更新 HP 和战斗飘字")
+
+
+func test_unspent_physical_drain_expires_before_next_action() -> void:
+	var battle := _setup()
+	battle.balls[3].hp = 200
+	battle.balls[3].passives[30] = 40
+	_roll = 25
+	_hit(battle, "attack", 40)
+	battle.finish_deferred_action()
+	assert_eq(battle.balls[3].hp, 240)
+	battle.actor = 0
+	var hit := {"percent": 100, "all": false, "behind": false}
+	assert_true(battle.act("attack", 3, {}, {}, true, [hit]).ok)
+	battle.resolve_content_hit(hit, 3, [])
+	assert_eq(battle.balls[3].hp, 140, "上次未命中的 60 点吸血不能在挨打时补发")
+
+
+func test_elemental_absorption_heals_on_matching_skill_hit() -> void:
+	# Param_dmg2BASIC：被动值同时决定发动概率和按伤害折算的治疗比例。
+	for attribute in 6:
+		var outcomes := []
+		for sample in [[39, 200], [40, 200], [39, 490]]:
+			var battle := _setup()
+			battle.balls[3].attribute = attribute
+			var target: Dictionary = battle.balls[0]
+			target.attribute = attribute
+			target.hp = sample[1]
+			target.passives[40 + attribute] = 40
+			_roll = sample[0]
+			var hit := _hit(battle, "skill")
+			outcomes.append([target.hp, hit.damage, _events])
+		var activated := [[0, 40 + attribute]]
+		assert_eq(outcomes, [[240, -40, activated], [100, 100, []], [500, -10, activated]],
+			"属性 %d 应免伤并按实际回血量显示" % attribute)
+
+
 func test_native_heal_limit() -> void:
 	var battle := _setup(0)
 	battle.balls[0].max_hp = 100
@@ -377,6 +445,18 @@ func test_native_item_revival() -> void:
 	var item := {"id": 1017, "detail_slots": [0, 0, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0]}
 	assert_true(battle.use_item(item, 4).consumed)
 	assert_eq([ball.hp, ball.sp, ball.speed, ball.ai_target_group], [10, 1, 1, 0])
+
+
+func test_critical_notice_precedes_physical_status() -> void:
+	var battle := _setup()
+	battle.balls[3].passives[60] = 15
+	battle.balls[3].passives[26] = 30
+	var hit := {"percent": 100, "all": false, "behind": false}
+	assert_true(battle.act("attack", 0, {}, {}, true, [hit]).ok)
+	# 普攻暴击，跳过投毒，命中限制者，后续状态判定不暴击。
+	_percent_rolls = [5, 99, 10, 99, 99, 99]
+	var result := battle.resolve_content_hit(hit, 0, [])
+	assert_eq([result[0].damage, _events], [165, [[3, 60], [3, 26]]])
 
 
 func test_native_inflicted_passive_fallthrough() -> void:

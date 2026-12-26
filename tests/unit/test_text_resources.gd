@@ -16,6 +16,15 @@ func test_menu_messages_resolve_through_translation() -> void:
 	assert_eq(_assets.text_message(Msg.SOURCE, Msg.Id.LOCKED), "[已上锁]")
 
 
+func test_elemental_absorption_names_match_all_three_ranks() -> void:
+	for group in [[118, "水的吸收"], [121, "火的吸收"], [124, "木的吸收"]]:
+		var names := []
+		for rank in 3:
+			var record := "item_skill.group.%d.name" % (group[0] + rank)
+			names.append(_assets.text_message("common/item_skill.dat", record))
+		assert_eq(names, [group[1], group[1], group[1]])
+
+
 func test_npc_names_center_without_padding_in_name_plate() -> void:
 	var plate: Control = preload("res://engine/ui/name_plate/name_plate.tscn").instantiate()
 	add_child_autofree(plate)
