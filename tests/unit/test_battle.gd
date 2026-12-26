@@ -1016,9 +1016,12 @@ func test_legacy_suite() -> void:
 	var revive_item := {"id": 1017, "detail_slots": [0, 0, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0]}
 	var full := int(items.use_item(heal, 3).get("code", 0))
 	items.balls[3].hp = 0
+	items.balls[3].statuses = {27: {"remaining": -2, "stacks": 1, "value": 100},
+		33: {"remaining": 1, "stacks": 1}}
 	var downed := int(items.use_item(heal, 3).get("code", 0))
 	var alive := int(items.use_item(revive_item, 4).get("code", 0))
 	var recovered: Dictionary = items.use_item(revive_item, 3)
+	assert_true(items.balls[3].statuses.is_empty(), "复活道具连防御等非异常效果一起清除")
 	assert_eq([full, downed, alive, int(recovered.get("code", 0)), int(items.balls[3].hp)],
 		[ItemEffect.Code.HP_FULL, ItemEffect.Code.TARGET_DOWN, ItemEffect.Code.NOT_DOWN, ItemEffect.Code.REVIVED,
 			int(items.balls[3].max_hp) * 10 / 100],
@@ -1269,9 +1272,11 @@ func test_legacy_suite() -> void:
 	var striking: Dictionary = skipping.balls[3]
 	striking.priority = Battle.PRIORITY_BOOST
 	var before_delay := int(striking.speed)
-	skipping._delay(striking)
+	skipping.actor = 3
+	skipping.skip_missing_target()
 	var ordinary: Dictionary = skipping.balls[4]
-	skipping._delay(ordinary)
+	skipping.actor = 4
+	skipping.skip_missing_target()
 	assert_eq([int(striking.speed), int(striking.priority),
 		int(ordinary.stats[5]) - int(ordinary.speed)],
 		[before_delay, 0, 200],
@@ -1398,8 +1403,7 @@ func test_legacy_suite() -> void:
 	slotted.balls[4].statuses[9] = {"stacks": 1, "remaining": 3}
 	assert_eq(slotted._active_defense(slotted.balls[4]), 100 + 100 - 50,
 		"defence and shield slots follow the native def1ACTIVE table")
-	# 异常状态治疗道具（`Ball_stdUse` 的索引 8–16）：索引 8 清毒槽 27／29 并返回 7，
-	# 没有可治疗的状态时返回 8；索引 16 清全部槽。减速状态 38／39／40 只减速度、不打伤害。
+	# 索引 8 清三段毒槽并返回 7，没有可治疗的状态时返回 8。
 	var curable := Battle.new(_battle_enemies(), _battle_party(),
 		func(_limit: int) -> int: return 0)
 	curable.balls[3].statuses = {
@@ -1408,8 +1412,10 @@ func test_legacy_suite() -> void:
 	var cure := {"id": 1008, "detail_slots": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}
 	assert_eq([int(curable.use_item(cure, 3).get("code", 0)), curable.balls[3].statuses.size()],
 		[ItemEffect.Code.CURED, 1], "the curse item clears the poison slots and keeps the weakness")
-	assert_eq(int(curable.use_item({"id": 1016, "detail_slots": []}, 3).get("code", 0)),
-		ItemEffect.Code.CURED, "index 16 clears every slot")
+	var remedy := {"id": 1016, "detail_slots": []}
+	var no_cure := curable.use_item(remedy, 3)
+	assert_eq([no_cure.code, no_cure.consumed], [ItemEffect.Code.CURE_NONE, false],
+		"只有攻击降低时不消耗万能药")
 	var slowed := Battle.new(_battle_enemies(), _battle_party(),
 		func(_limit: int) -> int: return 0)
 	var slow_hit: Dictionary = slowed._status_hit(3, 0, 39)
@@ -1417,7 +1423,7 @@ func test_legacy_suite() -> void:
 	assert_true(int(slow_hit.damage) == 0 and int(slow_hit.speed_loss) == loss and
 		int(slowed.balls[0].speed) == int(slowed.balls[0].stats[5]) - loss,
 		"the slow status removes half of maximum speed without damage")
-	# 状态码 35（原生 `case 0x23`）清目标的 17 个槽（毒／封印／护盾／回复／减伤），不动攻防加成槽；
+	# 状态码 35（原生 `case 0x23`）清目标的八组异常，不动攻防加成槽；
 	# 36／37／49（`LABEL_21`）按预先计算的伤害／治疗池结算。
 	var purged := Battle.new(_battle_enemies(), _battle_party(),
 		func(_limit: int) -> int: return 0)
@@ -1667,12 +1673,12 @@ func test_freeze_changes_damage_pool_not_hp() -> void:
 	assert_false(target.statuses.has(2))
 	assert_false(target.statuses.has(9))
 	assert_false(target.statuses.has(StatusEffect.Code.DEFENCE))
-	assert_true(target.statuses.has(24), "减伤槽不在伤害结算时清除")
+	assert_true(target.statuses.has(24), "变蛙不在伤害结算时清除")
 	target.statuses[2] = {"stacks": 1}
 	target.statuses[9] = {"stacks": 1}
 	target.statuses[StatusEffect.Code.DEFENCE] = {"stacks": 1}
 	assert_eq(battle._freeze(target, 0), 0)
-	assert_true(target.statuses.has(2) and target.statuses.has(9), "零伤害保留增伤槽与护盾")
+	assert_true(target.statuses.has(2) and target.statuses.has(9), "零伤害保留冻结与睡眠")
 	assert_false(target.statuses.has(StatusEffect.Code.DEFENCE), "零伤害仍清除防御槽")
 	var skill_pool := {0: 100}
 	battle._percent_hp_hit(3, 0, 36, 50, skill_pool, {})
@@ -1760,6 +1766,29 @@ func test_awakened_profile_changes_skill_targets_and_segments() -> void:
 
 ## C001 · Battle_Target_Next:3–25 → Battle_Delay_init:17 → Battle_Delay_Proc:36–44。
 ## 不带先手与免延迟，确认目标后扣 200，命中记录区分普攻和技能。
+func test_cure_all_only_removes_the_eight_ailment_groups() -> void:
+	var battle := Battle.new(_battle_enemies(), _battle_party(), func(limit: int) -> int: return limit - 1)
+	battle.actor = 3
+	var patient: Dictionary = battle.balls[4]
+	for code in range(1, 34):
+		patient.statuses[code] = {"remaining": 3, "stacks": 1}
+	var response := battle.use_item({"id": 1016, "detail_slots": []}, 4)
+	assert_eq(response.get("cleared"), 17)
+	assert_eq(patient.statuses.keys(), [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 30, 31, 32, 33])
+
+
+func test_cure_items_include_every_native_slot() -> void:
+	var battle := Battle.new(_battle_enemies(), _battle_party(), func(limit: int) -> int: return limit - 1)
+	battle.actor = 3
+	var patient: Dictionary = battle.balls[4]
+	# Ball_stdUse 按小端字节逐槽读取，单独命中组内任意一槽就应消耗道具。
+	for sample in [[1008, 28], [1012, 9], [1013, 3], [1015, 25]]:
+		patient.statuses = {sample[1]: {"remaining": -2, "stacks": 1}, 21: {"remaining": 3, "stacks": 1}}
+		var response := battle.use_item({"id": sample[0], "detail_slots": []}, 4)
+		assert_eq([response.code, response.consumed, patient.statuses.keys()],
+			[ItemEffect.Code.CURED, true, [21]], str(sample))
+
+
 func test_native_return_delay_on_failed_flee_and_empty_target_list() -> void:
 	for reason in ["flee", "empty", "confused"]:
 		var battle := Battle.new(_battle_enemies(), _battle_party(),
@@ -1773,6 +1802,9 @@ func test_native_return_delay_on_failed_flee_and_empty_target_list() -> void:
 		battle.balls[3].speed = 300
 		battle.balls[3].ai_target_group = 2
 		battle.balls[3].passives[65] = 0
+		battle.balls[3].statuses = {
+			StatusEffect.Code.SEAL: {"stacks": 1, "remaining": -2},
+			12: {"stacks": 1, "remaining": 1}, 14: {"stacks": 1, "remaining": 1}}
 		if reason == "flee":
 			battle.balls[0].speed = 200
 			battle.allow_flee = true
@@ -1788,6 +1820,9 @@ func test_native_return_delay_on_failed_flee_and_empty_target_list() -> void:
 			assert_eq(battle.result, "won")
 		assert_eq(battle.balls[3].speed, 100)
 		assert_eq(battle.balls[3].ai_target_group, 1)
+		var statuses: Dictionary = battle.balls[3].statuses
+		assert_true(not statuses.has(StatusEffect.Code.SEAL) and statuses.has(12) and statuses.has(14),
+			"%s 应消耗最后一手沉默，保留普攻和技能增益" % reason)
 		assert_eq(battle.turns, 1)
 
 

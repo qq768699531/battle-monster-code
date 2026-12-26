@@ -255,6 +255,29 @@ func test_native_skill_slot_strength() -> void:
 		assert_eq(target.statuses.get(code, {}).get("stacks", 0), 1)
 
 
+func test_control_expires_after_own_skips_without_ticking_poison() -> void:
+	# Param_dmg2SKILL 相性有利写 3，否则写 -3。Battle_Character_init 跳过受控者，
+	# 直到重新选到能行动的对象才进入 Battle_Poison_init。
+	for attribute in [0, 1, 5]:
+		var battle := _setup()
+		var target: Dictionary = battle.balls[0]
+		target.attribute = attribute
+		_cast(battle, 9)
+		battle.finish_deferred_action()
+		target.statuses[27] = {"remaining": -2, "stacks": 1, "value": 100}
+		for ball: Dictionary in battle.balls:
+			ball.speed = 0
+		battle.balls[3].speed = 100
+		var turns := 3 if attribute == 1 else 2
+		target.speed = 200 * turns + 1
+		battle.select_actor()
+		assert_eq([battle.actor, target.speed, target.statuses.keys()], [3, 1, [27]])
+		battle.balls[3].speed = 0
+		battle.select_actor()
+		assert_eq([battle.actor, battle.settle_poison(battle.actor).damage, target.statuses.is_empty()],
+			[0, 30, true])
+
+
 func test_native_skill_rejection() -> void:
 	for code in [34, 50, 255]:
 		var battle := _setup()
@@ -492,6 +515,21 @@ func test_native_invalid_physical_codes() -> void:
 		assert_true(battle.resolve_content_hit(hit, 0, sounds).is_empty())
 		assert_true(sounds.is_empty())
 		assert_eq(battle.balls[0].hp, 500)
+
+
+func test_multihit_poison_uses_full_power_after_partial_damage() -> void:
+	# Battle_Monster_0131_procCurr 先消费 50%，再消费余量的 100% 并触发被动 25。
+	for frozen in [false, true]:
+		var battle := _setup()
+		battle.balls[3].species = 131
+		battle.balls[3].passives[25] = 100
+		var target: Dictionary = battle.balls[0]
+		if frozen:
+			target.statuses[2] = {"remaining": 3, "stacks": 1}
+		_hit(battle, "attack", 50)
+		assert_false(target.statuses.has(27))
+		_hit(battle, "attack", 100, false)
+		assert_eq([target.statuses[27].value, target.hp], [150, 275] if frozen else [100, 350])
 
 
 func test_native_strongest_poison_value() -> void:

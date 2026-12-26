@@ -102,11 +102,8 @@ const SKILL_REFLECT_PASSIVES := {1: REFLECT_SKILL_1_PASSIVE, 6: REFLECT_SKILL_6_
 ## 与技能侧的 `_skill_status_hit` 判定，这里只管减速本身。
 const SLOW_CODES := [38, 39, 40]
 const SLOW_VALUES := [30, 50, 70]
-## 状态码 35（原生 `case 0x23`）：不打伤害，把**目标**的这 17 个槽清空（毒 27–29、6、8、1、
-## 护盾 9–11、回复 2–5、封印 7、减伤 24–26），随后给槽 0 写一条「持续 29」的计数。
-## 槽 0 的消费者没定位到，所以这里只做清槽。
+## Param_dmg2SKILL 的技能 35 清目标八组异常，槽 0 只用于播放特效。
 const CLEAR_STATUS := 35
-const CLEAR_CODES := [27, 28, 29, 6, 8, 1, 9, 10, 11, 2, 3, 4, 5, 7, 24, 25, 26]
 ## `Param_dmg2BASIC` 的技能吸血比例，按技能码 41–44 排列。
 const SKILL_DRAIN_PERCENT := [50, 60, 70, 80]
 const SKILL_DRAIN_FIRST := 41
@@ -122,10 +119,9 @@ const POISON_PERCENT := [[10, 30, 50], [20, 40, 60], [20, 40, 70]]
 ## 槽 18–20 用 0x643C1E00，槽 24–26 分别用 0x1E140A00、0x281E1400、0x32281E00。
 const TAKEN_UP_TABLE := [0, 30, 60, 100]
 const TAKEN_DOWN_TABLE := [[0, 10, 20, 30], [0, 20, 30, 40], [0, 30, 40, 50]]
-## `Param_dmgFREEZE`：正伤害池会清掉槽 2–5 和护盾 9–11；槽 2–5 按层数增加伤害池。
-## 防御槽 33 无论伤害池是否为零都清除。
-const FROZEN_SLOTS := [2, 3, 4, 5, 9, 10, 11]
-const REGEN_PERCENT := {2: 50, 3: 100, 4: 150, 5: 200}
+## Param_dmgFREEZE 中冻结按层增加伤害，睡眠只解除。
+const BREAK_ON_DAMAGE := [2, 3, 4, 5, 9, 10, 11]
+const FREEZE_DAMAGE_PERCENT := {2: 50, 3: 100, 4: 150, 5: 200}
 ## 原生 `Battle_Defence_mRun`：每帧 `Object_procRUN` 之后 `if (run_counter > 20)` 才
 ## `BattleCanvas_SetNext(BATTLE_STATE_POSITION)`，所以防御指令整段 21 帧（0.05 秒/帧 ≈ 1.05 秒，
 ## 正好是防御图标 `b_effect` 动作 17 的长度），图标在这段时间里从第 0 帧开始播。
@@ -515,9 +511,7 @@ func use_item(item: Dictionary, target: int) -> Dictionary:
 		if response.code == ItemEffect.Code.REVIVED:
 			ball.ai_target_group = AiTargetGroup.NONE
 		# Battle_Target_Next:15–17，进入 ITEM2 时消耗使用者的行动。
-		if int(balls[actor].priority) == 0:
-			_tick_statuses(actor, 5)
-		_delay(balls[actor])
+		_delay(actor, ActionType.ITEM)
 	if bool(response.get("ok", false)) and feel_passive and \
 			int(response.get("code", -1)) in [ItemEffect.Code.FEEL_GOOD, ItemEffect.Code.FEEL_BAD]:
 		response["passive_slots_before"] = slots
@@ -741,10 +735,7 @@ func select_actor() -> void:
 				func(code: int) -> bool: return ball.statuses.has(code)):
 			return
 		# 原生以类型 9 消费受控单位的这一手，不执行攻击／技能，也不消耗专属增益。
-		var priority := int(ball["priority"]) > 0
-		_delay(ball)
-		if not priority:
-			_tick_statuses(actor, 9)
+		_delay(actor, ActionType.SKIP)
 
 
 func _reset_living_speed() -> void:
@@ -798,7 +789,7 @@ func auto_action(player_controlled := false) -> Dictionary:
 ## Battle_Target_init:234–237，候选全部离场时动作码 9 直接回位。
 ## 调用方与行动者已离场的路径共用 select_actor，不能再从空表抽取。
 func skip_missing_target() -> void:
-	_delay(balls[actor])
+	_delay(actor, ActionType.SKIP)
 	turns += 1
 
 
@@ -1125,9 +1116,10 @@ func _critical_chance(attacker: Dictionary, defender: Dictionary, strength: int)
 	return chance
 
 
-## 附状态和反弹都经过技能状态结算，后者可能再触发受方的抗性。
+## Param_dmg1PASSIVE 以本段余量判断是否致死，随后 Param_dmg2SKILL 取受方 PINFO[2] 施加状态。
+## 反弹时改读攻击方的 PINFO[2]，还可能再次触发抗性。
 func _passive_status(attacker_index: int, target_index: int, damage: int,
-		attacker_pool := 0) -> Dictionary:
+		attacker_pool := 0, target_power := -1) -> Dictionary:
 	var attacker: Dictionary = balls[attacker_index]
 	var defender: Dictionary = balls[target_index]
 	if damage <= 0 or damage >= int(MemberState.value(defender, "hp")):
@@ -1142,7 +1134,8 @@ func _passive_status(attacker_index: int, target_index: int, damage: int,
 			status_hit = _skill_status_hit(target_index, attacker_index, code, code, attacker_pool)
 			_notice_passive(defender, int(entry[2]))
 		else:
-			status_hit = _skill_status_hit(attacker_index, target_index, code, code, damage)
+			var power := damage if target_power < 0 else target_power
+			status_hit = _skill_status_hit(attacker_index, target_index, code, code, power)
 		return {"hit": status_hit}
 	return {}
 
@@ -1188,8 +1181,7 @@ func _status_hit(attacker_index: int, target_index: int, code: int, poison_power
 		return {"target": target_index, "damage": 0, "critical": false, "speed_loss": slow,
 			"status": code, "statuses": balls[target_index].statuses.duplicate(true)}
 	if code == CLEAR_STATUS:
-		for slot_code: int in CLEAR_CODES:
-			balls[target_index].statuses.erase(slot_code)
+		StatusEffect.cure(balls[target_index].statuses)
 		return {"target": target_index, "damage": 0, "critical": false, "speed_loss": 0,
 			"status": code, "statuses": balls[target_index].statuses.duplicate(true)}
 	var receiver := target_index
@@ -1241,24 +1233,20 @@ func _skill_status_hit(attacker_index: int, target_index: int, code: int, skill_
 	return _status_hit(attacker_index, target_index, code, damage_pool)
 
 
-## 原生的目标解析：`Battle_objARMY(n2, n2_1)` 在 `+156`（槽 8）非 0 时返回
-## `n2_1 + 3` 或 `n2_1`——也就是「同一侧」的那一只；本工程按
-## 0–2 敌方、3–5 我方 编号，所以诱惑把目标在 `±3` 上翻边。
-## `Battle_Delay_Proc` 的逐槽递减：id −3 → −2，3 → 2 → 1，其余（1／−2 等）直接清槽。
-## `kind` 是行动类型（1 普攻、2 技能、3 防御）；槽 12／13 只在普攻后 tick，14–17 只在技能后 tick，
-## 位掩码 `0x238000` 的位号以槽 12 为起点：27–29 与 33 不在这里 tick。
-const STATUS_TICK_OLD := [27, 28, 29, 33]
+## Battle_Target_Next 和 Battle_Character_init 传给 Battle_Delay_Proc 的行动类型。
+enum ActionType { ATTACK = 1, SKILL = 2, GUARD = 3, FLEE = 4, ITEM = 5, CAPTURE = 7, SKIP = 9 }
 
+## Battle_Delay_Proc 的位掩码 0x238000 以槽 12 为起点，排除中毒和防御。
 func _tick_statuses(actor_index: int, kind: int) -> void:
 	if actor_index < 0 or actor_index >= balls.size() or balls[actor_index].is_empty():
 		return
 	var statuses: Dictionary = balls[actor_index].statuses
-	for code: int in statuses.keys().duplicate():
-		if STATUS_TICK_OLD.has(code):
+	for code: int in statuses.keys():
+		if StatusEffect.POISON_CODES.has(code) or code == StatusEffect.Code.DEFENCE:
 			continue
-		if code in [12, 13] and kind != 1:
+		if code in [12, 13] and kind != ActionType.ATTACK:
 			continue
-		if code in [14, 15, 16, 17] and kind != 2:
+		if code in [14, 15, 16, 17] and kind != ActionType.SKILL:
 			continue
 		_tick_slot(statuses, code)
 
@@ -1323,12 +1311,7 @@ func settle_poison(index: int, poison_state_init := true) -> Dictionary:
 		if tier > 0:
 			total += int(status.get("value", 0)) * int(POISON_PERCENT[slot][tier - 1]) * \
 				int(status.stacks) / 100
-		if int(status.remaining) == -3:
-			status.remaining = -2
-		elif int(status.remaining) in [3, 2]:
-			status.remaining -= 1
-		else:
-			statuses.erase(code)
+		_tick_slot(statuses, code)
 	if total <= 0:
 		return {"damage": 0, "passive_healed": passive_healed}
 	MemberState.set_value(ball, "hp", maxi(0, previous - total))
@@ -1342,7 +1325,7 @@ func settle_poison(index: int, poison_state_init := true) -> Dictionary:
 ## `Param_dmgBASIC`／`Param_dmgNUMBER` 用完整伤害生成数字和命中特效；
 ## `Ball_stdHP` 只夹取实际 HP，不能用扣血差值截断过量伤害或把后续命中变成 MISS。
 func _percent_hp_hit(attacker_index: int, target_index: int, code: int, percent: int,
-		pool: Dictionary, healing_pool: Dictionary, skill := true) -> Array:
+		pool: Dictionary, healing_pool: Dictionary, skill := true, status_power: Dictionary = {}) -> Array:
 	var attacker: Dictionary = balls[attacker_index]
 	var defender: Dictionary = balls[target_index]
 	var critical := _roll(100) < _critical_chance(attacker, defender, _strength(attacker, defender))
@@ -1367,12 +1350,16 @@ func _percent_hp_hit(attacker_index: int, target_index: int, code: int, percent:
 		if pass_index == 1 and damage_budget <= 0 and healing_budget <= 0:
 			continue
 		var ball: Dictionary = balls[index]
+		var before_freeze := damage_budget
 		damage_budget = _freeze(ball, damage_budget)
+		# Param_dmgFREEZE 放大时同时写 PINFO[1]、[2]，后面的分段扣减只写 [1]。
+		if damage_budget != before_freeze or not status_power.has(index):
+			status_power[index] = damage_budget
 		var passive_status := {}
 		if not skill and percent == 100 and damage_budget > 0:
 			var other := attacker_index if pass_index == 0 else target_index
 			passive_status = _passive_status(other, index, damage_budget,
-				int(pool.get(other, balls[other].get("pending", 0))))
+				int(status_power.get(other, pool.get(other, 0))), int(status_power[index]))
 		var damage_base := damage_budget * absi(percent) / 100
 		var healing_base := healing_budget * absi(percent) / 100
 		native_success = damage_base > 0 or healing_base > 0
@@ -1411,15 +1398,15 @@ func _percent_hp_hit(attacker_index: int, target_index: int, code: int, percent:
 
 
 ## `Param_dmgFREEZE` 在结算前放大尚未消费的伤害池，不修改生命值；只在伤害池为正时清除
-## 槽 2–5 和护盾。防御槽始终清除，减伤槽 24–26 不在此处清除。
+## 冻结和睡眠。防御槽始终清除，变蛙不在此处清除。
 func _freeze(defender: Dictionary, damage_pool: int) -> int:
 	defender.statuses.erase(StatusEffect.Code.DEFENCE)
 	if damage_pool <= 0:
 		return damage_pool
 	var increase := 0
-	for code: int in REGEN_PERCENT:
-		increase += int(REGEN_PERCENT[code]) * _slot_count(defender, code)
-	for code: int in FROZEN_SLOTS:
+	for code: int in FREEZE_DAMAGE_PERCENT:
+		increase += int(FREEZE_DAMAGE_PERCENT[code]) * _slot_count(defender, code)
+	for code: int in BREAK_ON_DAMAGE:
 		defender.statuses.erase(code)
 	return damage_pool + damage_pool * increase / 100
 
@@ -1428,7 +1415,8 @@ func _freeze(defender: Dictionary, damage_pool: int) -> int:
 ## （`Param_atkPASSIVE(…, 65)`）。开头先消费 `ext[539]`：非 0 就清 0 并**直接返回**（`0x34ade`／
 ## `0x34ae2`），连 `ext[536]` 自减与 34 个主动状态槽的 tick（`0x34b16` 起）都跳过——本模型的
 ## 抢先行动这一手不减目标组计数。
-func _delay(ball: Dictionary) -> void:
+func _delay(actor_index: int, kind: ActionType) -> void:
+	var ball: Dictionary = balls[actor_index]
 	if int(ball["priority"]) > 0:
 		ball["priority"] = 0
 		return
@@ -1438,6 +1426,7 @@ func _delay(ball: Dictionary) -> void:
 		_notice_passive(ball, 65)
 	if int(ball["ai_target_group"]) > 0:
 		ball["ai_target_group"] = int(ball["ai_target_group"]) - 1
+	_tick_statuses(actor_index, kind)
 
 
 ## Battle_objNextPosition 在阵亡回位时清空主动状态槽。每次阵亡都清，不受复活次数限制。
@@ -1493,7 +1482,7 @@ func flee() -> Dictionary:
 	if escaped:
 		result = "escaped"
 	else:
-		_delay(balls[actor])
+		_delay(actor, ActionType.FLEE)
 		select_actor()
 	turns += 1
 	return {"ok": true, "escaped": escaped}
@@ -1508,8 +1497,6 @@ const CAPTURE_ESCAPE_START := [8, 7, 6, 5, 2, 1]
 const CAPTURE_BONUS := [[5, 4, 3, 2, 1, 1], [6, 5, 4, 3, 1, 1], [7, 6, 5, 4, 2, 2],
 	[8, 7, 6, 5, 2, 2], [9, 8, 7, 6, 3, 3], [10, 9, 8, 7, 3, 3],
 	[11, 10, 9, 8, 4, 4], [12, 11, 10, 9, 4, 4]]
-## `Battle_Target_Next` 的捕获行动类型，传给 `Battle_Delay_Proc` 递减状态。
-const CAPTURE_ACTION_TYPE := 7
 ## 剩余 HP 每低一档（从 90% 起每 10%）各 +3；`v4 -= 30` 是同函数里的固定起点减值。
 const CAPTURE_HP_START_PERCENT := 90
 const CAPTURE_HP_STEP_PERCENT := 10
@@ -1658,9 +1645,7 @@ func throw_capture(item: Dictionary, target_index: int, consume_item: Callable) 
 		hero_ability, preferred_mastery, standard_level)
 	if not consume_item.call(int(item.id), 1):
 		return {"ok": false, "error": "捕获道具数量不足或背包不可用"}
-	if int(balls[actor]["priority"]) == 0:
-		_tick_statuses(actor, CAPTURE_ACTION_TYPE)
-	_delay(balls[actor])
+	_delay(actor, ActionType.CAPTURE)
 	var caught: bool = _roll(1000) < 10 * rating
 	# Battle_Capture_Action_IsCapture:99–124 原生 6、7 号球设置保存标志，究极球沿用同一规则。
 	var special := CaptureBall.is_special(item.type, item.index)
@@ -1968,14 +1953,12 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 			pool, healing_pool)
 	# Battle_Target_Next 通过 BattleCanvas_SetNext 同步执行攻击／技能初始化，
 	# 再调用 Battle_Delay_init。先用当前状态计算本次伤害或治疗，成功出手才消耗回合。
-	if int(ball["priority"]) == 0:
-		var action_type := 1
-		if skill:
-			action_type = 2
-		elif action == "guard":
-			action_type = 3
-		_tick_statuses(actor_index, action_type)
-	_delay(ball)
+	var action_type := ActionType.ATTACK
+	if skill:
+		action_type = ActionType.SKILL
+	elif action == "guard":
+		action_type = ActionType.GUARD
+	_delay(actor_index, action_type)
 	if skill:
 		MemberState.set_value(ball, "sp", int(MemberState.value(ball, "sp")) - 1)
 		# 原生 `Battle_Delay_init`：`Battle_Delay_Proc` 之后、本回合是技能时把 `ext[536]`
@@ -1989,12 +1972,16 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 			_notice_passive(ball, SKILL_BACKOFF_PASSIVE)
 
 	var steps: Array[Dictionary] = []
+	# Param_dmg1BASIC／Param_dmg2BASIC 给每个目标各写一份伤害余量 [1] 和附状态强度 [2]。
+	var status_power := pool.duplicate()
+	status_power[actor_index] = int(ball.get("pending", 0))
 	var context := {"actor": actor_index, "target": target, "candidates": candidates,
 		"face_target": target_flags in [33, 65],
-		"skill": skill, "status_code": status_code, "pool": pool, "healing_pool": healing_pool}
+		"skill": skill, "status_code": status_code, "pool": pool, "healing_pool": healing_pool,
+		"status_power": status_power}
 	if action == "guard":
 		# `Battle_Defence_init` → `Param_dmg2SKILL(自身, 自身, 0x21, 100)`：写槽 33
-		# （`id 1`、持续 17、层数 +1），`Param_def1ACTIVE` 每层 +100% 防御，挨打时被清掉。
+		# （`id 1`、图标 17、层数 +1），`Param_def1ACTIVE` 每层 +100% 防御，挨打时被清掉。
 		_apply_slot(ball, StatusEffect.Code.DEFENCE, 1)
 		# 槽是在状态入场（`init`）时写好的，所以防御图标从 DEFENCE 第一帧就开始画；
 		# 第 0 步带上写好的整份状态表，展示层据此换图标，不必等 `_state_25` 刷显示。
@@ -2112,13 +2099,13 @@ func _resolve_action_hits(context: Dictionary, pending_hits: Array, sounds: Arra
 				continue
 			if MODELED_STATUS.has(skill_code):
 				var status_hit := _skill_status_hit(int(context.actor), hit_target, skill_code,
-					recorded_skill_code, int(pool.get(hit_target, 0)))
+					recorded_skill_code, int(context.status_power.get(hit_target, 0)))
 				resolved.append(status_hit)
 				succeeded = status_hit.has("status")
 			else:
 				var code := FLIP_DIRECTION if not skill and bool(hit["behind"]) else skill_code
 				resolved = _percent_hp_hit(source, hit_target, code, int(hit["percent"]),
-					pool, healing_pool, skill)
+					pool, healing_pool, skill, context.status_power)
 				succeeded = not resolved.is_empty() and bool(resolved[0]["native_success"])
 			hits.append_array(resolved)
 			if succeeded and hit.has("sound"):

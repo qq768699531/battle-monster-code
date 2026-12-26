@@ -83,12 +83,7 @@ const PASSIVE_SLOT_COUNT := 6
 const ITEM_FIRST_REVIVE := 17
 const ITEM_LAST_REVIVE := 18
 
-## 异常状态治疗道具（索引 8–15 各清一组槽，索引 16 清全部）。原生 `Ball_stdUse` 的常量块
-## 是 `1907739/6/8/1/723465/84148994/7/1710360` 这 8 个 dword，逐字节为
-## `[27,29,29,0] [6,0,0,0] [8,0,0,0] [1,0,0,0] [73,10,11,0] [2,4,4,5] [7,0,0,0] [24,26,26,0]`——
-## 重复的 29／4／26 与缺失的 28／3／25 是原生数据本身的笔误，73 超出 34 槽范围，这里只留有效槽号。
 const ITEM_FIRST_CURE := 8
-const CURE_SLOTS := [[27, 29], [6], [8], [1], [10, 11], [2, 4, 5], [7], [24, 26]]
 const CURE_ALL := 16
 
 ## 食物／心情道具（`Ball_stdUse` 的 `n16_1 <= 36`／`== 37` 与第 7 组第 20 号三支）：
@@ -636,21 +631,16 @@ static func _ability_recovery(item: Dictionary) -> Dictionary:
 	return {"ok": true, "code": Code.ABILITY_RECOVERED, "consumed": true}
 
 
-## 索引 8–15 各清一组状态槽、16 清全部（`LABEL_40`）：清到至少一个返回 7 并扣道具，
+## 索引 8–15 各清一组状态槽、16 清这八组（`LABEL_40`）：清到至少一个返回 7 并扣道具，
 ## 一个都没清返回 8 且不扣。
 static func _cure(subject: Dictionary, index: int) -> Dictionary:
 	var statuses: Variant = subject.get("statuses")
 	if not statuses is Dictionary:
 		return {"ok": false, "error": "记录里没有异常状态表，无法按 Ball_stdUse 结算治疗"}
-	var codes: Array
+	var groups := StatusEffect.CURE_SLOTS
 	if index < CURE_ALL:
-		codes = CURE_SLOTS[index - ITEM_FIRST_CURE]
-	else:
-		codes = statuses.keys()
-	var cleared := 0
-	for code: Variant in codes:
-		if statuses.erase(int(code)):
-			cleared += 1
+		groups = [groups[index - ITEM_FIRST_CURE]]
+	var cleared := StatusEffect.cure(statuses, groups)
 	if cleared == 0:
 		return {"ok": true, "code": Code.CURE_NONE, "consumed": false}
 	return {"ok": true, "code": Code.CURED, "consumed": true, "cleared": cleared}
