@@ -303,6 +303,38 @@ func test_enemy_vitals_highlight_uses_white_pixel_border_for_current_actor() -> 
 	view.free()
 
 
+func test_graves_stay_on_the_ground_until_revival() -> void:
+	var field: Control = (load(FIELD_SCENE) as PackedScene).instantiate()
+	add_child_autofree(field)
+	field.configure(AssetCatalog)
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var balls: Array = []
+	for index in 6:
+		var ball: Dictionary = Battle.make_ball(catalog,
+			[13, 41, -1, 0, 0, 0, 0, 0, -1, -1], 0)
+		if index == 1 or index == 4:
+			ball.hp = 0
+		balls.append(ball)
+	var poses: Array[Dictionary] = []
+	field.present(balls, poses, poses, -1, "command", 3, -1, [], [], 6.0)
+	var enemy: Vector2 = field.slot_position(1)
+	var ally: Vector2 = field.slot_position(4)
+	assert_eq(field.actor_render_position(4) + field.camera, ally)
+	assert_false(field.scene_motion_targets(balls, 3).has(4), "墓碑不绑定后退动画")
+	assert_false(field.scene_motion_targets(balls).has(1), "墓碑不绑定回位动画")
+	field.set_focus(Vector2(202, 182), true)
+	field.present_motion(poses, 0, 6.0, {}, {4: Vector2(9, 0)}, -1, {})
+	assert_eq(field.actor_render_position(1) + field.camera, enemy)
+	assert_eq(field.actor_render_position(4) + field.camera, ally)
+	assert_ne(field.actor_shift(0), Vector2.ZERO, "存活的行动者照常后退")
+	balls[0] = {}
+	balls[4].hp = 1
+	field.present(balls, poses, poses, -1, "command", 3, -1, [], [], 6.0)
+	assert_eq(field.actor_render_position(1) + field.camera, enemy, "捕获其他精灵后墓碑不换位")
+	assert_true(field.scene_motion_targets(balls, 3).has(4))
+	assert_ne(field.actor_shift(4), Vector2.ZERO, "复活后重新参与后退")
+
+
 func test_grave_keeps_each_units_direction_and_species() -> void:
 	var field: Control = (load(FIELD_SCENE) as PackedScene).instantiate()
 	add_child_autofree(field)

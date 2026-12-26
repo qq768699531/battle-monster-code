@@ -138,6 +138,8 @@ var camera_weight := 0.0:
 @onready var camera_player: AnimationPlayer = $CameraPlayer
 ## 最近一次 `present()` 的在场阵容，用来把对象序号换成编队世界坐标（镜头焦点从这里取）。
 var _balls: Array = []
+## 墓碑记住首次显示时的编队世界坐标。镜头与地面共用同一原点，捕获导致的重新排队不改墓位。
+var _grave_positions: Dictionary[int, Vector2] = {}
 ## 目标光标当前指向的序号；换怪时按原生 `Battle_Target_mKeyPressed` 把帧计数清 0（重播 appear）。
 var _cursor_target := -1
 ## 上方目标横幅当前显示的序号（−1 = 横幅没开）；换目标或重新进目标态时重播一次抖动。
@@ -339,6 +341,7 @@ func _camera_finished(_animation: StringName) -> void:
 
 ## 战斗加载：`BattleCanvas_load` 用 focus `LOAD_FOCUS` 立即定位到 (2, 82)。
 func reset_camera() -> void:
+	_grave_positions.clear()
 	set_focus(LOAD_FOCUS, true)
 
 
@@ -482,6 +485,10 @@ func _pick_ground_action(scene: Node) -> void:
 ## 见 `BattleModel.dash_offset`）。
 func _seat(display: Control, index: int, actor: int, run_counter: float, recoil = null,
 		returning = null, motion := Vector4.ZERO, command_target := -1) -> void:
+	# Battle_Character_mRun 跳过倒下的对象，墓碑也不继承最后一击的回弹或回槽位移。
+	if _grave_positions.has(index):
+		display.motion_offset = Vector2.ZERO
+		return
 	if _scene_positions.has(index):
 		return
 	if recoil != null:
@@ -585,7 +592,7 @@ func present(balls: Array, poses: Array[Dictionary],
 		shifts: Dictionary = {}, command_target: int = -1,
 		_deferred_graves: Dictionary = {}, effect: Dictionary = {},
 		flashes: Array = [], action_step: int = -1) -> void:
-	_place_actors(balls)
+	_place_actors(balls, _deferred_graves)
 	for index in range(_actors.size()):
 		var display: Control = _actors[index]
 		display.visible = index < balls.size() and not balls[index].is_empty()
@@ -595,7 +602,7 @@ func present(balls: Array, poses: Array[Dictionary],
 			var pose_state := {}
 			if index < poses.size():
 				pose_state = poses[index]
-			if int(shown.get("hp", 1)) <= 0 and not _deferred_graves.has(index):
+			if _grave_positions.has(index):
 				shown = shown.duplicate()
 				shown["presentation_identity"] = GRAVE_IDENTITY
 				# 原生死亡动作优先于变蛙替身；这里只清表现副本，不改战斗状态。
@@ -884,7 +891,7 @@ func actor_shift(index: int) -> Vector2:
 func scene_motion_targets(balls: Array, first: int = 0) -> Dictionary:
 	var targets := {}
 	for index in range(first, mini(_actors.size(), balls.size())):
-		if not balls[index].is_empty():
+		if not balls[index].is_empty() and int(balls[index].get("hp", 1)) > 0:
 			targets[index] = _actors[index]
 	return targets
 
@@ -1182,13 +1189,20 @@ func _next_hit() -> Node2D:
 
 
 ## 按实际在场人数取原生槽位；空槽保持 Scene 里的参考位置，不参与站位。
-func _place_actors(balls: Array) -> void:
+func _place_actors(balls: Array, deferred_graves: Dictionary = {}) -> void:
 	_balls = balls
 	for index in range(mini(6, _actors.size())):
 		var display: Control = _actors[index]
 		if index >= balls.size() or balls[index].is_empty():
+			_grave_positions.erase(index)
 			continue
-		display.position = _capture_position(index) - camera
+		if int(balls[index].get("hp", 1)) <= 0 and not deferred_graves.has(index):
+			if not _grave_positions.has(index):
+				_grave_positions[index] = slot_position(index)
+			display.position = _grave_positions[index] - camera
+		else:
+			_grave_positions.erase(index)
+			display.position = _capture_position(index) - camera
 	if _capture_hero:
 		$CaptureHero.position = capture_slot_position(CAPTURE_HERO_SLOT) - camera
 		$CaptureHero.modulate.a = _capture_fade_in_alpha()

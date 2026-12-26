@@ -414,15 +414,16 @@ func _action_finished() -> void:
 ## 工程回槽曲线由 `battle_action.tscn` 的半程关键帧定义。
 func _state_25() -> void:
 	var from := {}
+	var targets: Dictionary = $Field.scene_motion_targets(_display_balls)
 	for index in range(mini(6, _display_balls.size())):
 		if _display_balls[index].is_empty():
 			continue
 		# 回位起点包含动作图层相对待机的横向平移，保证可见锚点在换姿态时不跳动。
-		from[index] = $Field.actor_idle_return_shift(index, _display_balls[index])
+		if targets.has(index):
+			from[index] = $Field.actor_idle_return_shift(index, _display_balls[index])
 		_action.set_idle_pose(index)
 	phase = "position"
 	_return_revivals_pending = true
-	var targets: Dictionary = $Field.scene_motion_targets(_display_balls)
 	$Field.set_scene_motion_targets(targets)
 	_action.begin_return(from, targets)
 	_refresh_display()
