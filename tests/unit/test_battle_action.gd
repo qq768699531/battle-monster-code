@@ -30,6 +30,62 @@ func test_grave_stays_deferred_until_the_action_ends() -> void:
 	assert_true(action.graves.has(2), "行动没播完就不能提前换墓碑")
 
 
+func test_status_hit_changes_icons_without_a_false_damage_reaction() -> void:
+	var action: Node = ActionScene.instantiate()
+	var actor: Control = ActorScene.instantiate()
+	add_child_autofree(action)
+	add_child_autofree(actor)
+	var display := [{"species": 3, "hp": 50, "max_hp": 100, "speed": 10, "direction": 1,
+		"statuses": {}}, {"direction": 0}]
+	action.reset_poses(display)
+	action.begin_content(display, display, 1, true)
+	var hits: Array[Dictionary] = [{"target": 0, "damage": 0, "status": 6, "critical": false,
+		"statuses": {6: {"stacks": 1}}}]
+	action.apply_content_hits(hits, [])
+	actor.present(display[0], action.poses[0])
+	assert_eq([actor.battle_pose.monster.playback_state().action,
+		actor.status_icons.get_child(0).is_visible_in_tree(), action.popups.size()], [2, true, 0])
+	hits = [{"target": 0, "damage": 0, "status": 35, "critical": false, "statuses": {}}]
+	action.apply_content_hits(hits, [])
+	actor.present(display[0], action.poses[0])
+	assert_eq(actor.battle_pose.monster.playback_state().action, AniAction.Clip.IDLE,
+		"解除石化时直接回到待机")
+
+
+func test_cleanse_effect_plays_below_existing_icons_for_seventeen_frames() -> void:
+	var field: Control = FieldScene.instantiate()
+	add_child_autofree(field)
+	var ball := Battle.make_ball(AssetCatalog.load_gameplay_catalog(),
+		[3, 41, -1, 0, 0, 0, 0, 0, -1, -1], 0)
+	ball.statuses[12] = {"stacks": 1, "remaining": 1}
+	var poses: Array[Dictionary] = [{"action": AniAction.Clip.IDLE}]
+	var clones: Array[Dictionary] = []
+	field.present([ball], poses, clones, -1, "action", 0, 0, [], [], 0.0, {}, {}, {}, -1, {},
+		[{"slot": 0, "action": 29, "status_slot": true}])
+	var actor: Control = field.scene_motion_targets([ball])[0]
+	var effect: Node2D = actor.status_icons.get_child(0)
+	effect.set_manual(true)
+	assert_eq(effect.playback_state().action, 29, "槽 0 先画，再画保留的增益")
+	effect.advance(16.5 * STEP)
+	assert_true(effect.visible)
+	effect.advance(STEP)
+	assert_false(effect.visible)
+
+
+func test_cleanse_and_slow_emit_one_shot_effects_even_at_zero_speed() -> void:
+	var action: Node = ActionScene.instantiate()
+	add_child_autofree(action)
+	var display := [{"hp": 50, "max_hp": 100, "speed": 0, "direction": 0}, {"direction": 1}]
+	action.reset_poses(display)
+	action.begin_content(display, display, 1, true)
+	for sample in [[35, 29], [38, 16], [39, 16], [40, 16]]:
+		var hits: Array[Dictionary] = [{"target": 0, "damage": 0, "status": sample[0],
+			"speed_loss": 0, "statuses": {}}]
+		action.apply_content_hits(hits, [])
+		assert_eq(action.flashes, [{"slot": 0, "action": sample[1], "status_slot": true}])
+		action.clear_effects()
+
+
 func test_healing_hit_updates_display_without_damage_pose() -> void:
 	var action: Node = ActionScene.instantiate()
 	add_child_autofree(action)
@@ -195,6 +251,27 @@ func test_command_retreat_is_driven_by_scene_animation() -> void:
 	actions.clear()
 	assert_false(player.is_playing(), "中断指令窗时停止场景动画")
 	assert_eq(field.actor_shift(4), stopped, "中断时保留当前位置")
+
+
+func test_controlled_companion_stays_in_place_during_command_retreat() -> void:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var enemy := Battle.make_ball(catalog, [13, 41, -1, 0, 0, 0, 0, 0, -1, -1], 0)
+	var party := Battle.make_ball(catalog, [35, 41, -1, 0, 0, 1, 0, 0, -1, -1], 1)
+	var ally := Battle.make_ball(catalog, [13, 41, -1, 0, 0, 1, 0, 0, -1, -1], 1)
+	var battle := Battle.new([enemy, {}, {}], [party, ally, {}], func(limit: int) -> int: return limit - 1)
+	battle.actor = 3
+	battle.balls[4].statuses[6] = {"remaining": 3, "stacks": 1}
+	var view: Control = BattleScene.instantiate()
+	add_child_autofree(view)
+	assert_true(view.start(battle, null, AssetCatalog))
+	var field: Control
+	for child: Node in view.get_children():
+		if child.scene_file_path == FieldScene.resource_path:
+			field = child
+		if child.scene_file_path == ActionsScene.resource_path:
+			child.fade_player.advance(STEP * 5)
+	assert_eq([field.actor_shift(3).x, field.actor_shift(4).x], [5.0, 0.0],
+		"Battle_Character_mRun 不移动处于控制姿态的队友")
 
 
 func test_party_turn_binds_retreat_without_field_overwriting_it() -> void:

@@ -481,7 +481,8 @@ func _seat(display: Control, index: int, actor: int, run_counter: float, recoil 
 			Vector2(motion.w, motion.y)
 		return
 	var steps := 0.0
-	if run_counter > 0 and (index < 3) == (actor < 3):
+	if run_counter > 0 and (index < 3) == (actor < 3) and \
+			not StatusEffect.uses_control_pose(_balls[index].get("statuses", {})):
 		steps = 5 * run_counter
 		if index == actor:
 			steps = run_counter
@@ -946,6 +947,10 @@ func _show_action_effects(flashes: Array, balls: Array) -> void:
 	for flash: Dictionary in flashes:
 		var slot := int(flash.get("slot", -1))
 		if slot < 0 or slot >= balls.size() or balls[slot].is_empty():
+			continue
+		# 技能槽 0 跟着本体和状态时钟，道具恢复特效仍是独立对象。
+		if flash.get("status_slot", false):
+			_actors[slot].play_status_flash(int(flash.action))
 			continue
 		var direction := int(balls[slot].get("direction", 0))
 		var anchor := actor_render_position(slot)

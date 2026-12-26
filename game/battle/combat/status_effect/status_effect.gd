@@ -29,8 +29,9 @@ enum Code {
 
 ## 中毒的三段槽，下标与 `battle.gd` 的 `POISON_PERCENT` 对应。
 const POISON_CODES := [Code.POISON_HIGH, Code.POISON_MID, Code.POISON_LOW]
-## 冻结图标对应的状态槽；冻结期间精灵本体的动作暂停，图标继续播放。
+## Param_activeIsEffAni 的入场和循环动作 3/4、7/8、14/15 对应冻结、石化和睡眠。
 const FROZEN_CODES := [2, 3, 4, 5]
+const CONTROL_POSE_CODES := [2, 3, 4, 5, 6, 9, 10, 11]
 
 ## `Battle_Character_init` 逐槽检查，命中就按行动类型 9 消费延迟并重新选人。
 const ACTION_BLOCKING_CODES := [2, 3, 4, 5, 6, 9, 10, 11, 24, 25, 26]
@@ -102,6 +103,12 @@ const NAMES := {
 	9: 421, 10: 421, 11: 421, 24: 424, 25: 424, 26: 424,
 	27: 417, 28: 417, 29: 417,
 }
+
+
+## 变蛙由 Object_drawCOPY 画替身，控制图标不改变原对象的动作。
+static func uses_control_pose(statuses: Dictionary) -> bool:
+	return CONTROL_POSE_CODES.any(func(code: int) -> bool: return statuses.has(code)) and \
+		not TRANSFORM_CODES.any(func(code: int) -> bool: return statuses.has(code))
 
 
 static func cure(statuses: Dictionary, groups: Array = CURE_SLOTS) -> int:

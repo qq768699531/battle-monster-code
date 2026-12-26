@@ -603,6 +603,28 @@ func _assert_notices_above_hud(hud: Control, expected_count := 3) -> void:
 	assert_eq(visible_count, expected_count)
 
 
+func test_surviving_poison_restores_icons_after_five_damage_frames() -> void:
+	var model := Battle.new([_ball(0), {}, {}], [_ball(49), {}, {}], func(limit: int) -> int: return limit - 1)
+	model.actor = 3
+	model.balls[3].statuses[27] = {"remaining": 3, "stacks": 1, "value": 10}
+	var page: Control = BattleScene.instantiate()
+	add_child_autofree(page)
+	assert_true(page.start(model, null, AssetCatalog))
+	var actor: Control
+	var clock: AnimationPlayer
+	for child: Node in page.get_children():
+		if child.scene_file_path == FieldScene.resource_path:
+			actor = child.scene_motion_targets(model.balls)[3]
+		if child is AnimationPlayer and child.has_animation(&"poison"):
+			clock = child
+	clock.advance(0.24)
+	assert_false(actor.status_icons.is_visible_in_tree())
+	clock.advance(0.02)
+	assert_eq([page.phase, actor.status_icons.is_visible_in_tree(),
+		actor.battle_pose.monster.playback_state().action], ["poison", true, AniAction.Clip.IDLE],
+		"受击 5 帧后重新显示图标，剩下的 11 帧仍等待毒发结束")
+
+
 func test_return_clears_fallen_statuses_before_revival_event() -> void:
 	var model := Battle.new([_ball(0), _ball(13), _ball(49)],
 		[_ball(49), _ball(62), _ball(86)], func(limit: int) -> int: return limit - 1)
@@ -616,10 +638,8 @@ func test_return_clears_fallen_statuses_before_revival_event() -> void:
 	model.balls[3].statuses[StatusEffect.Code.POISON_HIGH] = {"remaining": 3, "stacks": 1, "value": 100}
 	model.balls[3].passives[Battle.REVIVE_PASSIVE] = 50
 	assert_true(page.start(model, null, AssetCatalog))
-	assert_eq(page.phase, "poison")
-	page._poison_player.advance(0.8)
 	assert_eq([page.phase, model.balls[3].hp, model.balls[0].statuses, model.balls[3].statuses],
-		["position", 0, {}, {}], "敌我阵亡时应在复活事件之前清空状态")
+		["position", 0, {}, {}], "毒发致死直接进入回位并清状态，不等存活时的 16 帧")
 	assert_eq([page._display_balls[0].statuses, page._display_balls[3].statuses,
 		page._display_balls[4].statuses.keys()], [{}, {}, [StatusEffect.Code.SEAL]],
 		"回位画面只保留存活队员的状态")
@@ -698,6 +718,39 @@ func test_return_completion_resolves_revival_when_event_is_skipped() -> void:
 	page._return_revival_due()
 	assert_eq(notices.messages.size(), 1, "结束后的迟到事件不会重复触发")
 	MessageStack.active = old_stack
+
+
+func test_antidote_removes_poison_on_target_confirmation_and_keeps_other_icons() -> void:
+	var model := Battle.new([_ball(0), {}, {}], [_ball(49), _ball(62), {}],
+		func(limit: int) -> int: return limit - 1)
+	model.actor = 3
+	model.balls[4].statuses = {28: {"remaining": 3, "stacks": 1, "value": 50},
+		7: {"remaining": -2, "stacks": 1}}
+	var page: Control = BattleScene.instantiate()
+	add_child_autofree(page)
+	var progress := {"inventory": {"1008": 1}}
+	assert_true(page.start(model, null, AssetCatalog, progress,
+		func(id: int, count: int) -> bool:
+			progress.inventory[str(id)] -= count
+			return true))
+	var patient: Control
+	for child: Node in page.get_children():
+		if child.scene_file_path == FieldScene.resource_path:
+			patient = child.scene_motion_targets(model.balls)[4]
+	await wait_until(func() -> bool:
+		if page.phase == "command":
+			page.press("ArrowDown")
+		elif page.phase == "items":
+			page.press("Enter")
+		return page.phase == "target", 3.0)
+	page.press("ArrowRight")
+	var poison: Node2D = patient.status_icons.get_child(1)
+	assert_true(poison.is_visible_in_tree())
+	page.press("Enter")
+	await wait_until(func() -> bool: return page.phase == "action", 2.0)
+	assert_eq([progress.inventory["1008"], model.balls[4].statuses.keys()], [0, [7]])
+	assert_eq([patient.status_icons.get_child_count(), patient.status_icons.get_child(0).is_visible_in_tree()],
+		[1, true], "解除中毒当帧仍保留沉默图标")
 
 
 func test_item_effects_and_completion_are_driven_by_scene() -> void:

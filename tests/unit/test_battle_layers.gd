@@ -343,13 +343,13 @@ func test_frozen_enemy_between_graves_remains_visible_when_targeted() -> void:
 	field.present(balls, poses, auxiliary, -1, "target", 4, 1, [1], [], 6.0)
 	var enemy: Control = field._actors[1]
 	var frozen: Dictionary = enemy.battle_pose.monster.playback_state()
-	assert_eq([frozen.identity, frozen.action, frozen.time],
-		["special/monster_transform", AniAction.Clip.DAMAGED, 0.0], "冰冻定格的是青蛙替身")
-	var ice: Node2D = enemy.status_icons.get_child(-1)
+	assert_eq([frozen.identity, frozen.action, frozen.looped],
+		["special/monster_transform", AniAction.Clip.IDLE, true], "冰晶覆盖在循环的青蛙替身上")
+	var ice: Node2D = enemy.status_icons.get_child(0)
 	assert_eq(ice.playback_state().action, 4, "原版冰晶入场后循环")
 	for slot in [0, 2, 3, 4, 5]:
 		_assert_slot_drawn(viewport, field, slot)
-	# 原版冰晶会遮住小青蛙，单独检查被遮挡的受击帧。
+	# 原版冰晶会遮住小青蛙，单独检查被遮挡的替身。
 	enemy.status_icons.hide()
 	_assert_slot_drawn(viewport, field, 1)
 	enemy.status_icons.show()
@@ -368,6 +368,9 @@ func test_frozen_enemy_between_graves_remains_visible_when_targeted() -> void:
 func _assert_slot_drawn(viewport: SubViewport, field: Control, slot: int) -> void:
 	var pose: Control = field._actors[slot].battle_pose
 	var area := Rect2i(Vector2i(field.actor_render_position(slot)) - Vector2i(24, 60), Vector2i(48, 50))
+	if pose.monster.playback_state().identity == StatusEffect.TRANSFORM_IDENTITY:
+		# m_b_998_1 的待机身体最低一帧从 y=-17 开始，取到内置阴影上沿 y=-7。
+		area.size.y = 53
 	pose.set_shadow_visible(false)
 	RenderingServer.force_draw(false)
 	var combined := viewport.get_texture().get_image().get_region(area)

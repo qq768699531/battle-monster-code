@@ -459,7 +459,7 @@ func _begin_turn() -> void:
 
 
 ## `Battle_Poison_init` 先通过 `Param_atkPASSIVE` 提示神之祝福。只有产生毒伤时
-## 才播放受击并等待 `Battle_Poison_mRun` 的 16 帧，单独回血直接进入 MENU。
+## 且存活才等待 Battle_Poison_mRun 的 16 帧，致死直接回位，单独回血进入 MENU。
 func _begin_poison() -> bool:
 	if battle == null or battle.result != null or battle.actor < 0:
 		return false
@@ -475,11 +475,14 @@ func _begin_poison() -> bool:
 	_action.set_damaged_pose(index, 1)
 	_action.popups.assign([{"target": index, "damage": damage, "critical": false}])
 	phase = "poison"
-	_poison_player.play(&"poison")
 	_clear_buttons()
 	# 毒发的这一跳在原生是场上数字（`Battle_Poison_init` → `Param_dmgPOISON` → `Param_dmgNUMBER`
 	# 的 kind 14 对象），不进提示栈，也没有对应的文字提示；数字由 `popups` 画。
 	_refresh_display()
+	if response.get("died", false):
+		_finish_poison()
+	else:
+		_poison_player.play(&"poison")
 	return true
 
 
@@ -554,6 +557,14 @@ func _process(_delta: float) -> void:
 	_refresh_display()
 
 
+## Battle_Poison_mRun 仍推进 Object_procRUN，Battle_Monster_procCurr 在 5 帧后结束受击。
+## 此时图标恢复播放，16 帧的毒发等待仍由同一场景片段完成。
+func _poison_reaction_finished() -> void:
+	if phase == "poison" and battle != null and not _closed:
+		_action.set_idle_pose(battle.actor)
+		_refresh_display()
+
+
 func _poison_finished(_animation: StringName) -> void:
 	if phase == "poison":
 		_finish_poison()
@@ -579,6 +590,10 @@ func _next() -> void:
 	_clear_buttons()
 	if battle.result == null and int(battle.actor) >= 3 and _turn_steps == 0:
 		var targets: Dictionary = $Field.scene_motion_targets(_display_balls, 3)
+		# Battle_Character_mRun 跳过动作 13。回位仍须绑定所有存活对象。
+		for slot: int in targets.keys():
+			if StatusEffect.uses_control_pose(_display_balls[slot].statuses):
+				targets.erase(slot)
 		$Field.set_scene_motion_targets(targets)
 		$Actions.bind_retreat(targets, int(battle.actor))
 	if battle.result != null:
@@ -1005,7 +1020,7 @@ func _target_accepted(index: int) -> void:
 
 ## 原生 `Battle_Target_mKeyPressed` 的确认分支：`Ball_stdUseEx`（内部 `Ball_stdUse`）
 ## 先算效果与扣道具，再按返回码选 `b_effect` 动作：1／15／16／17 → 27、3 → 28、5 → 27＋28、
-## 9 → 先 `Battle_Die_Revival(obj, 1, 0)` 再 29。返回 0／2／4／6／… 的那几支不推进状态，
+## 7 → 29，9 → 先 `Battle_Die_Revival(obj, 1, 0)` 再 29。返回 0／2／4／6／… 的那几支不推进状态，
 ## 所以「HP 已满」这类结果只是显示 msg.fxt 482／483／484，道具不消耗、仍停在选目标。
 func _use_item() -> void:
 	phase = "target"

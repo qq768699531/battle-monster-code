@@ -10,6 +10,7 @@ class_name AniAction
 enum Clip {
 	IDLE = 0,       ## animation_id 0／19：待机
 	DAMAGED = 1,    ## animation_id 12：受击
+	CONTROLLED = 2, ## animation_id 13：冻结、石化、睡眠
 	ATTACK = 3,     ## animation_id 14：攻击
 	SKILL = 4,      ## animation_id 15：技能
 	CLONE_A = 5,    ## animation_id 20：分身动作 A
@@ -20,7 +21,7 @@ enum Clip {
 enum AnimationId {
 	IDLE = 0,
 	DAMAGED = 12,
-	EFFECT = 13,    ## → ANI 动作 2，含义未确认，故未命名
+	EFFECT = 13,    ## Param_activeDraw 按控制图标动作选择
 	ATTACK = 14,
 	SKILL = 15,
 	RETURN = 19,    ## 播完回待机
@@ -91,7 +92,7 @@ static func action_of(animation_id: int) -> int:
 		AnimationId.DAMAGED:
 			return Clip.DAMAGED
 		AnimationId.EFFECT:
-			return 2
+			return Clip.CONTROLLED
 		AnimationId.ATTACK:
 			return Clip.ATTACK
 		AnimationId.SKILL:

@@ -165,9 +165,9 @@ func apply_content_hits(hits: Array[Dictionary], sounds: Array) -> void:
 		var target := int(hit.target)
 		if target == _content_actor:
 			poses[target] = actor_pose
-		elif int(hit.damage) >= 0:
+		elif int(hit.damage) > 0:
 			poses[target]["looped"] = false
-	_append_speed_flashes(hits)
+	_append_status_flashes(hits)
 	_recoil_start.clear()
 	recoil.clear()
 	stepped.emit()
@@ -325,25 +325,26 @@ func _apply_step(step: Dictionary) -> void:
 		_apply_hit(hit)
 	_refresh_recoil()
 	flashes.assign(step.get("flash", []))
-	_append_speed_flashes(step.hits)
+	_append_status_flashes(step.hits)
 
 
-func _append_speed_flashes(hits: Array) -> void:
+## Param_dmg2SKILL 把净化和减速写进显示槽 0，减速即使已到速度下限也会播放。
+func _append_status_flashes(hits: Array) -> void:
 	for hit: Dictionary in hits:
 		var passive_status: Dictionary = hit.get("passive_status", {})
 		var status_hit: Dictionary = passive_status.get("hit", {})
 		for effect_hit: Dictionary in [hit, status_hit]:
-			if int(effect_hit.get("speed_loss", 0)) > 0:
-				flashes.append({"slot": int(effect_hit.target), "action": AniAction.Effect.SLOW})
+			var code := int(effect_hit.get("status", 0))
+			if code == BattleModel.CLEAR_STATUS or BattleModel.SLOW_CODES.has(code):
+				var effect := AniAction.Effect.REVIVE if code == BattleModel.CLEAR_STATUS else AniAction.Effect.SLOW
+				flashes.append({"slot": int(effect_hit.target), "action": effect, "status_slot": true})
 
 
 func _apply_hit(hit: Dictionary) -> void:
 	var index := int(hit.target)
-	# 受击方切受击动作；`revision` 变了 `Pose` 才从头播（同一次受击的后续帧不重头）。
-	if int(hit.damage) >= 0:
-		poses[index] = {"action": AniAction.Clip.DAMAGED, "frame": 0, "revision": current_step + 1}
-	# 受击回弹从这个命中步重新计时（原生重播受击动作会让 `same_animation_request_count` 进位）。
-	if int(hit.damage) >= 0:
+	# Param_dmgNUMBER 仅在扣血时重播受击；纯状态、净化和 MISS 不打断图标。
+	if int(hit.damage) > 0:
+		set_damaged_pose(index, current_step + 1)
 		_recoil_start[index] = current_step
 	_display[index].hp = clampi(int(_display[index].hp) - int(hit.damage), 0,
 		int(_display[index].max_hp))
