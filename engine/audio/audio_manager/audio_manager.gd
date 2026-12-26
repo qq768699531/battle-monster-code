@@ -24,7 +24,6 @@ var last_error := ""
 var _owner_id := 0
 var _volume := -1
 var _sound_mode := SoundMode.UNSET
-var _music_preview := false
 var _exclusive_id := -1
 var _effects: Dictionary = {}
 var _loaded_ids: Dictionary = {}
@@ -79,14 +78,13 @@ func _stop_non_preview_effects() -> void:
 		_effects.erase(voice)
 
 
-func play_music(owner: Node, resource_id: int, preview: bool = false) -> bool:
+func play_music(owner: Node, resource_id: int) -> bool:
 	if not _owns(owner):
 		return false
 	if music_id != resource_id:
 		_music.stop()
 		_music.stream = null
 	music_id = resource_id
-	_music_preview = preview
 	return _sync_music()
 
 
@@ -134,6 +132,11 @@ func play_effect_exclusive(owner: Node, resource_id: int) -> bool:
 	return true
 
 
+## music_id 会在静音时保留，只有播放器正在运行才算实际播放。
+func is_music_playing() -> bool:
+	return _music.playing and not _music.stream_paused
+
+
 func is_effect_playing(resource_id: int) -> bool:
 	if _exclusive_id == resource_id and _exclusive_sfx.playing:
 		return true
@@ -157,7 +160,8 @@ func stop_all(owner: Node, release: bool = true) -> void:
 func _sync_music() -> bool:
 	if music_id < 0:
 		return true
-	if _volume == 0 or (_sound_mode == SoundMode.EFFECTS_ONLY and not _music_preview):
+	# PrimeCanvas_mdaPlay 的标题曲 101 也走 EFC_mdaPlayBACK，受「音效」模式限制。
+	if _volume == 0 or _sound_mode == SoundMode.EFFECTS_ONLY:
 		_music.stop()
 		return true
 	if _exclusive_id >= 0:
@@ -191,7 +195,6 @@ func _stop_music() -> void:
 	_music.stop()
 	_music.stream = null
 	music_id = -1
-	_music_preview = false
 
 
 func _stop_all(release: bool) -> void:
@@ -228,7 +231,6 @@ func _discard_finished_effects() -> void:
 
 func _music_finished() -> void:
 	music_id = -1
-	_music_preview = false
 
 
 func _owner_exited(id: int) -> void:

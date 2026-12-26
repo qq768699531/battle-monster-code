@@ -84,7 +84,7 @@ class MusicRequests extends Node:
 		settings_applied += 1
 		return true
 
-	func play_music(_owner: Node, resource_id: int, _preview: bool = false) -> bool:
+	func play_music(_owner: Node, resource_id: int) -> bool:
 		requests.append(resource_id)
 		music_id = resource_id
 		return true
@@ -149,6 +149,40 @@ func test_title_music_follows_transitions_not_rendering() -> void:
 	entry._runtime._return_to_title(1)
 	entry._apply_effects(entry._runtime.take_pending_effects())
 	assert_eq(audio.requests, [101, 101], "野外共享页面关闭时不能覆盖地图音乐")
+
+
+func test_title_music_obeys_effects_only_on_change_and_return() -> void:
+	var entry := _entry()
+	entry._field = null
+	var context: Prime = entry._runtime
+	AudioManager.activate(entry)
+	AudioManager.apply_settings(entry, context.settings)
+	entry._title.title_entrance_finished.connect(entry._play_title_music)
+	entry._title.title_entrance_finished.emit()
+	assert_true(AudioManager.is_music_playing(), "全部模式下标题入场播放背景音乐")
+
+	_change_title_sound_mode(entry, TouchCode.Pad.RIGHT)
+	AudioManager.play_effect(entry, 124)
+	assert_eq([AudioManager.is_music_playing(), AudioManager.is_effect_playing(124)],
+		[false, true], "切到音效立即停背景音乐，普通音效仍可播放")
+
+	# 清掉上次请求，确保从设置返回时重新请求标题曲，不能靠同曲去重维持静音。
+	AudioManager.stop_music(entry)
+	context.window_state = Entry.PrimeLayout.WINDOW_PHASE.CLOSED
+	entry._apply_effects(context.tick(0.0).effects)
+	var playing_on_return := AudioManager.is_music_playing()
+	_change_title_sound_mode(entry, TouchCode.Pad.LEFT)
+	assert_eq([playing_on_return, AudioManager.is_music_playing(), AudioManager.music_id],
+		[false, true, 101], "音效模式返回主菜单保持静音，切回全部恢复标题曲")
+
+
+func _change_title_sound_mode(entry: Node2D, key: int) -> void:
+	var context: Prime = entry._runtime
+	context.scene = Prime.SETTINGS
+	context.window_state = Entry.PrimeLayout.WINDOW_PHASE.STABLE
+	context.select_setting(Entry.PrimeSettingsStore.DEFAULTS.keys().find("sound_mode"))
+	context.key_repeat(key, 1)
+	entry._apply_effects(context.tick(0.0).effects)
 
 
 func test_opening_title_menu_requests_music_once() -> void:

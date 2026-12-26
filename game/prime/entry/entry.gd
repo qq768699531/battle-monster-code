@@ -41,8 +41,7 @@ const StartupPreloadConfig = preload("res://game/prime/entry/startup_preload_con
 ## `Menu_Setup_mKeyPressed` 行3 改完档位随即 `EFC_mdaVIBRATE()` 按档位振一次。
 const SETTING_VIBRATION_MS := [0, 60, 100, 200]
 ## 音量试听的音效：`Menu_Setup_mKeyPressed` 改音量后调 `EFC_mdaPlayDATA(123)`。
-## 编号 123 在 `audio/ogg` 里是 `23_effe9.ogg`；同一编号也是试听绕过声音模式的例外
-## （`wiki\index.md`「音量 0–5、声音模式及标题 101／试听 123 的既有模式例外」）。
+## 试听直接走 EFC_mdaSetEFFECT，绕过普通音效的声音模式检查。
 const VOLUME_PREVIEW_RESOURCE_ID := 123
 ## 战斗视图由野外运行时自己实例化，启动层按这个场景路径认出它来接设置项即时生效的信号。
 const BATTLE_SCENE_PATH := "res://game/battle/combat/battle.tscn"
@@ -502,7 +501,7 @@ func _on_logo_finished() -> void:
 
 func _play_title_music() -> void:
 	if _field == null and _audio.music_id != TITLE_MUSIC:
-		_audio.play_music(self, TITLE_MUSIC, true)
+		_audio.play_music(self, TITLE_MUSIC)
 
 
 func _apply_effects(effects: Array) -> void:
@@ -531,7 +530,7 @@ func _apply_effects(effects: Array) -> void:
 			"audio-request", "audio-volume", "vibrate":
 				_apply_setting_effect(effect, _runtime.settings)
 			"audio-background":
-				_audio.play_music(self, int(effect.resource_id), int(effect.resource_id) == TITLE_MUSIC)
+				_audio.play_music(self, int(effect.resource_id))
 			"title-music":
 				_play_title_music()
 			"scene-change":
