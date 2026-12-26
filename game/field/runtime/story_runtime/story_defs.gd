@@ -1,5 +1,8 @@
 extends RefCounted
 
+const AIRSHIP_MAP_ID := 148
+const DEBUG_NPC_ID := 52
+
 ## 剧情／事件模型的词汇表：opcode、触发条件、地图滤镜、镜头模式等枚举与固定协议常量。
 ## 可变内容规则由资源目录注入，不在词汇表里硬编码。
 ## 放在最底层：`story_rules.gd` 与所有行为模块都 `extends` 它，所以各模块里可直接写名字。

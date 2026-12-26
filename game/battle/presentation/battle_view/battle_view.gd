@@ -76,8 +76,8 @@ enum TouchStyle {
 ## 黑底再画字（见 `wiki\ui\message-stack.md`）。战斗侧的调用点见 `Battle_Menu_mKeyPressed`、
 ## `Battle_Target_mKeyPressed`、`Battle_Capture_Action_mRun`、`Battle_Win_mRun`（饱食度）、
 ## `Battle_Character_init`（被动／开场）；边界态也走这里，不再单独开浮层。
-## 全灭确认窗口，免费复活替代原版的现金购买页。
-enum DefeatPage { ITEM, FREE_REVIVE, REVIVED, RETURN, NETWORK }
+## EXIT 是没有可用复活方式时的单键确认，RETURN 则可以取消并返回上一页。
+enum DefeatPage { ITEM, FREE_REVIVE, REVIVED, RETURN, NETWORK, EXIT }
 ## 本场战斗的动作演出（时间轴、步骤、逐帧姿态与位移）。动作相位的全部逻辑在
 ## `battle_action.gd`，本页只接信号并把状态落到节点上；`_action` 在 `_ready` 里就绪。
 @onready var _action: BattleAction = $BattleAction
@@ -1467,8 +1467,13 @@ func _choose_flee() -> void:
 	_refresh_display()
 
 
+## 系统菜单持有本场的实时设置，战斗中切换后无需重新开战。
+func _free_revive_enabled() -> bool:
+	return $SysMenu.settings.cheat == 1
+
+
 ## Battle_Position_mRun 先处理剧情触发器 8，再按 0x2E0 分流至 DIE2（5、6、7、9）。
-## 其余类型（含挑战战 8）进入 DIE，按 Battle_Die_init 优先使用道具，仅无道具时免费复活。
+## 其余类型优先使用道具；无道具时仅作弊模式可用免费复活替代现金购买。
 ## 整屏先 `Battle_info_Capture()` 拍成模糊半透明底
 ## （`$Defeat` 是 WindowTransition，背景层由 `UiWindows` 的窗口栈统一挂），每条消息均完整收窗后再开窗。
 func _open_defeat() -> void:
@@ -1482,8 +1487,10 @@ func _open_defeat() -> void:
 		_show_defeat_page(DefeatPage.NETWORK)
 	elif _revive_available():
 		_show_defeat_page(DefeatPage.ITEM)
-	else:
+	elif _free_revive_enabled():
 		_show_defeat_page(DefeatPage.FREE_REVIVE)
+	else:
+		_show_defeat_page(DefeatPage.EXIT)
 	$Defeat.open_window()
 	_refresh_display()
 
@@ -1501,6 +1508,8 @@ func _show_defeat_page(page: int) -> void:
 			$Defeat.present_message(_assets.text_message(Msg.SOURCE, Msg.Id.REVIVE_DONE))
 		DefeatPage.RETURN:
 			$Defeat.present_select(_assets.text_message(Msg.SOURCE, Msg.Id.RETURN_TO_MENU), 1)
+		DefeatPage.EXIT:
+			$Defeat.present_message(_assets.text_message(Msg.SOURCE, Msg.Id.DEFEAT_RETURN))
 		DefeatPage.NETWORK:
 			# `Battle_Die2_mPaint` 依类型拼两条原生文案；挑战战（类型 8）仍走普通复活页。
 			var text_ids := {Battle.Kind.QUICK: Msg.Id.NETWORK_DEFEAT_QUICK,
@@ -1537,13 +1546,12 @@ func _defeat_confirmed() -> void:
 	match _defeat_page:
 		DefeatPage.REVIVED:
 			_defeat_exit("resume")
-		DefeatPage.NETWORK:
+		DefeatPage.NETWORK, DefeatPage.EXIT:
 			_defeat_exit("title")
 
 
 ## 原生子状态 3 的「是」：扣 1 个复活道具（`Item_stdDels(7, 23, 1, 1)`）→ 全队
 ## `Battle_Die_Revival` 回满 → 子状态 4「全部复活了」；确定后 `SetNext(POSITION)` 继续战斗。
-## 没有复活道具时免费恢复，跳过现金购买。
 func _defeat_revive() -> void:
 	if battle.result != "lost":
 		return
@@ -1556,6 +1564,8 @@ func _defeat_revive() -> void:
 		if not _consume_item.call(item_id, 1):
 			_set_note("复活道具数量不足。")
 			return
+	elif _defeat_page != DefeatPage.FREE_REVIVE or not _free_revive_enabled():
+		return
 	battle.revive()
 	_display_balls = battle.presentation_balls()
 	_action.stop()

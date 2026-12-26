@@ -339,6 +339,10 @@ func test_network_defeat_uses_native_message_and_finishes_after_confirmation() -
 
 class WildDefeatView extends FixtureBattleView:
 	var resumed := false
+	var cheats_enabled := false
+
+	func _free_revive_enabled() -> bool:
+		return cheats_enabled
 
 	func _next() -> void:
 		phase = "command"
@@ -373,10 +377,25 @@ func _wild_defeat_view(roll := 0) -> WildDefeatView:
 	return view
 
 
+func test_defeat_without_item_or_cheats_only_confirms_loss() -> void:
+	var view := _wild_defeat_view()
+	view._progress = {"inventory": {}}
+	watch_signals(view)
+	view._open_defeat()
+	assert_eq(view._defeat_page, view.DefeatPage.EXIT)
+	view._defeat_chosen(true)
+	assert_eq([view.battle.result, view.battle.balls[3].hp], ["lost", 0])
+	view._defeat_confirmed()
+	view._defeat_transition_finished(false)
+	assert_signal_emitted(view, "completed")
+	view.free()
+
+
 func test_defeat_yes_revives_without_payment_and_resumes_battle() -> void:
 	for kind: int in [Battle.Kind.STANDARD, Battle.Kind.WILD, Battle.Kind.GUILD,
 			Battle.Kind.GUILD_EVENT, Battle.Kind.CHALLENGE, Battle.Kind.ISLAND]:
 		var view := _wild_defeat_view()
+		view.cheats_enabled = true
 		view.battle.kind = kind
 		view.battle.allow_flee = kind == Battle.Kind.WILD
 		view._progress = {"parameter": {"moneyBalance": 0}, "inventory": {}}
@@ -427,6 +446,7 @@ func test_defeat_offers_revive_item_first_and_consumes_once_on_acceptance() -> v
 
 func test_wild_defeat_no_preserves_return_confirmation_and_failure_exit() -> void:
 	var view := _wild_defeat_view()
+	view.cheats_enabled = true
 	view._progress = {"parameter": {"moneyBalance": 0}, "inventory": {}}
 	watch_signals(view)
 	view._open_defeat()
@@ -765,6 +785,7 @@ func test_defeat_dialog_routes_choice_and_single_confirmation() -> void:
 func test_native_defeat_confirmation() -> void:
 	for decision in ["exit", "revive"]:
 		var view := _wild_defeat_view()
+		view.cheats_enabled = true
 		view._progress = {"parameter": {"moneyBalance": 0}, "inventory": {}}
 		var outcomes := []
 		view.completed.connect(func(outcome: Dictionary): outcomes.append(outcome.result))

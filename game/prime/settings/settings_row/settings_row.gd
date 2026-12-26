@@ -5,7 +5,7 @@ extends Node2D
 
 signal interaction(setting: Setting, action: Interaction)
 
-enum Setting { SPEED, SOUND, VOLUME, VIBRATION, DISPLAY }
+enum Setting { SPEED, SOUND, VOLUME, VIBRATION, DISPLAY, CHEAT }
 enum Interaction { SELECT, DECREASE, INCREASE, RELEASE }
 
 @export var setting: Setting = Setting.SPEED

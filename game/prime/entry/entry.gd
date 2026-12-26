@@ -609,6 +609,7 @@ func _apply_current_settings() -> void:
 func _battle_finished(_outcome: Dictionary) -> void:
 	if _field == null:
 		return
+	_field.set_cheats_enabled(_runtime.settings.cheat == 1)
 	_apply_current_settings()
 
 
@@ -767,7 +768,7 @@ func _mount_field(slot: int, start: Dictionary) -> bool:
 	_field.island_progress_requested.connect(_on_island_progress_requested)
 	_field.child_entered_tree.connect(_on_field_child_added)
 	# 读档失败必须回报：野外已经显示出来但 `story` 为空，画面就是黑屏死屏（看着像卡死）。
-	if not _field.start_slot(_save_store, slot, resources, AssetCatalog, start):
+	if not _field.start_slot(_save_store, slot, resources, AssetCatalog, start, _runtime.settings.cheat == 1):
 		push_error("野外载入失败：存档槽 %d" % slot)
 		ContentMount.retire(_field)
 		_field = null
@@ -1046,6 +1047,7 @@ func _save_settings(values: Dictionary) -> void:
 			_field.menu_view.notice = "环境设定保存失败：%s；原设置文件未更改。" % error_string(error)
 			_field.menu_view._render_content()
 	elif _field_prime_page:
+		_field.set_cheats_enabled(values.cheat == 1)
 		_field.menu_view.notice = ""
 		_field.menu_view._render_content()
 

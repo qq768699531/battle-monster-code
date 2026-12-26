@@ -58,6 +58,7 @@ class ItemQuestWorld extends FixtureWorld:
 
 ## NET 页的宿主（`menu_view`）在测试里只留确认时真正用到的接口。
 class FakeProgress extends RefCounted:
+	var cheats_enabled := true
 	var progress: Dictionary = {"inventory": {}, "itemCapacity": [72, 72, 72, 72, 72, 72], "parameter": {"moneyBalance": 0}}
 
 
@@ -86,7 +87,7 @@ class FakeHost extends Control:
 		return OK
 
 
-## 付款阶段尚未接通：整包数量一次入包，金币不动。
+## 购买预览：整包数量一次入包，金币不动。
 func test_model_adds_the_whole_package_without_payment() -> void:
 	var progress := {"inventory": {}, "itemCapacity": [72, 72, 72, 72, 72, 72], "parameter": {"moneyBalance": 0}}
 	var result := Menu.buy_network_offer(progress, {"id": 7000, "quantity": 6})
@@ -146,6 +147,24 @@ func test_purchase_preserves_padded_keys_and_stack_capacity() -> void:
 	assert_true(invalid.is_empty(), "重复数值键是技术错误")
 
 
+func test_disabled_shop_rejects_selection_and_grant() -> void:
+	var host := FakeHost.new()
+	host.story_runtime.cheats_enabled = false
+	add_child_autofree(host)
+	var screen: Control = NetworkScene.instantiate()
+	host.add_child(screen)
+	screen._confirm()
+	assert_eq(host.notice, host._menu_text(Msg.Id.NET_CANNOT_BUY))
+	var menu := FixtureMenu.new()
+	var story := Story.new(FixtureWorld.new(), Story.initial_progress(0, 2), StoryBattle)
+	menu.story_runtime = story
+	var before: Dictionary = story.progress.duplicate(true)
+	assert_eq(menu.buy_network_offer({"id": 7000, "quantity": 1}), ERR_UNAVAILABLE)
+	assert_eq(story.progress, before, "禁用时无法通过发货入口直接入包")
+	story.dispose()
+	menu.free()
+
+
 func test_purchase_data_error_does_not_show_full_bag_notice() -> void:
 	var host: FakeHost = FakeHost.new()
 	add_child_autofree(host)
@@ -160,6 +179,7 @@ func test_purchase_data_error_does_not_show_full_bag_notice() -> void:
 	var menu: FixtureMenu = FixtureMenu.new()
 	var story := Story.new(FixtureWorld.new(), Story.initial_progress(0, 2), StoryBattle)
 	story.progress.inventory = host.story_runtime.progress.inventory.duplicate(true)
+	story.cheats_enabled = true
 	menu.story_runtime = story
 	assert_eq(menu.buy_network_offer({"id": 7000, "quantity": 1}), ERR_BUG)
 	assert_push_error("原物品背包存在重复数值键")
@@ -254,6 +274,7 @@ func test_screen_reports_full_bag_purchase() -> void:
 	var menu := FixtureMenu.new()
 	var story := Story.new(FixtureWorld.new(), Story.initial_progress(0, 2), StoryBattle)
 	story.progress.itemCapacity = [0, 0, 0, 0, 0, 0]
+	story.cheats_enabled = true
 	menu.story_runtime = story
 	assert_eq(menu.buy_network_offer({"id": 7000, "quantity": 1}), ERR_UNAVAILABLE)
 	assert_false(story.progress.inventory.has("7000"))
@@ -263,6 +284,7 @@ func test_screen_reports_full_bag_purchase() -> void:
 
 func test_network_purchase_technical_error_does_not_show_rejection() -> void:
 	var story := Story.new(FixtureWorld.new(), Story.initial_progress(0, 2), StoryBattle)
+	story.cheats_enabled = true
 	var menu := FixtureMenu.new()
 	menu.story_runtime = story
 	var before: Dictionary = story.progress.duplicate(true)
@@ -288,6 +310,7 @@ func test_story_purchase_technical_error_does_not_show_rejection() -> void:
 	var field: FixtureField = FixtureField.new()
 	var menu := FixtureMenu.new()
 	field.story = Story.new(MissingWorld.new(), Story.initial_progress(0, 2), StoryBattle)
+	field.story.cheats_enabled = true
 	menu.story_runtime = field.story
 	var before: Dictionary = field.story.progress.duplicate(true)
 	assert_eq(menu.buy_network_offer({"id": 7000, "quantity": 1}), ERR_BUG)
@@ -310,6 +333,7 @@ func test_valid_network_purchase_runs_story_item_effect() -> void:
 	field.story = Story.new(FixtureWorld.new(), Story.initial_progress(0, 2), StoryBattle)
 	menu.story_runtime = field.story
 	menu.network_purchase_completed.connect(field._menu_network_purchase_completed)
+	field.story.cheats_enabled = true
 	assert_eq(menu.buy_network_offer({"id": 7000, "quantity": 1}), OK)
 	assert_true(field.drained, "入手效果交给野外层")
 	assert_eq(int(field.story.progress.inventory.get("7000", 0)), 1, "道具由 Story 入包")
@@ -330,6 +354,7 @@ func test_valid_network_purchase_runs_story_item_effect() -> void:
 
 func test_network_purchase_checks_event_item_goal() -> void:
 	var story := Story.new(ItemQuestWorld.new(), Story.initial_progress(0, 2), StoryBattle)
+	story.cheats_enabled = true
 	story.progress.eventId = 0
 	story.progress.cursor = 0
 	story.progress.quest = 7

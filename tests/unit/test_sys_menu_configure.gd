@@ -119,6 +119,12 @@ func test_battle_settings_footer_and_touch_panel_receive_clicks() -> void:
 	settings_view.window.advance_transition(1.0)
 	assert_eq(menu.page, menu.Page.SETUP)
 	menu.back_requested = false
+	menu.settings.cheat = 0
+	view.press("ArrowUp")
+	view.press("Enter")
+	assert_true(view._free_revive_enabled(), "在战斗中开启作弊可立即免费复活")
+	view.press("ArrowLeft")
+	assert_false(view._free_revive_enabled(), "禁用后本场立即取消免费复活")
 	var back: Control = settings_view.get_node("Window/Bounds/FooterRight")
 	_tap(back.get_global_rect().get_center())
 	assert_true(menu.back_requested, "窗口内 BACK 可返回")

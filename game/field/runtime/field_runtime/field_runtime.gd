@@ -102,9 +102,8 @@ const WARP_BOARD_GROUPS := [0, 1, 3, 5]
 ## 其余分组（含 25／26 与 > 5）原生直接返回、什么都不显示。
 const WARP_BLOCKED_GROUPS := [2, 4]
 ## `Field_Warp1_mKeyPressed`：登船后待定目的地是飞艇内部地图 148 的 tile (7,12)。
-const AIRSHIP_MAP_ID := 148
+const AIRSHIP_MAP_ID := Story.AIRSHIP_MAP_ID
 const AIRSHIP_TILE := Vector2i(7, 12)
-const DEBUG_NPC_ID := 52
 ## 一次性动作的动画结束模式：停末帧（原生 `ObjectAnimationEndModeType.HOLD_LAST_FRAME`）。
 const ONE_SHOT_ANIMATION_END_MODE := Story.AnimationEndMode.HOLD_LAST_FRAME
 ## 主角朝向位（原生 `direction_code` 的低 4 位）→ 面前那一格。
@@ -489,8 +488,17 @@ func _ready() -> void:
 	_save_view.closed.connect(_close_save)
 
 
+func set_cheats_enabled(enabled: bool) -> void:
+	if story == null or story.cheats_enabled == enabled:
+		return
+	story.cheats_enabled = enabled
+	if story.map.get("id") == AIRSHIP_MAP_ID:
+		_npc_idle.erase(Story.DEBUG_NPC_ID)
+		_drain_effects()
+
+
 func start_slot(store: RefCounted, slot: int, resources: Object, assets: Node,
-		start: Dictionary = {}) -> bool:
+		start: Dictionary = {}, cheats_enabled: bool = false) -> bool:
 	_store = store
 	_resources = resources
 	_assets = assets
@@ -521,6 +529,7 @@ func start_slot(store: RefCounted, slot: int, resources: Object, assets: Node,
 			story.item_inventory().full_changed.disconnect(_bag_full_indicator.present)
 		story.dispose()
 	story = Story.new(resources, loaded.progress, StoryBattle)
+	story.cheats_enabled = cheats_enabled
 	if _visiting_island:
 		story.host_progress = start.get("host_progress", {}).duplicate(true)
 	story.item_inventory().full_changed.connect(_bag_full_indicator.present)
@@ -2211,7 +2220,7 @@ func interact_npc() -> bool:
 		if int(actor.id) != int(facing_npc.id):
 			continue
 		_prepare_npc_interaction(actor, hero)
-		if int(story.map.id) == AIRSHIP_MAP_ID and int(actor.id) == DEBUG_NPC_ID:
+		if int(story.map.id) == AIRSHIP_MAP_ID and int(actor.id) == Story.DEBUG_NPC_ID:
 			return _open_debug_menu()
 		# 原生 `Field_Basic_mRun` 每帧用 `Object_objNEAR(3, -1, -1, hero.x, hero.y, direction_code, 900)`
 		# 选出「面前最近的 NPC」：朝向上的半平面 + 30 px 半径；`Field_Basic_mKeyPressed` 的 -5
@@ -2277,7 +2286,7 @@ func interact_npc() -> bool:
 
 
 func _open_debug_menu() -> bool:
-	if story == null or _assets == null or service_open():
+	if story == null or not story.cheats_enabled or _assets == null or service_open():
 		return false
 	debug_menu_view = DebugMenuScene.instantiate()
 	debug_menu_view.z_index = 250

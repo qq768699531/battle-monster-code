@@ -242,7 +242,7 @@ func _settings_region_pressed(key: int, repeats: int) -> void:
 ## 行的值按 `PrimeSettingsStore.RANGES` 轮回；原生每行的取值范围与它一致
 ## （`ThreadData.speed_index` %5、`MdaData[232]` %3、音量 6 档、`vibration_option` &3、
 ## `ParamRes.menu_choice_4_bits` &1）。行序沿用 `DEFAULTS` 的声明顺序，与
-## `settings_content` 的标题 202..206（速度／声音／音量／震动／画面）一致。
+## `settings_content` 的原生五项和末行作弊一致。
 func _adjust_setting(direction: int) -> void:
 	var key: String = String(SettingsStore.DEFAULTS.keys()[settings_selected])
 	var limit: Vector2i = SettingsStore.RANGES[key]

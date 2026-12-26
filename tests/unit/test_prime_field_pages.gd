@@ -1180,7 +1180,8 @@ func test_settings_footer_uses_its_visible_controls() -> void:
 		released.clear()
 	for item: Array in [["Window/Bounds/Content/Layout/Rows/Row0/Decrease", TouchCode.Pad.LEFT, 1],
 			["Window/Bounds/Content/Layout/Rows/Row0/Increase", TouchCode.Pad.RIGHT, 1],
-			["Window/Bounds/Content/Layout/Rows/Row4/Select", TouchCode.Pad.DOWN, 4]]:
+			["Window/Bounds/Content/Layout/Rows/Row4/Select", TouchCode.Pad.DOWN, 4],
+			["Window/Bounds/Content/Layout/Rows/Row5/Select", TouchCode.Pad.DOWN, 5]]:
 		var row_hit: Control = settings.get_node(item[0])
 		_click(row_hit.get_global_rect().get_center())
 		assert_eq(pressed.size(), 1, "重复配置不得重复连接")
@@ -1188,7 +1189,7 @@ func test_settings_footer_uses_its_visible_controls() -> void:
 		assert_eq(repeats.pop_back(), item[2])
 		assert_eq(released.size(), 1)
 		released.clear()
-	for index in range(5):
+	for index in range(Entry.PrimeSettingsStore.DEFAULTS.size()):
 		entry._runtime.settings_selected = index
 		entry._present_state(entry._runtime._paint(0.0))
 		await wait_process_frames(1)
@@ -1267,6 +1268,35 @@ func test_field_window_capture_keeps_map_effect_but_excludes_overlays() -> void:
 	assert_true(field.menu_view.get_node("TouchControls").is_visible_in_tree())
 	Messages.clear_all()
 	Messages.message_position = message_position
+
+
+func test_airship_settings_save_applies_cheat_without_reloading_map() -> void:
+	var entry := _entry()
+	var resources := WorldResources.new()
+	assert_true(resources.initialize(AssetCatalog))
+	var slot := FieldSlot.new()
+	slot.progress = Story.initial_progress(0, 2)
+	Story.place_hero(slot.progress, Story.AIRSHIP_MAP_ID, Vector2i(16, 10))
+	slot.progress.eventId = 65535
+	var field: Node2D = FieldScene.instantiate()
+	entry.add_child(field)
+	entry._field = field
+	assert_true(field.start_slot(slot, 0, resources, AssetCatalog))
+	field.shared_page_requested.connect(entry._open_field_page)
+	field._open_menu()
+	var menu: Control = field.menu_view
+	menu.settings_path = "user://test-airship-settings-%d.cfg" % Time.get_ticks_usec()
+	menu.select_tab(MenuModel.Tab.OPTIONS)
+	menu._activate_option(1)
+	_advance_page(entry, 0.15)
+	for key in [TouchCode.Pad.UP, TouchCode.Key.OK, TouchCode.Key.BACK]:
+		entry._runtime.key_repeat(key, 1)
+		entry._apply_effects(entry._runtime.tick(0.0).effects)
+		entry._runtime.key_up()
+	assert_eq(Entry.PrimeSettingsStore.load_settings(menu.settings_path).cheat, 1)
+	assert_false(field.story._actor(Story.DEBUG_NPC_ID).is_empty(), "首行向上循环到作弊，保存后立即生效")
+	if FileAccess.file_exists(menu.settings_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(menu.settings_path))
 
 
 func test_field_settings_panel_uses_its_own_controls() -> void:

@@ -285,10 +285,10 @@ func gather_item(item_id: int, quantity: int) -> int:
 
 
 ## NET 商店的一单购买（原生 `Menu_Network_mKeyPressed` 组 1 的 −5 → `Game_Cash_*`）：
-## 原生付款走 `JB_sysPurchase` 的应用内付费，本工程没有可接的渠道，确认后按成功处理。
-## 入手走与其它来源同一条 `_add_inventory_item`，绿色补充剂直接激活永久权益，
-## 野外会照标准入手栈消息处理。返回空串表示成功，否则是给页面显示的拒绝原因。
+## 确认窗关闭后再核一次开关，防止关闭期间禁用后仍发货。入手效果与普通道具共用。
 func network_buy_item(item_id: int, quantity: int) -> int:
+	if not _story.cheats_enabled:
+		return RewardGrant.ItemStatus.DENIED
 	if _story._disposed or _story.progress.is_empty():
 		push_error("NET 购买时存档尚未载入")
 		return RewardGrant.ItemStatus.ERROR

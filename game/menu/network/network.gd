@@ -8,7 +8,7 @@ var _offers: Array[Dictionary]
 var _confirm_armed := false
 ## 正在付款确认的那一格（原生 `Game_Cash_init` 把 `purchase_parameter_bits` 记下来）。
 var _paying: Dictionary = {}
-## 模拟支付只在本次收窗正常结束时发货，中断后清除待发商品。
+## 免费购买只在本次收窗正常结束时发货，中断后清除待发商品。
 var _pending_grant: Dictionary = {}
 
 
@@ -83,13 +83,15 @@ func _on_offer_activated(_index: int) -> void:
 		_confirm()
 
 
-## 确认这一格：原生 `Menu_Network_mKeyPressed` 组 1 的 −5 —— 已拥有绿色权益时警告 135；
-## 其他商品先核 `Item_stdIsAdd`，再 `Game_Cash_init(cash_tag, focus)` 开付款确认窗（标题 567，
-## 正文现金档 568、其余 570，光标初值 1 = 「否」）。
+## 禁用时仍可浏览。启用后先核背包和绿色权益，免费购买确认默认选「否」。
 func _confirm() -> void:
 	if $Confirm.visible:
 		return
 	if host.selected_network_index >= _offers.size():
+		host._render_content()
+		return
+	if not host.story_runtime.cheats_enabled:
+		host.notice = host._menu_text(Msg.Id.NET_CANNOT_BUY)
 		host._render_content()
 		return
 	var offer: Dictionary = _offers[host.selected_network_index]
@@ -109,11 +111,7 @@ func _confirm() -> void:
 			host._render_content()
 		return
 	_paying = offer
-	var message_id := Msg.Id.NET_CONFIRM_PAY_AGAIN
-	if int(offer.cash_tag) <= 3:
-		message_id = Msg.Id.NET_CONFIRM_BUY
-	var body: String = host._menu_text(message_id)
-	$Confirm.present_select(host._menu_text(Msg.Id.NET_CONFIRM_TITLE) + "\n" + body, 1)
+	$Confirm.present_select(host._menu_text(Msg.Id.NET_CONFIRM_FREE), 1)
 	$Confirm.show()
 	$Confirm.open_window()
 
@@ -169,7 +167,7 @@ func _render_network() -> void:
 	if host.selected_network_index < _offers.size():
 		offer = _offers[host.selected_network_index]
 	var price: Variant = 0
-	if not offer.is_empty():
+	if not offer.is_empty() and not host.story_runtime.cheats_enabled:
 		price = offer.cash_price
 	$Price.present(price)
 	var item_id := -1

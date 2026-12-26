@@ -111,6 +111,7 @@ func test_m134_m136_virtual_rewards_bypass_full_bags() -> void:
 	var story := Story.new(AssetCatalog, Story.initial_progress(0, 0),
 		preload("res://game/field/runtime/story_battle/story_battle.gd"))
 	story.notice_sink = func(_kind, _effect): pass
+	story.cheats_enabled = true
 	story.progress.parameter.moneyBalance = 100
 	story.progress.itemCapacity = [0,0,0,0,0,0]
 	story.progress.inventory = {}
@@ -199,6 +200,7 @@ func test_m139_reward_updates_both_material_goals() -> void:
 	story.progress.quests.slots[QuestLog.SLOT_FIRST_NORMAL] = {
 		"marker": QuestLog.CONTEXT_NPC, "npc": 1, "quest": 46,
 		"goal_kind": QuestTable.GOAL_MATERIAL, "goal_target": 1, "goal_count": 3, "progress": 0}
+	story.cheats_enabled = true
 	assert_eq(story.network_buy_item(3001, 2), Grant.ItemStatus.SUCCESS)
 	assert_eq(story.progress.inventory.get("3001"), 2)
 	assert_eq(story.quest_progress, 2)

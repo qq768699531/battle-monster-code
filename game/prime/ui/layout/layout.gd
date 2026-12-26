@@ -3,7 +3,7 @@ extends RefCounted
 ## `follow_window_title` 是唯一会写控件的一处（跟着开合窗框改标题偏移）。
 
 const PANEL := Rect2i(86, 14, 228, 212)
-const SETTINGS_ROW_COUNT := 5
+const SETTINGS_ROW_COUNT := 6
 const UI_THEME = preload("res://engine/ui/native_label/ui_theme.tres")
 const TextLayout = preload("res://engine/ui/native_text_layout/native_text_layout.gd")
 const WindowGeometry = preload("res://engine/ui/window_transition/window_geometry.gd")

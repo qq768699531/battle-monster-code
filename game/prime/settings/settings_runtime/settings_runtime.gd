@@ -51,8 +51,7 @@ func _dispatch_settings_key(context: RefCounted, key: int) -> void:
 		_adjust_setting(context, 1)
 
 
-## 行的值按 `prime_settings_store.RANGES` 轮回（行序就是 `DEFAULTS` 的声明顺序，与原生
-## `Menu_Setup_mKeyPressed` 的 n5 一致：速度 5 档、声音模式 3、音量 6、振动 4、画面 2）。
+## 行的值按 `prime_settings_store.RANGES` 轮回，行序沿用 `DEFAULTS`，作弊追加在原生五项之后。
 ## 改值当场产生什么效果不在这里决定，只把「哪一行变了」交给启动层那张唯一的映射表
 ## （`entry.gd::_setting_effects`），所以这里没有音量提示音编号、也没有振动时长表。
 func _adjust_setting(context: RefCounted, direction: int) -> void:

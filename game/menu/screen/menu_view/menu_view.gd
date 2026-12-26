@@ -983,7 +983,7 @@ func discard_quest(quest_id: int) -> bool:
 	return true
 
 
-## NET 商店购买（原生 `Menu_NET_*`）：付款阶段尚未接通；入手效果由物品规则决定，不扣金币。
+## NET 商店只允许作弊模式下免费购买，入手效果由物品规则决定。
 func buy_network_offer(offer: Dictionary) -> Error:
 	if not offer.get("id") is int or not offer.get("quantity") is int \
 			or int(offer.id) <= 0 or int(offer.quantity) <= 0:
@@ -995,6 +995,8 @@ func buy_network_offer(offer: Dictionary) -> Error:
 		_render_content()
 		return ERR_UNAVAILABLE
 	var status: int = story_runtime.network_buy_item(int(offer.id), int(offer.quantity))
+	if status == RewardGrant.ItemStatus.DENIED:
+		return ERR_UNAVAILABLE
 	if status == RewardGrant.ItemStatus.ERROR:
 		return ERR_BUG
 	if status == RewardGrant.ItemStatus.FULL:

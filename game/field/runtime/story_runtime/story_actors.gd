@@ -67,6 +67,35 @@ func _populate() -> bool:
 	return true
 
 
+func sync_debug_npc() -> void:
+	if not _story.cheats_enabled:
+		remove_actor(DEBUG_NPC_ID)
+		return
+	if not _actor(DEBUG_NPC_ID).is_empty():
+		return
+	for npc: Dictionary in _story.map.info.npcs:
+		if npc.resource_id == DEBUG_NPC_ID:
+			_story.progress.actors.append(_map_npc(npc))
+			_actors()
+			return
+
+
+func _map_npc(npc: Dictionary) -> Dictionary:
+	var actor := _new_actor(npc["resource_id"], npc["tile_x"], npc["tile_y"])
+	# Map_npcCREATE 的左右朝向保留 down 位，lastDirection 只记左右。
+	match int(npc.get("direction_code", 0)):
+		0:
+			actor["direction"] = FieldActorState.Facing.LEFT | FieldActorState.Facing.DOWN
+			actor["lastDirection"] = FieldActorState.Facing.LEFT
+		1:
+			actor["direction"] = FieldActorState.Facing.RIGHT | FieldActorState.Facing.DOWN
+			actor["lastDirection"] = FieldActorState.Facing.RIGHT
+		_:
+			actor["direction"] = FieldActorState.Facing.DOWN
+			actor["lastDirection"] = FieldActorState.Facing.DOWN
+	return actor
+
+
 func _prepare_population(target_map: Dictionary) -> Dictionary:
 	if not target_map.get("info") is Dictionary:
 		push_error("地图未加载")
@@ -91,20 +120,9 @@ func _prepare_population(target_map: Dictionary) -> Dictionary:
 			encounter_pool = encounter.pool
 	var actors: Array = _story.progress["actors"].filter(func(a: Dictionary) -> bool: return a["id"] == 0)
 	for npc: Dictionary in target_map["info"].get("npcs", []):
-		var actor := _new_actor(npc["resource_id"], npc["tile_x"], npc["tile_y"])
-		# `Map_npcCREATE`: `Object_objDIRECT(32)` → `Object_objDIRECT(direction_code + 1)`；
-		# MIF 的 0 = 左、1 = 右，第二次 DIRECT 保留 down 位，所以 flags 带 down、code 是左/右。
-		match int(npc.get("direction_code", 0)):
-			0:
-				actor["direction"] = FieldActorState.Facing.LEFT | FieldActorState.Facing.DOWN
-				actor["lastDirection"] = FieldActorState.Facing.LEFT
-			1:
-				actor["direction"] = FieldActorState.Facing.RIGHT | FieldActorState.Facing.DOWN
-				actor["lastDirection"] = FieldActorState.Facing.RIGHT
-			_:
-				actor["direction"] = FieldActorState.Facing.DOWN
-				actor["lastDirection"] = FieldActorState.Facing.DOWN
-		actors.append(actor)
+		if target_map.id == AIRSHIP_MAP_ID and npc.resource_id == DEBUG_NPC_ID and not _story.cheats_enabled:
+			continue
+		actors.append(_map_npc(npc))
 	for row: Array in _story.progress["extraNpcs"]:
 		if row[0] == target_map["id"]:
 			var actor := _new_actor(row[3], row[1], row[2])

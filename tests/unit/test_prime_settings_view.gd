@@ -12,7 +12,7 @@ func _present(view: Control, context: RefCounted) -> void:
 		"settings_selected": 0, "settings_touch_style": TouchControls.Style.PRIME_WINDOW})
 
 
-## 首次打开的第一帧就要有字：标题与五行文字不能等 `window_state` 爬到 4 才填（那时窗已经淡入了）。
+## 首次打开的第一帧就要有字：标题与六行文字不能等 `window_state` 爬到 4 才填（那时窗已经淡入了）。
 func test_first_frame_fills_row_text() -> void:
 	var view: Control = SettingsScene.instantiate()
 	add_child_autofree(view)
@@ -63,7 +63,7 @@ func test_settings_content_and_footer_follow_window_transition() -> void:
 	assert_true(body.is_visible_in_tree())
 	assert_false(accept.is_visible_in_tree())
 	assert_almost_eq(accept.global_position.y, view.window.window_rect().end.y - 15.0, 0.01)
-	assert_almost_eq(row.global_position.y, view.window.window_rect().position.y + 40.0, 0.01)
+	assert_almost_eq(row.global_position.y, view.window.window_rect().position.y + 27.0, 0.01)
 	view.window.advance_transition(0.1)
 	_present(view, context)
 	assert_almost_eq(clip.get_global_rect().end.y,
@@ -75,6 +75,12 @@ func test_settings_content_and_footer_follow_window_transition() -> void:
 	_present(view, context)
 	assert_true(body.is_visible_in_tree())
 	assert_true(accept.is_visible_in_tree())
+	var rows: Array = view._rows.get_children()
+	assert_eq(rows.size(), SettingsStore.DEFAULTS.size())
+	var last: Node2D = rows.back()
+	var center: Vector2 = (row.global_position + last.global_position) * 0.5 + row.panel.size * 0.5
+	assert_almost_eq(center, view.window.window_rect().get_center(), Vector2.ONE, "六行整体居中")
+	assert_lt(last.global_position.y + last.panel.size.y, accept.global_position.y, "末行不遮住页脚")
 	context.window_state = -1
 	_present(view, context)
 	assert_true(body.is_visible_in_tree())

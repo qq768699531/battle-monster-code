@@ -2,7 +2,7 @@ extends Control
 
 @onready var window: Control = $Window
 @onready var _rows: Control = $Body/Rows
-## 环境设定页：原生 Box4 窗框、五行选项与标题／页脚。
+## 环境设定页：原生 Box4 窗框、六行选项与标题／页脚。
 ##
 ## 窗口主体复用 `components/window_transition.tscn`：正文尺寸由场景里的 `window.window_size`
 ## （原生 228×208）声明，paint 携带公共场景播放器的开合轨道值。标题在 `Bounds` 里，

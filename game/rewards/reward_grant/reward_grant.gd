@@ -14,7 +14,7 @@ const ITEM_GRADE_COLORS := ["#C6", "#C7", "#C8", "#C9"]
 ## Ball_stdGradeINDEX:8–14 先取 0x9C20C 的 #CA，再取 0x9C208 的 #CB。
 const MONSTER_GRADE_COLORS := ["#CA", "#CB", "#CC", "#CD", "#CE", "#CF"]
 
-enum ItemStatus { SUCCESS, FULL, ERROR }
+enum ItemStatus { SUCCESS, FULL, ERROR, DENIED }
 
 
 static func money(progress: Dictionary, amount: int, emit := Callable()) -> void:

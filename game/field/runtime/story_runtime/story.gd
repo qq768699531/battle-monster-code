@@ -45,6 +45,14 @@ var message := ""
 var trace: Array[String] = []
 
 var map: Dictionary = {}
+## 环境设定独立于存档。进图由演员池筛选，停在飞艇上改设置时只增删调试 NPC。
+var cheats_enabled := false:
+	set(enabled):
+		if cheats_enabled == enabled:
+			return
+		cheats_enabled = enabled
+		if map.get("id") == AIRSHIP_MAP_ID:
+			_actor_pool.sync_debug_npc()
 
 var combat: RefCounted
 

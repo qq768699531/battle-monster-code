@@ -363,6 +363,11 @@ func test_airship_npc_opens_and_closes_debug_service() -> void:
 	field._resources = resources
 	field._actors.configure(AssetCatalog)
 	field._drain_effects()
+	assert_true(story._actor(Story.DEBUG_NPC_ID).is_empty(), "默认不生成调试 NPC")
+	field.set_cheats_enabled(true)
+	field.set_cheats_enabled(false)
+	assert_true(story._actor(Story.DEBUG_NPC_ID).is_empty(), "原地禁用也会移除调试 NPC")
+	field.set_cheats_enabled(true)
 	assert_true(field.interact_npc())
 	assert_eq(field.service_page, field.ServicePage.DEBUG)
 	assert_true(field._field_paused())

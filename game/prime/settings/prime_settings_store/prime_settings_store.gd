@@ -10,6 +10,7 @@ const DEFAULTS := {
 	"volume": 1,
 	"vibration": 1,
 	"display": 1,
+	"cheat": 0,
 }
 
 const RANGES := {
@@ -18,6 +19,7 @@ const RANGES := {
 	"volume": Vector2i(0, 5),
 	"vibration": Vector2i(0, 3),
 	"display": Vector2i(0, 1),
+	"cheat": Vector2i(0, 1),
 }
 
 

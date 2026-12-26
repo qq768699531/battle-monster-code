@@ -7,14 +7,15 @@ extends Node2D
 
 const Msg = preload("res://engine/ui/msg/msg.gd")
 
-## 五行标题（原生 `JC_fxt2Return(202 + 行号)`）。
+## 原生五行标题（`JC_fxt2Return(202 + 行号)`）之后追加本地开关。
 const ROW_TITLES: Array[int] = [Msg.Id.SETTINGS_SPEED, Msg.Id.SETTINGS_SOUND,
-	Msg.Id.SETTINGS_VOLUME, Msg.Id.SETTINGS_VIBRATION, Msg.Id.SETTINGS_DISPLAY]
+	Msg.Id.SETTINGS_VOLUME, Msg.Id.SETTINGS_VIBRATION, Msg.Id.SETTINGS_DISPLAY, Msg.Id.SETTINGS_CHEAT]
 ## 「声音」三种取值。
 const SOUND_LABELS: Array[int] = [Msg.Id.SETTINGS_SOUND_ALL, Msg.Id.SETTINGS_SOUND_EFFECTS,
 	Msg.Id.SETTINGS_SOUND_MUSIC]
 ## 「画面」两种取值。
 const DISPLAY_LABELS: Array[int] = [Msg.Id.SETTINGS_DISPLAY_VIVID, Msg.Id.SETTINGS_DISPLAY_SOFT]
+const CHEAT_LABELS: Array[int] = [Msg.Id.SETTINGS_DISABLED, Msg.Id.SETTINGS_ENABLED]
 
 var _catalog: Object
 
@@ -44,7 +45,9 @@ func present(next_index: int, next_values: Dictionary, selected: bool,
 	$ThreeSegments.visible = next_index == 3
 	if not narrow:
 		var id: int
-		if next_index == 1:
+		if ROW_TITLES[next_index] == Msg.Id.SETTINGS_CHEAT:
+			id = CHEAT_LABELS[int(next_values.cheat)]
+		elif next_index == 1:
 			id = SOUND_LABELS[int(next_values.sound_mode)]
 		else:
 			id = DISPLAY_LABELS[int(next_values.display)]
