@@ -369,6 +369,7 @@ func test_native_capture_obtained() -> void:
 		func(_limit: int) -> int: return 0)
 	battle.actor = 3
 	battle.allow_flee = true
+	battle.hero_level = 10
 	battle.balls[0].hp = 1
 	battle.balls[0].sp = 0
 	var outcome := battle.capture({"id": 5000, "type": 5, "index": 0}, 0,

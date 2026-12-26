@@ -52,6 +52,7 @@ func _capture(store: MemorySlot, item_id: int, success: bool, island := false, v
 	var battle := Battle.new([enemy, {}, {}], [enemy.duplicate(true), {}, {}], random)
 	battle.actor = 3
 	battle.allow_flee = true
+	battle.hero_level = 10
 	story.combat = battle
 	battle.capture_save_requested.connect(field._save_special_capture)
 	var outcome := battle.capture({"id": item_id, "type": item_id / 1000, "index": item_id % 1000},

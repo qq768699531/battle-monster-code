@@ -800,6 +800,28 @@ func test_blue_mouse_slow_skill_reduces_speed_and_shows_effect() -> void:
 	battle.finish_deferred_action()
 
 
+func test_capture_uses_hero_level_before_spending_ultimate_ball() -> void:
+	var battle := Battle.new(_battle_enemies(), _battle_party(), func(n): return n - 1)
+	battle.actor = 3
+	battle.allow_flee = true
+	battle.hero_level = 99
+	battle.balls[0].level = 100
+	var spent := []
+	var consume := func(id, _count):
+		spent.append(id)
+		return true
+	var item := {"id": 7030, "type": 7, "index": 30}
+	var rejected := battle.capture(item, 0, consume)
+	assert_eq([rejected.ok, spent.size(), battle.actor, battle.turns], [false, 0, 3, 0])
+	if rejected.ok:
+		return
+	battle.hero_level = 40
+	battle.balls[0].level = 41
+	assert_false(battle.capture(item, 0, consume).ok)
+	battle.hero_level = 41
+	assert_true(battle.capture(item, 0, consume).caught)
+
+
 func test_capture_rejects_missing_technical_data_without_consuming_item() -> void:
 	var battle: Battle = Battle.new(_battle_enemies(), _battle_party(),
 		func(_limit: int) -> int: return 0)
@@ -829,6 +851,7 @@ func test_failed_capture_consumes_action_before_the_next_ally_captures() -> void
 				return outcomes.pop_front()
 			return limit - 1)
 	battle.allow_flee = true
+	battle.hero_level = 41
 	for ball: Dictionary in battle.balls:
 		ball.speed = 50
 		ball.priority = 0
@@ -854,7 +877,7 @@ func test_failed_capture_consumes_action_before_the_next_ally_captures() -> void
 	assert_eq([second.ok, second.caught, int(second.steps[0].actor),
 		battle.turns, battle.actor, inventory["5000"], battle.balls[0].is_empty()],
 		[true, true, 4, 2, 5, 0, true], "下一只精灵重新判定捕获，不沿用失败结果")
-	var exhausted: Dictionary = battle.capture(item, 1, consume)
+	var exhausted: Dictionary = battle.capture(item, 2, consume)
 	assert_eq([exhausted.ok, battle.turns, battle.actor, int(battle.balls[5].speed)],
 		[false, 2, 5, 100], "背包不足、未执行捕获时不消耗行动")
 
@@ -948,6 +971,7 @@ func test_legacy_suite() -> void:
 	var capture := Battle.new(_battle_enemies(), _battle_party(),
 		func(_limit: int) -> int: return 0)
 	capture.allow_flee = true
+	capture.hero_level = 41
 	var inventory := {"5000": 2}
 	var consume := func(item_id: int, count: int) -> bool:
 		var key := str(item_id)
@@ -964,6 +988,7 @@ func test_legacy_suite() -> void:
 	var failed_capture := Battle.new(_battle_enemies(), _battle_party(),
 		func(limit: int) -> int: return limit - 1)
 	failed_capture.allow_flee = true
+	failed_capture.hero_level = 41
 	var failed_attempt: Dictionary = failed_capture.capture(plain, 0, consume)
 	assert_true(failed_attempt.ok and not failed_attempt.caught and inventory["5000"] == 0,
 		"failed capture consumes the ball immediately")
@@ -1792,6 +1817,7 @@ func test_native_capture_starts_with_hide_and_delay() -> void:
 	var battle := Battle.new(_battle_enemies(), _battle_party(), func(limit: int) -> int: return limit - 1)
 	battle.actor = 3
 	battle.allow_flee = true
+	battle.hero_level = 41
 	battle.balls[3].speed = 250
 	var consume := func(id: int, count: int) -> bool: return id == 5000 and count == 1
 	var result := battle.capture({"id": 5000, "type": 5, "index": 0}, 0, consume)
@@ -2320,7 +2346,9 @@ func _check_capture_threshold(threshold: int, grade: int, level := 1, hp := 100,
 		var battle := Battle.new(_battle_enemies(), _battle_party(), random)
 		battle.actor = 3
 		battle.allow_flee = true
+		battle.hero_level = 41
 		battle.standard_level = level
+		battle.allow_awakened_capture = awakened
 		battle.preferred_mastery = preferred
 		var target: Dictionary = battle.balls[0]
 		target.grade = grade
@@ -2458,6 +2486,7 @@ func test_native_capture_failure_escape() -> void:
 		var battle := Battle.new(_battle_enemies(), _battle_party(),
 			func(limit: int) -> int: return sample[0] if limit == 100 else limit - 1)
 		battle.allow_flee = true
+		battle.hero_level = 41
 		battle.balls[0].grade = 5
 		battle.actor = 3
 		var answer := battle.capture({"id": 5000, "type": 5, "index": 0}, 0,
@@ -2473,6 +2502,7 @@ func test_native_capture_failure_escape() -> void:
 func test_native_capture_failure_saturation() -> void:
 	var battle := Battle.new(_battle_enemies(), _battle_party(), func(limit: int) -> int: return limit - 1)
 	battle.allow_flee = true
+	battle.hero_level = 41
 	battle.balls[0].grade = 5
 	for attempt in [1, 2, 3]:
 		battle.actor = 3

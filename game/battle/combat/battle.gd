@@ -224,6 +224,7 @@ var _random: Callable
 var _deferred_action: Dictionary = {}
 var unavailable := ""
 var allow_flee := false
+var allow_awakened_capture := false
 var kind: Kind = Kind.STANDARD
 var hero_level := 0
 ## 捕获需要的主角参数（原生 `ParamData.ability_values[2]`、`preferred_mastery_index`）与
@@ -1684,6 +1685,19 @@ static func awaken_record(member: Dictionary) -> void:
 		clear_awakened_passive_slots(member["passiveSlots"])
 
 
+enum CaptureBlock { NONE, LEVEL, ISLAND_ONLY }
+
+
+## Battle_Target_mKeyPressed 先比较主角与目标等级。主角最高 99 级，
+## 因此 100 级目标在进入投球演出前就会被拒绝，究极球也遵守这个门槛。
+func capture_block(target: Dictionary) -> CaptureBlock:
+	if hero_level < int(target.level):
+		return CaptureBlock.LEVEL
+	if not allow_awakened_capture and is_awakened(target):
+		return CaptureBlock.ISLAND_ONLY
+	return CaptureBlock.NONE
+
+
 ## 原生 `Battle_Capture_Item_init`：捕获道具只列 `Battle_Item_Capture_Get` 的 bag 4，
 ## 选中后 `Battle_Capture_Hide_*` → `Battle_Capture_Action_*`（投球 ANI 18 播完才算
 ## `IsCapture`）。演出按 `capture_timeline()` 的 56 步走：退场 6 帧、主角就位 6 帧、
@@ -1714,6 +1728,9 @@ func capture(item: Dictionary, target_index: int, consume_item: Callable) -> Dic
 	if not target.get("native_arguments") is Array or target.native_arguments.size() < 6:
 		push_error("对手没有记录原始参数；未执行捕获")
 		return {}
+	var block := capture_block(target)
+	if block != CaptureBlock.NONE:
+		return {"ok": false, "block": block}
 	var rating: int = capture_rating(target, item, _roll(100),
 		hero_ability, preferred_mastery, standard_level)
 	if not consume_item.call(int(item.id), 1):

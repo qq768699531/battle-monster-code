@@ -967,7 +967,19 @@ func _target_pressed(index: int) -> void:
 		_refresh_display()
 
 
+func _capture_notice(block: Battle.CaptureBlock) -> void:
+	if block == Battle.CaptureBlock.LEVEL:
+		MessageStack.say_record(Msg.Id.CAPTURE_LEVEL)
+	elif block == Battle.CaptureBlock.ISLAND_ONLY:
+		MessageStack.say_record(Msg.Id.CAPTURE_ISLAND_ONLY)
+
+
 func _confirm_target() -> void:
+	if selected_action == "capture":
+		var block: Battle.CaptureBlock = battle.capture_block(battle.balls[target])
+		if block != Battle.CaptureBlock.NONE:
+			_capture_notice(block)
+			return
 	phase = "target_exit"
 	_refresh_display()
 	$Field.accept_target(target)
@@ -1083,7 +1095,10 @@ func _run_capture() -> void:
 		return
 	if not response.get("ok", false):
 		phase = "target"
-		_set_note("无法捕获：%s" % str(response.get("error", "未知错误")))
+		if response.has("block"):
+			_capture_notice(response.block)
+		else:
+			_set_note("无法捕获：%s" % str(response.get("error", "未知错误")))
 		_refresh_display()
 		return
 	_clear_buttons()

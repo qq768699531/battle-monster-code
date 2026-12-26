@@ -329,6 +329,33 @@ func test_enemy_turn_and_auto_reject_manual_commands() -> void:
 	page.free()
 
 
+func test_capture_rejected_at_target_confirmation_stays_in_selection() -> void:
+	var evolved := _ball(0)
+	evolved.feel_state = ItemEffect.FeelState.AWAKENED
+	var model := Battle.new([evolved, _ball(13), {}], [_ball(49), {}, {}], func(n): return n - 1)
+	model.actor = 3
+	model.hero_level = 49
+	model.allow_flee = true
+	var page := BattleScene.instantiate()
+	page.name = "CaptureBattle"
+	add_child_autofree(page)
+	page.start(model, null, AssetCatalog)
+	page.phase = "target"
+	page.selected_action = "capture"
+	page.target = 0
+	var notices := NoticeCapture.new()
+	add_child_autofree(notices)
+	var previous := MessageStack.active
+	MessageStack.active = notices
+	page.press("Enter")
+	model.hero_level = 50
+	$CaptureBattle/Field.target_pressed.emit(0)
+	page.press("ArrowRight")
+	MessageStack.active = previous
+	assert_eq([page.phase, page.target, model.turns], ["target", 1, 0])
+	assert_eq(notices.messages, ["不能捕获等级高于主角的精灵", "只有在未知岛才能捕获"])
+
+
 func test_skill_wait_notice_precedes_sp_and_uses_longer_seal() -> void:
 	var model := Battle.new([_ball(0), {}, {}], [_ball(49), {}, {}], func(n): return n - 1)
 	model.actor = 3

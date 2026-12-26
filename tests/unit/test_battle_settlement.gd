@@ -459,6 +459,7 @@ func test_captured_enemy_contributes_to_victory_rewards() -> void:
 	captured.result = null
 	captured.balls[0].hp = captured.balls[0].max_hp
 	captured.allow_flee = true
+	captured.hero_level = captured.balls[0].level
 	captured.actor = 3
 	captured._random = func(_limit: int) -> int: return 0
 	var attempt: Dictionary = captured.capture({"id": 5001, "type": 5, "index": 1}, 0,

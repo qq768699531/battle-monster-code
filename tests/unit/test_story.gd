@@ -1407,6 +1407,7 @@ func test_capture_uses_live_story_inventory() -> void:
 	var ally := Battle.make_ball(story._gameplay(), args, 0)
 	var battle := Battle.new([enemy, {}, {}], [ally, {}, {}], func(_limit: int) -> int: return 0)
 	battle.allow_flee = true
+	battle.hero_level = 10
 	battle.actor = 3
 	var result: Dictionary = battle.capture({"id": 5001, "type": 5, "index": 1}, 0, story.consume_item)
 	assert_true(result.ok and result.caught and story.progress.inventory["5001"] == 1,

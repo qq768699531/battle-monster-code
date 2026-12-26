@@ -7,6 +7,7 @@ extends RefCounted
 const EncounterRules = preload("res://game/field/encounters/encounter_rules/encounter_rules.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
 const MenuModel = preload("res://game/menu/screen/menu_model/menu_model.gd")
+const WorldMapRules = preload("res://game/field/map/world_map_rules/world_map_rules.gd")
 const WildSkillTables = preload("res://game/field/encounters/wild_skill_tables/wild_skill_tables.gd")
 const TILE := 16.0
 const CONTACT_SQUARED := 600.0
@@ -304,6 +305,12 @@ static func battle_entry(story: RefCounted, contacted: Dictionary, visiting_isla
 	battle.catalog = catalog
 	battle.bind_party(story.progress, MenuModel.native_party_order(story.progress))
 	battle.allow_flee = true
+	# Battle_Target_mKeyPressed 读 Map_worldGET 的列号 > 99，自己的岛也符合，
+	# 不能按访问他人岛屿的战斗类型判断。
+	var world := AssetCatalog.load_world_map()
+	if world == null:
+		return null
+	battle.allow_awakened_capture = WorldMapRules.interior(world, story.map.id)
 	battle.hero_level = int(story.progress.parameter.level)
 	# 捕获率用到的三个主角参数（`Battle_Capture_Action_IsCapture`）。
 	var parameter: Dictionary = story.progress.parameter

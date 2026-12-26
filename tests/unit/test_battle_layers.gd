@@ -505,6 +505,7 @@ func test_capture_removes_only_caught_actor_and_vitals() -> void:
 	var dead_card: Control = $LayerBattle/Field/Hud/Enemy1
 	var acquired: Array[int] = []
 	view.battle.allow_flee = true
+	view.battle.hero_level = view.battle.balls[0].level
 	view.battle.balls[1].hp = 0
 	view._display_balls = view.battle.presentation_balls()
 	view._progress = {"inventory": {5000: 1}}

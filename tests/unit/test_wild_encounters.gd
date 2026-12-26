@@ -173,6 +173,33 @@ func test_wild_skill_tables_are_configurable_and_invalid_tables_stop_battle() ->
 	AssetCatalog.wild_skill_tables = original
 
 
+func test_awakened_capture_uses_encounter_map_even_on_own_island() -> void:
+	var story := DynamicStory.new(AssetCatalog.load_gameplay_catalog())
+	var entry := EncounterEntry.new()
+	entry.species = 49
+	entry.weight = 1
+	story.encounter_pool = [entry]
+	story.progress.monsters = [{"species": 49, "nativeArguments": [49, 1, 0, -1, 0],
+		"nickname": 0, "hp": 10, "sp": 1, "experience": 0}]
+	story.progress.partyOrder = [0]
+	var spent := []
+	var consume := func(id, _amount):
+		spent.append(id)
+		return true
+	var ultimate := {"id": 7030, "type": 7, "index": 30}
+	# DynamicStory 的零点掷骰会生成觉醒目标，两场都从本地地图进入。
+	story.map.id = 1
+	var field := Wild.battle_entry(story, {"species": 49})
+	field.actor = 3
+	var refused: Dictionary = field.capture(ultimate, 0, consume)
+	assert_eq([refused.ok, spent.size(), field.turns], [false, 0, 0])
+	story.map.id = 97
+	var island := Wild.battle_entry(story, {"species": 49})
+	island.actor = 3
+	var caught: Dictionary = island.capture(ultimate, 0, consume)
+	assert_eq([caught.caught, caught.record.nativeArguments[2], spent], [true, 1, [7030]])
+
+
 func test_mixed_passives_survive_wild_rebuild_and_settlement() -> void:
 	var catalog := Fixtures.battle_catalog()
 	catalog.passives.append(Fixtures.passive({"id": 180, "effect": 20, "base": 50}))

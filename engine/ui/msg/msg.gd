@@ -17,6 +17,8 @@ enum Id {
 	AUTO_BATTLE = 0,          ## 自动战斗时,获得60%的经验
 	SKILL_WAIT = 1,           ## %d回合之后可以使用
 	SKILL_SP_SHORTAGE = 2,    ## SP不足
+	CAPTURE_LEVEL = 5,        ## 原版第 5 条误用传送文案，按目标等级限制修正
+	CAPTURE_ISLAND_ONLY = 6,  ## 只有在未知岛才能捕获
 	FLEE_PROMPT = 7,          ## 要逃跑吗?
 	FLEE_SUCCEEDED = 8,       ## 逃跑成功
 	FLEE_FAILED = 9,          ## 逃跑失败

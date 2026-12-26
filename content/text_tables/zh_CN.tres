@@ -674,7 +674,7 @@ messages = {
 [&"", &"common/msg.fxt:2"]: [&"SP不足"],
 [&"", &"common/msg.fxt:3"]: [&"现在无法逃跑"],
 [&"", &"common/msg.fxt:4"]: [&"这场战斗不能捕获"],
-[&"", &"common/msg.fxt:5"]: [&"[color=#FFFFFF]暂时不可传送[/color]"],
+[&"", &"common/msg.fxt:5"]: [&"不能捕获等级高于主角的精灵"],
 [&"", &"common/msg.fxt:6"]: [&"只有在未知岛才能捕获"],
 [&"", &"common/msg.fxt:7"]: [&"要逃跑吗?"],
 [&"", &"common/msg.fxt:8"]: [&"逃跑成功"],
