@@ -16,38 +16,14 @@ const PrimeTitleRuntime = preload("res://game/prime/title/prime_title_runtime/pr
 const BusyOverlayView = preload("res://engine/ui/busy_overlay/busy_overlay.gd")
 const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 const PrimeSettingsStore = preload("res://game/prime/settings/prime_settings_store/prime_settings_store.gd")
-const CloudService = preload("res://game/prime/network/cloud_runtime/cloud_service.gd")
-const ServiceClient = preload("res://game/field/network/service_client/service_client.gd")
-## 发布者配置优先，否则使用游戏默认服务地址。
-const SERVICE_CONFIG_PATH := "res://server-config.tres"
-const DEFAULT_SERVICE_CONFIG_PATH := "res://game/prime/entry/default_service_config.tres"
+const ServiceRouter = preload("res://game/prime/network/service_router/service_router.gd")
 const SaveStore = preload("res://engine/data/save_store/save_store.gd")
 
-const TransactionSlot = preload("res://game/save/transaction_slot/transaction_slot.gd")
-const MarketSession = preload("res://game/prime/network/market_transaction_runtime/market_session.gd")
-const MarketTransaction = preload("res://game/save/market_transaction/market_transaction.gd")
-const MailTransaction = preload("res://game/save/mail_transaction/mail_transaction.gd")
-const MailSession = preload("res://game/prime/network/mail_transaction_runtime/mail_session.gd")
-const IslandBoxTransaction = preload("res://game/save/island_box_transaction/island_box_transaction.gd")
-const IslandProgressTransaction = preload("res://game/save/island_progress_transaction/island_progress_transaction.gd")
-const BattleTransaction = preload("res://game/save/battle_transaction/battle_transaction.gd")
-const BattleExchange = preload("res://game/prime/network/battle_transaction_runtime/battle_exchange.gd")
 const BattleSession = preload("res://game/prime/network/battle_session/battle_session.gd")
 const BattleTransition = preload("res://game/battle/presentation/battle_transition/encounter_transition.tscn")
-const ChallengeReward = preload("res://game/prime/network/battle_transaction_runtime/challenge_reward.gd")
-const BattleChallenge = preload("res://game/save/battle_challenge/battle_challenge.gd")
-const IslandBoxSession = preload("res://game/prime/network/island_box_transaction_runtime/island_box_session.gd")
-const MarketTransactionRuntime = preload("res://game/prime/network/market_transaction_runtime/market_transaction_runtime.gd")
 ## 发布版 `user://` 走产品自己的目录（`use_custom_user_dir`），老玩家的档在默认布局里，首次启动搬一次。
 const UserDirMigration = preload("res://engine/data/user_dir_migration/user_dir_migration.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
-const PENDING_TRANSACTION_LABELS: Dictionary[String, String] = {
-	MarketTransaction.KEY: "市场交易",
-	IslandBoxTransaction.KEY: "未知岛宝箱",
-	BattleTransaction.KEY: "联网对局",
-	MailTransaction.KEY: "邮箱交易",
-}
-const IslandId = preload("res://game/prime/network/island_id/island_id.gd")
 const WorldResources = preload("res://game/field/world_resources/world_resources.gd")
 const EventScripts = preload("res://engine/data/event_scripts/event_scripts.gd")
 const FIELD_SCENE = preload("res://game/field/runtime/field_runtime/field_runtime.tscn")
@@ -70,8 +46,13 @@ const SETTING_VIBRATION_MS := [0, 60, 100, 200]
 const VOLUME_PREVIEW_RESOURCE_ID := 123
 ## 战斗视图由野外运行时自己实例化，启动层按这个场景路径认出它来接设置项即时生效的信号。
 const BATTLE_SCENE_PATH := "res://game/battle/combat/battle.tscn"
+var services := ServiceRouter.new()
+
 ## 事件脚本总表可由本场景覆盖；未指定时使用资源目录配置的内容。
-@export var event_scripts: EventScripts
+@export var event_scripts: EventScripts:
+	set(value):
+		event_scripts = value
+		services.event_scripts = value
 
 @onready var _title = $Title
 @onready var _background = $Background
@@ -83,7 +64,10 @@ const BATTLE_SCENE_PATH := "res://game/battle/combat/battle.tscn"
 @onready var _messages: CanvasLayer = get_node_or_null("/root/Messages") as CanvasLayer
 @onready var _audio: Node = get_node("/root/AudioManager")
 
-var _runtime: PrimeTitleRuntime
+var _runtime: PrimeTitleRuntime:
+	set(value):
+		_runtime = value
+		services.runtime = value
 var _startup_preload: StartupPreload
 var _launch_time_scale := Engine.time_scale
 var _title_sprites: Array[Sprite2D]:
@@ -101,22 +85,14 @@ var _title_textures: Array[Texture2D]:
 var _fade_overlay: ColorRect:
 	get: return _title._fade_overlay
 	set(value): _title._fade_overlay = value
-var _save_store: RefCounted
-var _cloud_service := CloudService.new()
-var _service_client: Node
+var _save_store: RefCounted:
+	set(value):
+		_save_store = value
+		services.store = value
 var _network_busy_task := 0
 var _network_transport_busy := false
 var _network_transition_waiting := false
 var _network_timeout_task := 0
-var _network_timeout_message := ""
-var _service_island_id := ""
-var _authenticated_id := ""
-var _service_slot := -1
-var _authenticated_service := ""
-var _pending_service_action := {}
-var _market := MarketSession.new()
-var _mail := MailSession.new()
-var _exchange := BattleExchange.new()
 var _battle_session: Node2D
 var _battle_transition: Control
 var _evolution_queue: Array[Dictionary] = []
@@ -129,16 +105,8 @@ var _evolution_message_visible := false
 var _evolution_hints_visible := false
 var _field_slot := -1
 var _evolution_blocked := false
-var _box := IslandBoxSession.new()
-var _service_configuration_error := ""
-
 var _field: Node2D
-## 当前进的未知岛（岛主编号）：开箱要按它上报（原生包 293 的第一个参数）。
-var _current_island_id := ""
 var _island_return := {}
-var _current_island_day := -1
-var _current_island_service_id := ""
-var _current_island_username := ""
 var _field_prime_page: bool:
 	get:
 		return _field != null and _field.menu_open and \
@@ -146,11 +114,22 @@ var _field_prime_page: bool:
 var _prime_view_configured := false
 ## 最近一次 tick 产出的 paint：命中区每帧都按它重摆，不等到下一个 50 ms tick。
 var _last_paint: Dictionary = {}
-var _slot_progress: Array[Dictionary] = []
+var _slot_progress: Array[Dictionary] = []:
+	set(value):
+		_slot_progress = value
+		services.slot_progress = value
 var _reported_slot_recovery := {}
 var _title_flash: Node2D:
 	get: return _title._title_flash
 	set(value): _title._title_flash = value
+
+
+func _init() -> void:
+	services.open_battle = _open_network_battle
+	services.return_to_title = _return_to_title
+	services.refresh_slots = _refresh_slots
+	services.page_completed = _on_network_page_completed
+	services.slot_progress = _slot_progress
 
 
 func _ready() -> void:
@@ -183,20 +162,10 @@ func _ready() -> void:
 		return
 	if migrated > 0:
 		print("User files migrated to %s: %d" % [OS.get_user_data_dir(), migrated])
-	var service_config := ServiceClient.load_service_config(SERVICE_CONFIG_PATH, DEFAULT_SERVICE_CONFIG_PATH)
-	_service_client = ServiceClient.new()
-	if service_config.ok:
-		_service_client.base_url = service_config.url
-		_service_client.trusted_ca = service_config.get("trusted_ca")
-	else:
-		_service_configuration_error = str(service_config.error)
-	_runtime.cloud_runtime.bind_service(_cloud_service, _runtime)
-	_cloud_service.bind(_save_store, _service_client, _service_configuration_error,
-		_ensure_save_network_id, _refresh_slots)
-	_service_client.response_received.connect(_on_service_response)
-	_service_client.busy_changed.connect(_on_network_busy_changed)
+	services.configure()
+	services.client.busy_changed.connect(_on_network_busy_changed)
 	_busy_overlay.confirmation_closed.connect(_on_network_timeout_confirmed)
-	add_child(_service_client)
+	add_child(services.client)
 	_refresh_slots()
 	_runtime.set_settings(PrimeSettingsStore.load_settings())
 	_apply_display_setting(_runtime.settings)
@@ -579,26 +548,16 @@ func _apply_effects(effects: Array) -> void:
 				_enter_field(effect)
 			"save-slot-delete":
 				var slot := int(effect.slot)
-				if _slot_network_blocked(slot):
+				if services.slot_network_blocked(slot):
 					return
 				var error: int = _save_store.delete_slot(slot)
 				_runtime.complete_slot_delete(error)
 				if error == OK:
 					_refresh_slots()
 			"cloud-open", "cloud-receipt-read", "cloud-transfer":
-				_cloud_service.handle(effect)
-			"local-account":
-				_begin_service_action({"action": "profile", "slot": _runtime.save_slot_selected})
-			"service-request":
-				_begin_service_action(effect)
-			"service-detail-action":
-				if effect.action.get("kind") == "market-buy":
-					_begin_service_action({"action": "market-buy",
-						"slot": _runtime.save_slot_selected, "id": effect.action.get("id", ""),
-						"price": effect.action.get("price", 0), "detail": true})
-				else:
-					_begin_service_action({"action": "detail-action",
-						"slot": _runtime.save_slot_selected, "detail": effect.action})
+				services.cloud.handle(effect)
+			"local-account", "service-request", "service-detail-action":
+				_begin_service_action(services.action_for_effect(effect))
 
 
 ## 三种「设置效果」的落点：`audio-request`（`EFC_mdaPlayDATA`，123 号是音量试听）、
@@ -684,18 +643,18 @@ func _on_network_busy_changed(active: bool) -> void:
 	_network_transport_busy = active
 	if active:
 		if _network_busy_task == 0:
-			_network_timeout_message = ""
+			services.timeout_message = ""
 			_runtime.key_up()
 			_network_busy_task = _busy_overlay.begin_task(
 				AssetCatalog.text_message(Msg.SOURCE, Msg.Id.NETWORK_CONNECTING))
 	elif _network_busy_task != 0:
 		if _network_transition_waiting:
 			return
-		if not _network_timeout_message.is_empty():
+		if not services.timeout_message.is_empty():
 			_network_timeout_task = _network_busy_task
-		_busy_overlay.end_task(_network_busy_task, _network_timeout_message)
+		_busy_overlay.end_task(_network_busy_task, services.timeout_message)
 		_network_busy_task = 0
-		_network_timeout_message = ""
+		services.timeout_message = ""
 
 
 func _on_network_timeout_confirmed(task: int) -> void:
@@ -708,463 +667,36 @@ func _on_network_timeout_confirmed(task: int) -> void:
 			_present_state(_runtime._paint(0.0))
 
 
-func _transaction_slot(slot: int) -> TransactionSlot:
-	return TransactionSlot.new(_save_store, _slot_progress, slot)
-
-
 func _begin_service_action(action: Dictionary) -> void:
-	if action.has("slot"):
-		if _slot_network_blocked(int(action.slot)):
-			return
-	_pending_service_action = action.duplicate(true)
-	_mail = MailSession.new()
-	_market = MarketSession.new()
-	_exchange = BattleExchange.new()
-	if not _service_configuration_error.is_empty():
-		push_error(_service_configuration_error)
-		return
-	if action.get("action") == "battle-challenge":
-		var saved: Dictionary = _save_store.load_slot(int(action.get("slot", -1)))
-		var progress: Variant = saved.get("progress")
-		if progress is Dictionary and progress.has(BattleChallenge.KEY):
-			if _handle_existing_challenge(action, progress):
-				return
-	if action.get("action") == "battle-start":
-		_exchange.begin(_pending_service_action, _transaction_slot(int(action.get("slot", -1))), _service_client)
-		return
-	if str(action.get("action", "")) in MarketTransaction.ACTIONS:
-		_market.begin(_pending_service_action, _transaction_slot(int(action.get("slot", -1))), _service_client)
-		return
-	if str(action.get("action", "")) in MailTransaction.ACTIONS:
-		_mail.begin(_pending_service_action, _transaction_slot(int(action.get("slot", -1))), event_scripts, _service_client)
-		return
-	# 不探 /health、也不尝试拉起服务：直接发请求，连不上就由客户端的看门狗回错误。
-	_begin_service_auth()
+	services.begin(action)
 
 
-func _discard_legacy_if_needed(slot: int, progress: Dictionary) -> TransactionSettlement:
-	if not progress.has("networkIdentities") and \
-			(progress.has("networkId") or not Story.has_network_records(progress)):
-		var no_effects: Array[Dictionary] = []
-		return TransactionSettlement.settled(progress, {}, 0, no_effects)
-	var discarded: TransactionSettlement = _discard_legacy_network_state(slot, progress)
-	if discarded.status == TransactionSettlement.Status.SETTLED and \
-			Story.has_network_records(progress):
-		_runtime.set_warning(1, "旧账户及未确认联网记录已放弃；旧服务上的操作可能已经执行。")
-	return discarded
+func _on_network_page_completed() -> void:
+	_apply_island_results()
+	_apply_market_results()
+	# 失败或空结果没有目标页时，重新展开发起请求的页面。
+	if not _runtime.network_request_pending and _runtime.window_state == PrimeLayout.WINDOW_PHASE.CLOSED:
+		_runtime.window_state = PrimeLayout.WINDOW_PHASE.BAR_FADED
+	if _network_busy_task != 0 and _runtime.network_runtime.transition_pending():
+		_network_transition_waiting = true
+	# 回包产生的后续请求须在 HTTP 客户端更新忙碌状态前启动，避免等待窗闪收。
+	var effects := _runtime.take_pending_effects()
+	if not effects.is_empty():
+		_apply_effects(effects)
+	var paint := _runtime._paint(0.0)
+	_present_state(paint)
 
 
-## 旧账户不再接入：仅还原本地预留，未知的服务端结果不当作失败回执；任何不符都是已原生报告的技术错误。
-func _discard_legacy_network_state(slot: int, progress: Dictionary) -> TransactionSettlement:
-	var next: Dictionary = progress.duplicate(true)
-	if next.has(MarketTransaction.KEY):
-		var abandoned: TransactionSettlement = MarketTransactionRuntime.abandon(next)
-		if abandoned.status != TransactionSettlement.Status.SETTLED:
-			return abandoned
-		next = abandoned.progress
-	for key: String in [MailTransaction.KEY, IslandBoxTransaction.KEY,
-			BattleTransaction.KEY, BattleChallenge.KEY, "networkIdentities"]:
-		next.erase(key)
-	if not Story.validate_progress(next, slot):
-		return TransactionSettlement.technical_error("无法放弃旧账户的联网记录：存档无效。")
-	var error: int = _save_store.save(slot, next)
-	if error != OK:
-		return TransactionSettlement.technical_error("无法保存旧账户的处理结果：%s。" % error_string(error))
-	if slot >= 0 and slot < _slot_progress.size():
-		_slot_progress[slot] = next
-	var no_effects: Array[Dictionary] = []
-	return TransactionSettlement.settled(next, {}, 0, no_effects)
+func _on_island_progress_requested(map_id: int) -> void:
+	services.report_island_progress(_field, _field_slot, map_id)
 
 
-func _finish_service_error(code: String, message: String) -> void:
-	var action := str(_pending_service_action.get("action", "service"))
-	if action == "island-random":
-		action = "island-random-list"
-	_on_service_response(action, 0, {
-		"error": code, "message": message,
-	})
+func _on_island_box_requested(map_id: int, tile: Vector2i, interior: bool) -> void:
+	services.open_island_box(_field, map_id, tile, interior)
 
 
-func _handle_existing_challenge(action: Dictionary, progress: Dictionary) -> bool:
-	var challenge: Variant = progress[BattleChallenge.KEY]
-	var now := int(Time.get_unix_time_from_system()) + _runtime.network_server_time_delta_seconds
-	if ChallengeReward.should_show(challenge, now):
-		_pending_service_action.clear()
-		_runtime.network_request_pending = false
-		_finish_challenge_reward(int(action.slot), true)
-		return true
-	if BattleChallenge.valid(challenge) and challenge.completed_at > 0 and \
-			Story.island_day(challenge.completed_at) == Story.island_day(now):
-		var message := "今天已经完成挑战赛。"
-		if not challenge.has("reward"):
-			message += "旧记录未保存奖励明细，无法核实此前的发放结果。"
-		_finish_service_error("challenge_completed", message)
-		return true
-	return false
-
-
-## 登录请求和业务请求都可能认证失败。只通知对应的发起方释放资源，不重发请求。
-func _notify_auth_failure(operation: String, reported := true) -> bool:
-	if operation != "save-id" and operation != _pending_service_action.get("action"):
-		return false
-	var on_failure: Callable = _pending_service_action.get("on_auth_failure", Callable())
-	if not on_failure.is_valid():
-		return false
-	_apply_service_result(on_failure.call(reported))
-	return true
-
-
-func _apply_service_result(result: Dictionary) -> void:
-	if result.is_empty():
-		return
-	# 会话已自行呈现结果，收起等待窗时不再叠加传输层的超时确认。
-	_network_timeout_message = ""
-	_pending_service_action.clear()
-	if result.return_to_title:
-		_return_to_title()
-	if not result.warning.is_empty():
-		_runtime.set_warning(1, result.warning)
-
-
-## 使用所选存档的 ID 连接；切换 ID 或服务时不能复用旧令牌。
-func _begin_service_auth() -> void:
-	var slot := int(_pending_service_action.get("slot", -1))
-	var id_result := _ensure_save_network_id(slot)
-	if not id_result.ok:
-		push_error(id_result.error)
-		_notify_auth_failure("save-id")
-		return
-	_service_island_id = id_result.id
-	if slot == _service_slot and _authenticated_id == _service_island_id and \
-			_authenticated_service == _service_client.base_url and \
-			not _service_client.token.is_empty():
-		_send_service_action()
-		return
-	_service_client.token = ""
-	_authenticated_id = ""
-	_authenticated_service = ""
-	_service_slot = slot
-	_service_client.connect_save_id(_service_island_id)
-
-
-func _ensure_save_network_id(slot: int) -> Dictionary:
-	var saved: Dictionary = _save_store.load_slot(slot)
-	if saved.get("status") != "ready":
-		return {"ok": false, "error": AssetCatalog.text_message(Msg.SOURCE, Msg.Id.SAVE_NETWORK_READ_FAILED)}
-	var progress: Dictionary = saved.progress
-	if progress.has("networkId"):
-		if not progress.networkId is String or not IslandId.is_valid(progress.networkId):
-			return {"ok": false, "error": AssetCatalog.text_message(Msg.SOURCE, Msg.Id.SAVE_NETWORK_ID_INVALID)}
-		return {"ok": true, "id": progress.networkId}
-	if Story.has_network_records(progress):
-		return {"ok": false, "error": AssetCatalog.text_message(Msg.SOURCE, Msg.Id.SAVE_NETWORK_ID_PENDING)}
-	if _field != null and _field_slot == slot:
-		return {"ok": false, "error": AssetCatalog.text_message(Msg.SOURCE, Msg.Id.SAVE_NETWORK_ID_BUSY)}
-	progress["networkId"] = Story.generate_network_id()
-	var error: int = _save_store.save(slot, progress)
-	if error != OK:
-		return {"ok": false, "error": AssetCatalog.text_message(Msg.SOURCE, Msg.Id.SAVE_NETWORK_ID_FAILED) % error_string(error)}
-	if slot >= 0 and slot < _slot_progress.size():
-		_slot_progress[slot] = progress
-	return {"ok": true, "id": progress.networkId}
-
-
-func _selected_save_id_matches(slot: int) -> bool:
-	var saved: Dictionary = _save_store.load_slot(slot)
-	return saved.get("status") == "ready" and \
-			saved.progress.get("networkId") == _service_island_id
-
-
-func _send_service_action() -> void:
-	if _pending_service_action.is_empty():
-		return
-	var action := str(_pending_service_action.get("action", "profile"))
-	var slot := int(_pending_service_action.get("slot", 0))
-	match action:
-		"network-time":
-			_service_client.request_json("network-time", HTTPClient.METHOD_GET, "/time")
-		"profile":
-			_service_client.request_json("profile", HTTPClient.METHOD_GET, "/profile")
-		"upload-save":
-			var saved: Dictionary = _save_store.load_slot(slot)
-			if saved.get("status") == "error":
-				push_error("本地存档无法读取，未上传：%s" %
-					error_string(int(saved.get("error", ERR_FILE_CANT_READ))))
-				return
-			_service_client.upload_save(slot, saved.get("progress", {}))
-		"download-save":
-			_service_client.download_save(slot)
-		"mail":
-			_service_client.request_json("mail", HTTPClient.METHOD_GET, "/mail")
-		"mail-list":
-			_service_client.request_json(action, HTTPClient.METHOD_GET, "/mailbox")
-		"mail-present":
-			_service_client.request_json(action, HTTPClient.METHOD_GET, "/mailbox/present")
-		"mail-send", "mail-claim", "mail-delete":
-			_mail.send(_service_island_id, _service_client, _runtime)
-		"battle-recovery", "battle-start":
-			_exchange.send(_service_island_id, _runtime.network_server_time_delta_seconds)
-		"battle-records", "battle-ranking", "battle-friend-add", "battle-friend-delete", \
-				"battle-quick", "battle-ranked", "battle-friendly", "battle-challenge", \
-				"battle-target", "battle-log":
-			BattleExchange.query(_pending_service_action, _save_store, _service_client)
-		"market", "market-prices", "market-list", "market-mine":
-			MarketSession.query(_pending_service_action, _service_client)
-		"market-create", "market-buy", "market-cancel", "market-collect":
-			_market.send(_service_island_id, _service_client, _runtime)
-		IslandBoxSession.ACTION:
-			_apply_service_result(_box.send(_transaction_slot(slot), _service_island_id, _service_client))
-		"island-random":
-			_service_client.request_json("island-random-list", HTTPClient.METHOD_GET,
-				"/islands")
-		"island-favorites":
-			_service_client.request_json("island-favorites", HTTPClient.METHOD_GET,
-				"/island/favorites")
-		"island-logs":
-			_service_client.request_json("island-logs", HTTPClient.METHOD_GET,
-				"/island/logs")
-		"island-entry":
-			_send_island_entry(slot)
-		"cash":
-			_service_client.request_json("cash", HTTPClient.METHOD_GET, "/cash")
-		"detail-action":
-			_send_service_detail_action(_pending_service_action.get("detail", {}))
-		_:
-			_on_service_response(action, 0, {
-				"error": "unsupported_action", "message": "此服务操作尚未接入。",
-			})
-
-
-func _send_service_detail_action(detail: Dictionary) -> void:
-	var identifier := str(detail.get("id", ""))
-	var island_id := str(detail.get("id", "")).uri_encode()
-	var operation := ""
-	var path := ""
-	var method := HTTPClient.METHOD_POST
-	var body := {}
-	match str(detail.get("kind", "")):
-		"claim-mail":
-			operation = "claim-mail"
-			path = "/mail/%s" % identifier
-		"island-target":
-			operation = "island-target"
-			path = "/islands/%s" % island_id
-			method = HTTPClient.METHOD_GET
-		"island-visit":
-			operation = "island-visit"
-			path = "/islands/%s/visit" % island_id
-		"island-favorite-add":
-			operation = "island-favorite-add"
-			path = "/island/favorites"
-			body = {"id": str(detail.get("id", ""))}
-		"island-favorite-delete":
-			operation = "island-favorite-delete"
-			path = "/island/favorites/%s" % island_id
-			method = HTTPClient.METHOD_DELETE
-		_:
-			_on_service_response("detail-action", 0, {
-				"error": "unsupported_action", "message": "此服务操作尚未接入。",
-			})
-			return
-	_service_client.request_json(operation, method, path, body)
-
-
-func _on_service_response(operation: String, status: int, payload: Variant) -> void:
-	if operation.begins_with("cloud-"):
-		_cloud_service.receive(operation, status, payload)
-		return
-	if status == 401:
-		push_error("服务操作 %s 认证失败（HTTP 401）。" % operation)
-		_notify_auth_failure(operation)
-		return
-	if operation == "battle-team-register":
-		if _pending_service_action.get("action") != "battle-records":
-			return
-		var failure := BattleExchange.handle_registration(_service_client, status, payload)
-		if failure.is_empty():
-			return
-		status = failure.status
-		payload = failure.payload
-		operation = "battle-records"
-	# 先保留传输层的超时原因，再让原有失败分支完成事务／页面收尾；不能把不确定交易当作失败回滚。
-	if payload is Dictionary and payload.get("error") == "request_timeout":
-		_network_timeout_message = str(payload.get("message", "网络请求超时。"))
-	if operation == "mail-service-health":
-		if _mail.check_health(status, payload):
-			_begin_service_auth()
-		return
-	if operation in MailTransaction.ACTIONS:
-		payload = _mail.receive(operation, status, payload, _settlement_confirmed)
-		if payload == null:
-			return
-	if operation in ["battle-service-health", "battle-service-time", "battle-create-team", "battle-recovery"]:
-		match _exchange.receive(operation, status, payload, _runtime):
-			BattleExchange.Next.AUTHENTICATE:
-				_begin_service_auth()
-			BattleExchange.Next.OPEN:
-				_open_network_battle(_exchange.slot)
-			BattleExchange.Next.RECORDS:
-				# 战果已确认，直接刷新战绩并返回开战前页面，不重新登记队伍。
-				_pending_service_action = {"action": "battle-records", "slot": _exchange.slot}
-				BattleExchange.request_records(_service_client)
-		return
-	if operation == IslandBoxSession.ACTION:
-		_apply_service_result(_box.receive(status, payload, event_scripts, _settlement_confirmed))
-		return
-	if operation == "market-service-health":
-		if _market.check_health(status, payload):
-			_begin_service_auth()
-		return
-	if operation in MarketTransaction.ACTIONS:
-		payload = _market.receive(operation, status, payload, _settlement_confirmed)
-		if payload == null:
-			return
-	if operation == "save-id":
-		if status >= 200 and status < 300 and payload is Dictionary and \
-				payload.get("token") is String:
-			if not payload.get("user") is Dictionary or \
-					payload.user.get("island_id") != _service_island_id:
-				push_error("服务器账户编号与存档不一致；联网操作未执行。")
-				_notify_auth_failure(operation)
-				return
-			_service_client.token = payload.token
-			_authenticated_id = _service_island_id
-			_authenticated_service = _service_client.base_url
-			_send_service_action()
-			return
-		if _notify_auth_failure(operation, false):
-			return
-		if _exchange.busy():
-			push_error("对局原账户登录失败，未创建新账户。")
-			return
-		operation = str(_pending_service_action.get("action", "local-account"))
-	elif operation == "download-save" and status >= 200 and status < 300:
-		var slot: int = int(_pending_service_action.get("slot", -1))
-		if not payload is Dictionary or _store_downloaded_save(slot, payload) != OK:
-			return
-		payload = {"slot": slot, "downloaded": true}
-	var response_slot: int = int(_pending_service_action.get("slot", -1))
-	if operation == "island-entry" and status == 200:
-		if not payload is Dictionary or payload.get("id") != _service_island_id or \
-				not IslandId.is_valid(_service_island_id):
-			push_error("未知岛入口回执与当前存档身份不符，未写入进度。")
-			return
-		if _store_island_entry_points(response_slot, payload) != OK:
-			return
-	if _runtime.scene == PrimeTitleRuntime.NETWORK and _runtime.network_request_pending:
-		if not payload is Dictionary:
-			push_error("Invalid service response: operation=%s status=%d payload=%s" %
-				[operation, status, str(payload)])
-			return
-		var completion: Error = _runtime.complete_network_request(operation, int(status), payload)
-		if completion != OK:
-			return
-		_pending_service_action.clear()
-		if operation == "battle-records" and status == 200 and not _runtime.network_detail:
-			_configure_challenge_after_records(response_slot)
-		elif operation == "network-time" and status == 200 and not _runtime.network_detail:
-			_finish_challenge_reward(response_slot)
-		_apply_island_results()
-		_apply_market_results()
-		# 失败或空结果没有目标页时，重新展开发起请求的页面。
-		if not _runtime.network_request_pending and _runtime.window_state == PrimeLayout.WINDOW_PHASE.CLOSED:
-			_runtime.window_state = PrimeLayout.WINDOW_PHASE.BAR_FADED
-		if _network_busy_task != 0 and _runtime.network_runtime.transition_pending():
-			_network_transition_waiting = true
-		# 回包产生的后续请求须在 HTTP 客户端更新忙碌状态前启动，避免等待窗闪收。
-		var effects := _runtime.take_pending_effects()
-		if not effects.is_empty():
-			_apply_effects(effects)
-		var paint := _runtime._paint(0.0)
-		_present_state(paint)
-	else:
-		_pending_service_action.clear()
-
-
-## 下载存档写盘：服务器存档无效、请求期间换档或本地写盘失败都是技术故障，在此原生报告并
-## 停在原状态（待发请求不清），不改写成伪造 HTTP 状态交给页面。
-func _store_downloaded_save(slot: int, payload: Dictionary) -> Error:
-	if _slot_network_blocked(slot):
-		return ERR_UNAVAILABLE
-	if not _selected_save_id_matches(slot):
-		push_error("联网期间所选存档已更换；下载的存档未写入。")
-		return ERR_BUSY
-	var save_data: Variant = Story.downloaded_progress(payload.get("save"), slot, _service_island_id)
-	if not save_data is Dictionary:
-		push_error("服务器存档格式无效；本地存档未更改。")
-		return ERR_INVALID_DATA
-	var save_error: int = _save_store.save(slot, save_data)
-	if save_error != OK:
-		push_error("下载成功，但写入本地存档失败：%s" % error_string(save_error))
-		return ERR_FILE_CANT_WRITE
-	_refresh_slots()
-	return OK
-
-
-## 未知岛入口回包里的标准进度点同步写盘；点数越界、请求期间换档或写盘失败都是技术故障，
-## 原生报告并停在原状态，不伪造 422/500 交给未知岛页面。
-func _store_island_entry_points(slot: int, payload: Dictionary) -> Error:
-	var points: float = -1.0
-	if payload.get("standard_points") is int or payload.get("standard_points") is float:
-		points = float(payload.standard_points)
-	if not is_finite(points) or points != floorf(points) or points < 0.0 or \
-			points > IslandProgressTransaction.MAX_POINTS:
-		push_error("服务器未知岛进度无效，未更新存档：%s" % payload)
-		return ERR_INVALID_DATA
-	var saved: Dictionary = _save_store.load_slot(slot)
-	if saved.get("status") != "ready" or not _selected_save_id_matches(slot):
-		push_error("联网期间所选存档不可用或已更换；未知岛进度未写入。")
-		return ERR_BUSY
-	var local_wins := int(saved.progress.parameter.get("islandLocalWins", 0))
-	if local_wins > 0 and not payload.has("local_wins"):
-		push_warning("旧版服务未同步本地胜场，保留本地未知岛进度。")
-		return OK
-	var synced: Variant = payload.get("local_wins", 0)
-	if not (synced is int or synced is float) or not is_finite(float(synced)) or \
-			synced != floorf(synced) or synced < local_wins or synced > IslandProgressTransaction.MAX_LOCAL_WINS:
-		push_error("服务器未确认未知岛本地胜场，已保留存档进度。")
-		return ERR_INVALID_DATA
-	if synced > 0:
-		saved.progress.parameter["islandLocalWins"] = int(synced)
-	saved.progress.parameter["standardProgressPoints"] = int(points)
-	var error: int = _save_store.save(slot, saved.progress)
-	if error != OK:
-		push_error("未知岛进度保存失败：%s" % error_string(error))
-		return ERR_FILE_CANT_WRITE
-	if slot >= 0 and slot < _slot_progress.size():
-		_slot_progress[slot] = saved.progress
-	return OK
-
-
-## 联网事务结算的终止闸门：技术错误已在结算处原生报告，这里只停止调用链；
-## 业务拒绝（金币不足、包满）按正常业务呈现，待确认事务保持原样，不重试。
-func _settlement_confirmed(settled: TransactionSettlement) -> bool:
-	if settled.status == TransactionSettlement.Status.REJECTED:
-		_runtime.set_warning(1, settled.rejection)
-	return settled.status == TransactionSettlement.Status.SETTLED
-
-
-func _configure_challenge_after_records(response_slot: int) -> void:
-	var saved: Dictionary = _save_store.load_slot(response_slot)
-	var progress: Variant = saved.get("progress")
-	var now := int(Time.get_unix_time_from_system()) + _runtime.network_server_time_delta_seconds
-	if saved.get("status") != "ready" or not progress is Dictionary or \
-			not _runtime.battle_zone_runtime.configure_challenge(progress, now):
-		_runtime.set_warning(1, "无法读取挑战赛的今日完成状态。")
-	elif BattleChallenge.reward_notice_pending(progress.get(BattleChallenge.KEY)):
-		_finish_challenge_reward(response_slot)
-	elif BattleChallenge.can_continue(progress.get(BattleChallenge.KEY), Story.island_day(now)):
-		var zone := _runtime.battle_zone_runtime
-		if zone.page == zone.Page.TARGET and zone.target_source == zone.Page.CHALLENGE:
-			zone.prepare_next_challenge(_runtime)
-
-
-func _finish_challenge_reward(slot: int, force_notice := false) -> void:
-	if not force_notice and _runtime.warning_kind != 0:
-		return
-	var notice := ChallengeReward.claim(_transaction_slot(slot), event_scripts, force_notice)
-	if not notice.is_empty():
-		_runtime.set_warning(1, notice)
+func _report_battle_result(slot: int) -> void:
+	services.report_battle_result(slot)
 
 
 func _refresh_slots() -> void:
@@ -1203,13 +735,13 @@ func _enter_field(effect: Dictionary) -> bool:
 ## （原生 `Online_Unknown_Target_mRun` 的进岛分支在切回 GameCanvas 前就写好了
 ## `MapData.map_id` 与 `hero_tile`，所以不是「先读档再传送」）。
 func _start_field(slot: int, start: Dictionary = {}) -> bool:
-	if _slot_network_blocked(slot):
+	if services.slot_network_blocked(slot):
 		return false
 	var saved: Dictionary = _save_store.load_slot(slot)
 	if saved.get("status") == "ready":
-		if start.is_empty() and not _refresh_saved_island(slot, saved.progress, _island_day()):
+		if start.is_empty() and not services.refresh_saved_island(slot, saved.progress, services.island_day()):
 			return false
-		var id_result := _ensure_save_network_id(slot)
+		var id_result := services.ensure_save_network_id(slot)
 		if not id_result.ok:
 			_runtime.set_warning(1, id_result.error)
 			return false
@@ -1247,126 +779,10 @@ func _mount_field(slot: int, start: Dictionary) -> bool:
 		return false
 	_title.release_capture()
 	_field_slot = slot
+	services.active_slot = slot
 	_evolution_blocked = false
 	queue_redraw()
 	return true
-
-
-## 存档槽被未决联网事务或读档故障锁住时原生报错并返回 true；调用方随即停止，不重报、不进画面。
-## 旧账户记录放弃失败已由 `_discard_legacy_if_needed` 原生报告，这里不再重复报告。
-func _slot_network_blocked(slot: int) -> bool:
-	var saved: Dictionary = _save_store.load_slot(slot)
-	if saved.get("status") == "error":
-		push_error("无法读取存档：%s" % error_string(int(saved.get("error", ERR_FILE_CANT_READ))))
-		return true
-	if not saved.get("progress", {}) is Dictionary:
-		push_error("存档内容无效，无法检查市场交易。")
-		return true
-	var progress: Dictionary = saved.get("progress", {})
-	var pending := Story.pending_transaction_key(progress)
-	if not pending.is_empty():
-		push_error("该存档有待确认的%s；未发送请求或修改事务。" % PENDING_TRANSACTION_LABELS[pending])
-		return true
-	if Story.has_network_records(progress) and \
-			(progress.has("networkIdentities") or not progress.has("networkId")):
-		push_error("旧账户存在未确认联网记录；未发送请求或修改记录。")
-		return true
-	if saved.get("status") != "ready":
-		return false
-	var discarded: TransactionSettlement = _discard_legacy_if_needed(slot, progress)
-	return discarded.status != TransactionSettlement.Status.SETTLED
-
-
-func _island_day() -> int:
-	return Story.island_day(Time.get_unix_time_from_system() +
-		float(_runtime.network_server_time_delta_seconds))
-
-
-## Game_saveLOAD → Game_saveNEXT。普通继续和联网入口共用同一刷新日，只处理已占用的槽。
-func _refresh_saved_island(slot: int, progress: Dictionary, day: int) -> bool:
-	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
-	if catalog == null or catalog.items.is_empty():
-		push_error("未知岛道具数据不可用，无法刷新。")
-		return false
-	var roll := func(limit: int) -> int: return randi() % maxi(limit, 1)
-	if Story.refresh_island(progress, day, catalog.items, roll):
-		var error: int = _save_store.save(slot, progress)
-		if error != OK:
-			push_error("未知岛每日刷新后写盘失败：%s" % error_string(error))
-			return false
-	return true
-
-
-## 未知岛进模块：把自己的等级进度当快照发上去（`PUT /island`），回执就是信息卡的数据。
-## 等级／本级剩余点数／阈值由 `StoryRuntime.standard_progress` 从存档的标准进度点数折算
-## （原生进未知岛菜单时发 `Net_unknown_3REQUEST(nullptr, ParamData.standard_progress+3, 0)`）。
-func _send_island_entry(slot: int) -> void:
-	var saved: Dictionary = _save_store.load_slot(slot)
-	# Game_saveNEXT:3–12 空槽也有默认参数，不能据此刷新并创建存档。
-	if saved.get("status") == "empty":
-		if not _pending_service_action.is_empty():
-			_finish_service_error("empty_slot", "请先创建角色并保存。")
-		return
-	if saved.get("status") == "error":
-		push_error("本地存档无法读取：%s；未上传未知岛资料。" %
-			error_string(int(saved.get("error", ERR_FILE_CANT_READ))))
-		return
-	var progress: Dictionary = saved.get("progress", {})
-	var parameter: Variant = progress.get("parameter")
-	var points := 0
-	var local_wins := 0
-	if parameter is Dictionary and parameter.get("standardProgressPoints") is int:
-		points = int(parameter.standardProgressPoints)
-		local_wins = int(parameter.get("islandLocalWins", 0))
-	var level_progress: Dictionary = Story.standard_progress(points)
-	var day := _island_day()
-	if progress.is_empty() or not _refresh_saved_island(slot, progress, day):
-		return
-	var snapshot := {"level": int(level_progress.level),
-		"experience": [int(level_progress.point_remainder), int(level_progress.next_level_threshold)],
-		"day": day, "stock": progress.get("islandStock", {}),
-		"boxes": Story.island_box_bitmap(progress)}
-	_service_client.request_json("island-entry", HTTPClient.METHOD_PUT, "/island",
-		{"snapshot": snapshot, "boxes": Story.island_box_bitmap(progress),
-			"standard_points": points, "local_wins": local_wins})
-
-
-## 原生 Online_Basic_List_mKeyPressed:67 到联网时才上传本地累积量。
-## 兼容服务用累计胜场去重。只有从网络页进岛的当前会话才逐场上报。
-func _on_island_progress_requested(map_id: int) -> void:
-	if _field == null or not Story.is_island_map(map_id):
-		return
-	var slot := _field_slot
-	var saved: Dictionary = _save_store.load_slot(slot)
-	if saved.get("status") != "ready":
-		push_error("无法读取存档，未知岛战斗未结算。")
-		return
-	var local_win := _current_island_id.is_empty()
-	if local_win:
-		IslandProgressTransaction.record_local_win(_field.story.progress.parameter)
-	var progress: Dictionary = _field.island_progress_snapshot(saved.progress)
-	if progress.is_empty():
-		push_error("战斗后野外状态不稳定，无法保存未知岛结算。")
-		return
-	var error: int = _save_store.save(slot, progress)
-	if error != OK:
-		push_error("未知岛战斗保存失败：%s；未发送结算。" % error_string(error))
-		return
-	if local_win:
-		return
-	if not _service_configuration_error.is_empty():
-		push_error(_service_configuration_error)
-		return
-	var request := {"id": Crypto.new().generate_random_bytes(16).hex_encode(),
-		"service_id": _current_island_service_id, "username": _current_island_username,
-		"island_id": _current_island_id, "map": map_id}
-	if not IslandProgressTransaction.valid(request) or _current_island_username != _service_island_id or \
-			progress.get("networkId") != _current_island_username:
-		push_error("缺少未知岛访问身份，无法结算。")
-		return
-	_service_client.request_json("island-progress", HTTPClient.METHOD_POST,
-		"/island/progress", {"island_id": _current_island_id, "map": map_id},
-		request.id, "", _current_island_service_id, true)
 
 
 func _open_network_battle(slot: int) -> void:
@@ -1402,8 +818,7 @@ func _capture_network_battle() -> void:
 func _network_battle_ready() -> void:
 	if not _battle_session.start_view():
 		return
-	_exchange.view_started()
-	_pending_service_action.clear()
+	services.battle_view_started()
 	_runtime.network_request_pending = false
 	_runtime.network_entry_request = false
 	_runtime.network_menu_open = true
@@ -1444,12 +859,6 @@ func _close_network_battle(_result: String, error: String, slot: int) -> void:
 		return
 	_report_battle_result(slot)
 	_present_state(_runtime._paint(0.0))
-
-
-func _report_battle_result(slot: int) -> void:
-	_pending_service_action = {"action": "battle-recovery", "slot": slot}
-	_runtime.network_request_pending = true
-	_exchange.begin(_pending_service_action, _transaction_slot(slot), _service_client)
 
 
 ## 市场修改的那份 progress：当前选中槽的内存副本（`_refresh_slots` 填的）。
@@ -1524,43 +933,19 @@ func _enter_island(request: Dictionary) -> void:
 			not _runtime.save_slots[slot]:
 		push_error("没有可用的存档槽，无法打开未知岛地图；本次访问已记录。")
 		return
-	if _slot_network_blocked(slot):
+	if services.slot_network_blocked(slot):
 		return
-	var save_error: int = _apply_island_state(request)
+	var save_error: int = services.save_visit(request)
 	if save_error != OK:
 		push_error("未知岛状态保存失败：%s；无法进入，本次访问已记录。" %
 			error_string(save_error))
 		return
 	if not _start_field(slot, request):
 		return
-	_current_island_id = str(request.get("island_id", ""))
-	_current_island_day = int(request.get("island_day", -1))
-	_current_island_service_id = str(request.get("service_id", ""))
-	_current_island_username = _service_island_id
+	services.set_visit(request)
 	_island_return = {"profile": _runtime.island_runtime.my.duplicate(true),
 		"origin": int(_runtime.island_runtime.target_origin)}
 	_close_prime_for_field()
-
-
-## 仅持久化访问记录。目标岛的地图状态在野外实例上应用，避免改写本岛。
-func _apply_island_state(request: Dictionary) -> int:
-	var slot := int(_runtime.save_slot_selected)
-	if slot not in [0, 1]:
-		return ERR_INVALID_PARAMETER
-	var saved: Dictionary = _save_store.load_slot(slot)
-	if saved.get("status") == "error":
-		return int(saved.get("error", ERR_FILE_CANT_READ))
-	var progress: Dictionary = saved.get("progress", {})
-	if progress.is_empty():
-		return ERR_INVALID_DATA
-	var island_id: Variant = request.get("island_id")
-	var service_id: Variant = request.get("service_id")
-	if not island_id is String or not IslandId.is_valid(island_id) or \
-			not IslandProgressTransaction._hex(service_id) or \
-			progress.get("networkId") != _service_island_id or _service_island_id.is_empty():
-		return ERR_INVALID_DATA
-	progress["islandVisit"] = {"island_id": island_id, "service_id": service_id}
-	return _save_store.save(slot, progress)
 
 
 ## 野外接管后 `_process` 只推进野外、不再 tick Prime 运行时：模态相位与网络页状态必须在这里
@@ -1633,10 +1018,8 @@ func _leave_field(from_island_battle: bool) -> void:
 	_field.audio_stop_requested.disconnect(_field_audio_stop_requested)
 	ContentMount.retire(_field)
 	_field = null
-	_current_island_id = ""
-	_current_island_day = -1
-	_current_island_service_id = ""
-	_current_island_username = ""
+	services.active_slot = -1
+	services.set_visit({})
 	BigScenes.enter_menu()
 	Engine.time_scale = _launch_time_scale
 	_runtime.key_up()
@@ -1758,15 +1141,6 @@ func _evolution_finished() -> void:
 
 func _field_audio_stop_requested() -> void:
 	_audio.stop_all(self, false)
-
-
-func _on_island_box_requested(map_id: int, tile: Vector2i, interior: bool) -> void:
-	var action := _box.begin(_field, map_id, tile, interior, _current_island_id,
-		_current_island_day, _current_island_service_id, _current_island_username,
-		_service_configuration_error)
-	if not action.is_empty():
-		_pending_service_action = action
-		_begin_service_auth()
 
 
 func _capture_title() -> void:

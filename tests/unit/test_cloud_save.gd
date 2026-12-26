@@ -174,14 +174,14 @@ func test_real_cloud_transfer() -> void:
 	var client := ServiceClient.new()
 	add_child_autofree(client)
 	client.base_url = OS.get_environment("BM_TEST_SERVICE_URL")
-	client.response_received.connect(entry._on_service_response)
-	entry._service_client = client
-	entry._runtime.cloud_runtime.bind_service(entry._cloud_service, entry._runtime)
-	entry._cloud_service.bind(store, client, "", entry._ensure_save_network_id, entry._refresh_slots)
+	client.response_received.connect(entry.services.receive)
+	entry.services.client = client
+	entry._runtime.cloud_runtime.bind_service(entry.services.cloud, entry._runtime)
+	entry.services.cloud.bind(store, client, "", entry.services.ensure_save_network_id, entry._refresh_slots)
 	var id := ""
 	for step in 3:
 		entry._runtime.cloud_runtime.pending = true
-		entry._cloud_service.begin(1 if step == 1 else 0, id)
+		entry.services.cloud.begin(1 if step == 1 else 0, id)
 		for frame in 600:
 			if not entry._runtime.cloud_runtime.pending:
 				break

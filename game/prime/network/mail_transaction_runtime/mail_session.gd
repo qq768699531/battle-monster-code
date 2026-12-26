@@ -2,8 +2,8 @@ extends RefCounted
 
 const TransactionSlot = preload("res://game/save/transaction_slot/transaction_slot.gd")
 
-## 单次邮箱交易。入口处理账户认证和页面切换，邮箱负责先落盘再发请求、
-## 确认回执后再发布奖励。超时保留日志，由入口的槽位检查阻止重发。
+## 单次邮箱交易。ServiceRouter 处理账户认证，邮箱负责先落盘再发请求、
+## 确认回执后再发布奖励。超时保留日志，由 ServiceRouter 的槽位检查阻止重发。
 const RewardGrant = preload("res://game/rewards/reward_grant/reward_grant.gd")
 const MarketTransaction = preload("res://game/save/market_transaction/market_transaction.gd")
 const MailTransaction = preload("res://game/save/mail_transaction/mail_transaction.gd")

@@ -72,20 +72,20 @@ func _entry(store: FixtureStore, client: FixtureClient) -> FixtureEntry:
 	store.progress["networkId"] = USER
 	var entry: FixtureEntry = FixtureEntry.new()
 	entry._save_store = store
-	entry._service_client = client
+	entry.services.client = client
 	entry._audio = FixtureAudio.new()
 	entry.add_child(entry._audio)
-	entry._service_island_id = USER
-	entry._service_slot = 0
-	entry._authenticated_id = store.progress.networkId
-	entry._authenticated_service = client.base_url
+	entry.services.account_id = USER
+	entry.services.authenticated_slot = 0
+	entry.services.authenticated_id = store.progress.networkId
+	entry.services.authenticated_service = client.base_url
 	entry._runtime = Prime.new()
 	entry._slot_progress = [store.progress.duplicate(true)]
 	return entry
 
 
 func _health(entry: Node, service := SERVICE) -> void:
-	entry._on_service_response("market-service-health", 200,
+	entry.services.receive("market-service-health", 200,
 		{"market_transactions": true, "service_id": service})
 
 
@@ -102,13 +102,13 @@ func test_network_entry_reports_pending_transactions_without_replay() -> void:
 		var client: FixtureClient = FixtureClient.new()
 		var entry: FixtureEntry = _entry(store, client)
 		var original: Dictionary = store.progress.duplicate(true)
-		entry._pending_service_action = {"action": "existing"}
+		entry.services.pending = {"action": "existing"}
 		entry._begin_service_action({"action": "network-time", "slot": 0})
 		assert_push_error("待确认的")
 		assert_eq(client.requests.size(), 0)
 		assert_eq(store.saves, 0)
 		assert_eq(store.progress, original)
-		assert_eq(entry._pending_service_action, {"action": "existing"})
+		assert_eq(entry.services.pending, {"action": "existing"})
 		store.progress.erase("networkId")
 		store.progress["networkIdentities"] = {"old": "account"}
 		original = store.progress.duplicate(true)
@@ -130,19 +130,19 @@ func test_invalid_query_response_preserves_request_without_presenting_error() ->
 		entry._runtime.scene = Prime.NETWORK
 		entry._runtime.network_request_pending = true
 		entry._runtime.market_runtime.waiting = true
-		entry._pending_service_action = {"action": operation, "slot": 0}
+		entry.services.pending = {"action": operation, "slot": 0}
 		if operation == "market-list":
-			entry._on_service_response(operation, 200, "malformed")
+			entry.services.receive(operation, 200, "malformed")
 			assert_push_error("Invalid service response: operation=market-list")
 		else:
-			entry._on_service_response(operation, 200, {})
+			entry.services.receive(operation, 200, {})
 		if operation == "market-prices":
 			assert_push_error("市场数量响应格式无效")
 		elif operation == "island-favorites":
 			assert_push_error("未知岛列表响应格式无效")
 		elif operation == "mail-list":
 			assert_push_error("邮件列表响应无效")
-		assert_eq(entry._pending_service_action, {"action": operation, "slot": 0})
+		assert_eq(entry.services.pending, {"action": operation, "slot": 0})
 		assert_true(entry._runtime.network_request_pending)
 		assert_true(entry._runtime.market_runtime.pending_error.is_empty())
 		assert_true(entry._runtime.island_runtime.pending_error.is_empty())
@@ -168,9 +168,9 @@ func test_lost_reply_retains_transaction_without_replay() -> void:
 	assert_eq(sent.key, pending.id)
 	assert_eq(sent.encoded, pending.body_json)
 	assert_eq(store.progress.monsters.size(), 1, "先保存事务再发送")
-	entry._on_service_response("market-create", 0, {"error": "request_timeout"})
+	entry.services.receive("market-create", 0, {"error": "request_timeout"})
 	assert_push_error("市场事务回执无法确认")
-	assert_true(entry._market.inflight)
+	assert_true(entry.services.market.inflight)
 	assert_eq(entry._runtime.warning_kind, 0)
 	assert_true(store.progress.has(Transaction.KEY), "不确定回包不能回滚")
 	entry.free()
@@ -218,7 +218,7 @@ func test_market_preparation_distinguishes_invalid_request_from_insufficient_mon
 	assert_push_error("出售精灵下标或价格类型无效")
 	assert_true(entry._runtime.network_request_pending)
 	assert_true(entry._runtime.market_runtime.waiting)
-	assert_eq(entry._pending_service_action.action, "market-create")
+	assert_eq(entry.services.pending.action, "market-create")
 	assert_eq(entry._runtime.warning_kind, 0)
 	assert_eq(store.saves, 0)
 	entry.free()
@@ -237,7 +237,7 @@ func test_market_preparation_distinguishes_invalid_request_from_insufficient_mon
 	assert_eq(entry._runtime.warning_kind, 1)
 	assert_false(entry._runtime.network_request_pending)
 	assert_false(entry._runtime.market_runtime.waiting)
-	assert_true(entry._pending_service_action.is_empty())
+	assert_true(entry.services.pending.is_empty())
 	assert_eq(store.saves, 0)
 	assert_eq(client.requests.size(), 1)
 	entry.free()
@@ -317,7 +317,7 @@ func test_sale_animation_survives_the_next_tick_and_settles_once() -> void:
 	assert_eq(at_publish[0][Transaction.KEY].removed_monster, _monster(2))
 	var listing := {"id": LISTING, "status": "active", "seller": USER, "price": 25,
 		"monster": pending.removed_monster}
-	entry._on_service_response("market-create", 201, _receipt(pending, {"listing": listing}))
+	entry.services.receive("market-create", 201, _receipt(pending, {"listing": listing}))
 	assert_false(market.waiting or context.network_request_pending,
 		"真实宿主结算后退出等待，页面恢复输入")
 	assert_false(store.progress.has(Transaction.KEY))
@@ -362,14 +362,14 @@ func test_cancel_receipt_refresh_starts_once_and_restores_input() -> void:
 	_health(entry)
 	assert_eq(client.requests.back().operation, "market-cancel")
 	var pending: Dictionary = store.progress[Transaction.KEY]
-	entry._on_service_response("market-cancel", 200, _receipt(pending, {"listing": {
+	entry.services.receive("market-cancel", 200, _receipt(pending, {"listing": {
 		"id": LISTING, "status": "cancelled", "seller": USER, "price": 25,
 		"monster": _monster(2)}}))
 	assert_false(store.progress.has(Transaction.KEY), "成功回执先完成持久化")
 	assert_eq(context.warning_kind, 0, "快速回包也要等确认框收完，不能叠加两扇提示窗")
 	assert_eq(client.requests.back().operation, "market-mine", "回包后立即启动列表刷新")
 	assert_true(context.tick(0.2).effects.is_empty(), "刷新请求不能在下一帧重复发送")
-	entry._on_service_response("market-mine", 200,
+	entry.services.receive("market-mine", 200,
 		{"total": 0, "page": 1, "limit": 6, "listings": []})
 	assert_true(context.tick(0.2).effects.is_empty(), "刷新不能重复发送取消或查询请求")
 	assert_false(market.waiting or context.network_request_pending)
@@ -412,7 +412,7 @@ func test_buy_cancel_and_collect_save_only_verified_results() -> void:
 			"price": 25, "monster": monster, "collected": true}
 		if action == "market-cancel":
 			listing.status = "cancelled"
-		entry._on_service_response(action, 200, _receipt(pending, {"listing": listing}))
+		entry.services.receive(action, 200, _receipt(pending, {"listing": listing}))
 		assert_false(store.progress.has(Transaction.KEY))
 		if action == "market-buy":
 			assert_eq(Story.money_of(store.progress), 75)
@@ -448,7 +448,7 @@ func test_buy_notice_is_not_shown_or_replayed_after_save_failure() -> void:
 	var listing := {"id": LISTING, "status": "sold", "seller": USER, "buyer": USER,
 		"price": 25, "monster": _monster(2)}
 	store.save_error = ERR_FILE_CANT_WRITE
-	entry._on_service_response("market-buy", 200, _receipt(pending, {"listing": listing}))
+	entry.services.receive("market-buy", 200, _receipt(pending, {"listing": listing}))
 	assert_push_error("市场回执已确认，但存档写入失败")
 	assert_eq(messages.pushed.size(), 0, "存档失败不提示获得")
 	assert_eq(entry._slot_progress[0], store.progress, "写盘失败时缓存仍指向待确认进度")
@@ -479,7 +479,7 @@ func test_rejected_buy_does_not_announce_a_monster() -> void:
 	entry._begin_service_action({"action": "market-buy", "slot": 0, "id": LISTING, "price": 25})
 	_health(entry)
 	var pending: Dictionary = store.progress[Transaction.KEY]
-	entry._on_service_response("market-buy", 409,
+	entry.services.receive("market-buy", 409,
 		_receipt(pending, {"error": "listing_closed", "message": "商品已售出"}))
 	assert_false(store.progress.has(Transaction.KEY))
 	assert_eq(store.progress.monsters.size(), 0)
@@ -499,10 +499,10 @@ func test_invalid_listing_receipt_preserves_pending_transaction() -> void:
 	entry._begin_service_action({"action": "market-buy", "slot": 0, "id": LISTING, "price": 25})
 	_health(entry)
 	var pending: Dictionary = store.progress[Transaction.KEY].duplicate(true)
-	entry._on_service_response("market-buy", 409,
+	entry.services.receive("market-buy", 409,
 		_receipt(pending, {"error": "invalid_listing", "message": "invalid stored listing"}))
 	assert_push_error("市场事务技术错误")
-	assert_true(entry._market.inflight)
+	assert_true(entry.services.market.inflight)
 	assert_eq(store.progress[Transaction.KEY], pending)
 	assert_true(entry._runtime.network_result.is_empty())
 	entry.free()
@@ -523,7 +523,7 @@ func test_collect_notice_is_not_shown_or_replayed_after_save_failure() -> void:
 	var listing := {"id": LISTING, "status": "sold", "seller": USER, "price": 25,
 		"monster": _monster(2), "collected": true}
 	store.save_error = ERR_FILE_CANT_WRITE
-	entry._on_service_response("market-collect", 200, _receipt(pending, {"listing": listing}))
+	entry.services.receive("market-collect", 200, _receipt(pending, {"listing": listing}))
 	assert_push_error("市场回执已确认，但存档写入失败")
 	assert_eq(messages.pushed.size(), 0, "写盘失败不提示金币")
 	assert_eq(Story.money_of(store.progress), 0)

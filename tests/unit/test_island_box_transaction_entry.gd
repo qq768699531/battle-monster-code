@@ -85,11 +85,11 @@ func _entry(store: FixtureStore, client: Node) -> Node:
 		store.progress[Transaction.KEY].reward_progress["networkId"] = store.progress.networkId
 	var entry: FixtureEntry = FixtureEntry.new()
 	entry._save_store = store
-	entry._service_client = client
-	entry._service_island_id = store.progress.networkId
-	entry._service_slot = 0
-	entry._authenticated_id = store.progress.networkId
-	entry._authenticated_service = client.base_url
+	entry.services.client = client
+	entry.services.account_id = store.progress.networkId
+	entry.services.authenticated_slot = 0
+	entry.services.authenticated_id = store.progress.networkId
+	entry.services.authenticated_service = client.base_url
 	entry._runtime = Prime.new()
 	entry._slot_progress = [store.progress.duplicate(true)]
 	return entry
@@ -110,7 +110,7 @@ func _prepared() -> Dictionary:
 func test_session_validates_before_locking_and_ignores_duplicate_requests() -> void:
 	var stack := StackScene.instantiate()
 	add_child_autofree(stack)
-	var session := Entry.IslandBoxSession.new()
+	var session := Entry.ServiceRouter.IslandBoxSession.new()
 	var field := FixtureField.new()
 	var island := "01123456789"
 	var service := "b".repeat(32)
@@ -145,17 +145,17 @@ func test_live_existing_journal_stops_without_reset_or_replay() -> void:
 	var field: FixtureField = FixtureField.new()
 	field.focused = false
 	entry._field = field
-	entry._current_island_id = "01123456789"
-	entry._current_island_day = 10
-	entry._current_island_service_id = "b".repeat(32)
-	entry._current_island_username = "01123456789"
+	entry.services.visited_island = "01123456789"
+	entry.services.visit_day = 10
+	entry.services.visit_service = "b".repeat(32)
+	entry.services.visit_account = "01123456789"
 	var original: Dictionary = store.progress.duplicate(true)
 	entry._on_island_box_requested(97, Vector2i(1, 2), false)
 	assert_push_error("存档已有待确认的宝箱事务")
-	assert_false(entry._box.live)
+	assert_false(entry.services.box.live)
 	assert_false(field.focused)
 	assert_true(entry.returned_to_title)
-	assert_true(entry._pending_service_action.is_empty())
+	assert_true(entry.services.pending.is_empty())
 	assert_eq(store.progress, original)
 	assert_eq(store.saves, 0)
 	assert_eq(client.requests.size(), 0)
@@ -196,10 +196,10 @@ func test_live_claim_persists_before_sending_and_before_awarding() -> void:
 	var entry: Node = _entry(store, client)
 	var field: FixtureField = FixtureField.new()
 	entry._field = field
-	entry._current_island_id = "01123456789"
-	entry._current_island_day = 10
-	entry._current_island_service_id = "b".repeat(32)
-	entry._current_island_username = "01123456789"
+	entry.services.visited_island = "01123456789"
+	entry.services.visit_day = 10
+	entry.services.visit_service = "b".repeat(32)
+	entry.services.visit_account = "01123456789"
 	entry._on_island_box_requested(97, Vector2i(1, 2), false)
 	assert_false(field.focused)
 	assert_true(store.progress.has(Transaction.KEY))
@@ -208,25 +208,25 @@ func test_live_claim_persists_before_sending_and_before_awarding() -> void:
 	var pending: Dictionary = store.progress[Transaction.KEY]
 	assert_eq(client.requests.back().key, pending.id)
 	assert_eq(client.requests.size(), 1, "开箱只发送一次领取请求，不额外探测")
-	assert_eq(entry._pending_service_action.action, Entry.IslandBoxSession.ACTION)
-	assert_eq(client.requests.back().service_id, entry._current_island_service_id)
-	entry._on_service_response("profile", 401, {"error": "unauthorized"})
+	assert_eq(entry.services.pending.action, Entry.ServiceRouter.IslandBoxSession.ACTION)
+	assert_eq(client.requests.back().service_id, entry.services.visit_service)
+	entry.services.receive("profile", 401, {"error": "unauthorized"})
 	assert_push_error("服务操作 profile 认证失败")
-	assert_true(entry._box.inflight, "其他请求认证失败不能中断开箱")
+	assert_true(entry.services.box.inflight, "其他请求认证失败不能中断开箱")
 	assert_false(entry.returned_to_title)
 	var receipt: Dictionary = {"transaction_id": pending.id, "service_id": pending.service_id,
 		"result": {"island_id": pending.island_id, "map": 97, "day": 10, "boxes": 1}}
-	entry._on_service_response("island-box-transaction", 200, receipt)
+	entry.services.receive("island-box-transaction", 200, receipt)
 	assert_false(store.progress.has(Transaction.KEY))
 	assert_eq(int(store.progress.inventory["1003"]), 5)
 	assert_eq(store.progress.openedBoxes, [])
 	assert_eq(field.completed, 1)
 	assert_true(field.focused)
-	assert_true(entry._pending_service_action.is_empty())
-	entry._pending_service_action = {"action": "profile"}
-	entry._on_service_response("island-box-transaction", 200, receipt)
+	assert_true(entry.services.pending.is_empty())
+	entry.services.pending = {"action": "profile"}
+	entry.services.receive("island-box-transaction", 200, receipt)
 	assert_eq(field.completed, 1)
-	assert_eq(entry._pending_service_action, {"action": "profile"}, "迟到回执不能清除下一次请求")
+	assert_eq(entry.services.pending, {"action": "profile"}, "迟到回执不能清除下一次请求")
 	field.free()
 	entry.free()
 	client.free()
@@ -240,23 +240,23 @@ func test_auth_failure_unlocks_field_and_allows_retry() -> void:
 	var entry := _entry(store, client)
 	var field := FixtureField.new()
 	entry._field = field
-	entry._current_island_id = "01123456789"
-	entry._current_island_day = 10
-	entry._current_island_service_id = "b".repeat(32)
-	entry._current_island_username = store.progress.networkId
+	entry.services.visited_island = "01123456789"
+	entry.services.visit_day = 10
+	entry.services.visit_service = "b".repeat(32)
+	entry.services.visit_account = store.progress.networkId
 	for status: int in [0, 401]:
 		entry._on_island_box_requested(97, Vector2i.ZERO, false)
 		assert_false(field.focused)
 		assert_eq(client.requests.back().operation, "save-id")
-		entry._on_service_response("save-id", status, {})
+		entry.services.receive("save-id", status, {})
 		assert_push_error("宝箱事务账户认证失败，未创建新账户。" if status == 0 else
 			"服务操作 save-id 认证失败（HTTP 401）。")
 		assert_true(field.focused)
-		assert_false(entry._box.live)
-		assert_true(entry._pending_service_action.is_empty())
+		assert_false(entry.services.box.live)
+		assert_true(entry.services.pending.is_empty())
 		assert_eq(store.saves, 0)
 	entry._on_island_box_requested(97, Vector2i.ZERO, false)
-	entry._on_service_response("save-id", 200, {"token": "token",
+	entry.services.receive("save-id", 200, {"token": "token",
 		"user": {"island_id": store.progress.networkId}})
 	assert_eq(client.requests.back().operation, "island-box-transaction")
 	assert_eq(store.saves, 1)
@@ -286,13 +286,13 @@ func test_box_timeout_closes_connecting_window_and_uses_stack_without_confirmati
 	var entry := _entry(store, client)
 	entry._busy_overlay = overlay
 	client.busy_changed.connect(entry._on_network_busy_changed)
-	client.response_received.connect(entry._on_service_response)
+	client.response_received.connect(entry.services.receive)
 	var field := FixtureField.new()
 	entry._field = field
-	entry._current_island_id = "01987654321"
-	entry._current_island_day = 10
-	entry._current_island_service_id = "b".repeat(32)
-	entry._current_island_username = store.progress.networkId
+	entry.services.visited_island = "01987654321"
+	entry.services.visit_day = 10
+	entry.services.visit_service = "b".repeat(32)
+	entry.services.visit_account = store.progress.networkId
 	for login in [false, true]:
 		if login:
 			client.token = ""
@@ -330,10 +330,10 @@ func test_connection_failure_unlocks_without_grant_and_allows_retry() -> void:
 	var entry := _entry(store, client)
 	var field := FixtureField.new()
 	entry._field = field
-	entry._current_island_id = "01987654321"
-	entry._current_island_day = 10
-	entry._current_island_service_id = "b".repeat(32)
-	entry._current_island_username = store.progress.networkId
+	entry.services.visited_island = "01987654321"
+	entry.services.visit_day = 10
+	entry.services.visit_service = "b".repeat(32)
+	entry.services.visit_account = store.progress.networkId
 	var original := store.progress.duplicate(true)
 	for response: Array in [[0, "connection_failed"], [0, "request_timeout"],
 			[503, "unavailable"], [401, "unauthorized"]]:
@@ -344,15 +344,15 @@ func test_connection_failure_unlocks_without_grant_and_allows_retry() -> void:
 			fail_test("无法重新发起开箱")
 			break
 		var pending: Dictionary = store.progress[Transaction.KEY]
-		entry._on_service_response("island-box-transaction", response[0], {"error": response[1]})
+		entry.services.receive("island-box-transaction", response[0], {"error": response[1]})
 		assert_push_error("认证失败" if response[0] == 401 else "未知岛宝箱回执无法确认")
 		assert_eq(stack.slot_at(0).get("text"), "无法连接服务器。")
 		assert_eq(stack.count(), 1)
 		assert_true(field.focused)
 		assert_false(field.opened)
 		assert_false(entry.returned_to_title)
-		assert_true(entry._pending_service_action.is_empty())
-		entry._on_service_response("island-box-transaction", 200,
+		assert_true(entry.services.pending.is_empty())
+		entry.services.receive("island-box-transaction", 200,
 			{"transaction_id": pending.id, "service_id": pending.service_id,
 			"result": {"island_id": pending.island_id, "map": 97, "day": 10, "boxes": 1}})
 		assert_false(store.progress.has(Transaction.KEY))
@@ -375,14 +375,14 @@ func test_connection_failure_cannot_clear_a_replaced_claim() -> void:
 	var entry := _entry(store, client)
 	var field := FixtureField.new()
 	entry._field = field
-	entry._current_island_id = "01987654321"
-	entry._current_island_day = 10
-	entry._current_island_service_id = "b".repeat(32)
-	entry._current_island_username = store.progress.networkId
+	entry.services.visited_island = "01987654321"
+	entry.services.visit_day = 10
+	entry.services.visit_service = "b".repeat(32)
+	entry.services.visit_account = store.progress.networkId
 	entry._on_island_box_requested(97, Vector2i.ZERO, false)
 	store.progress[Transaction.KEY].id = "f".repeat(32)
 	var replacement := store.progress.duplicate(true)
-	entry._on_service_response("island-box-transaction", 0, {"error": "connection_failed"})
+	entry.services.receive("island-box-transaction", 0, {"error": "connection_failed"})
 	assert_push_error("未知岛宝箱回执无法确认")
 	assert_eq(stack.slot_at(0).get("text"), "无法连接服务器。")
 	assert_eq(store.progress, replacement)
@@ -403,21 +403,21 @@ func test_live_unconfirmed_responses_keep_journal_for_recovery() -> void:
 		var entry: Node = _entry(store, client)
 		var field: FixtureField = FixtureField.new()
 		entry._field = field
-		entry._current_island_id = "01123456789"
-		entry._current_island_day = 10
-		entry._current_island_service_id = "b".repeat(32)
-		entry._current_island_username = "01123456789"
+		entry.services.visited_island = "01123456789"
+		entry.services.visit_day = 10
+		entry.services.visit_service = "b".repeat(32)
+		entry.services.visit_account = "01123456789"
 		entry._on_island_box_requested(97, Vector2i.ZERO, false)
-		entry._on_service_response("island-box-transaction", response[0], {"error": response[1]})
+		entry.services.receive("island-box-transaction", response[0], {"error": response[1]})
 		assert_push_error(response[2])
 		assert_true(entry.returned_to_title, str(response))
-		assert_false(entry._box.inflight, str(response))
-		assert_false(entry._box.live)
-		assert_true(entry._pending_service_action.is_empty())
+		assert_false(entry.services.box.inflight, str(response))
+		assert_false(entry.services.box.live)
+		assert_true(entry.services.pending.is_empty())
 		assert_eq(entry._runtime.warning_kind, 0)
 		assert_true(store.progress.has(Transaction.KEY), str(response))
 		var pending: Dictionary = store.progress[Transaction.KEY]
-		entry._on_service_response("island-box-transaction", 200,
+		entry.services.receive("island-box-transaction", 200,
 			{"transaction_id": pending.id, "service_id": pending.service_id,
 			"result": {"island_id": pending.island_id, "map": 97, "day": 10, "boxes": 1}})
 		assert_eq(store.saves, 1)
@@ -435,15 +435,15 @@ func test_live_save_failures_never_award_or_send_an_unlogged_claim() -> void:
 	var entry: Node = _entry(store, client)
 	var field: FixtureField = FixtureField.new()
 	entry._field = field
-	entry._current_island_id = "01123456789"
-	entry._current_island_day = 10
-	entry._current_island_service_id = "b".repeat(32)
-	entry._current_island_username = "01123456789"
+	entry.services.visited_island = "01123456789"
+	entry.services.visit_day = 10
+	entry.services.visit_service = "b".repeat(32)
+	entry.services.visit_account = "01123456789"
 	store.save_error = ERR_FILE_CANT_WRITE
 	entry._on_island_box_requested(97, Vector2i.ZERO, false)
 	assert_push_error("无法保存宝箱事务")
 	assert_true(field.focused)
-	assert_false(entry._box.live)
+	assert_false(entry.services.box.live)
 	assert_false(entry.returned_to_title)
 	assert_eq(entry._runtime.warning_kind, 0)
 	assert_false(store.progress.has(Transaction.KEY))
@@ -454,14 +454,14 @@ func test_live_save_failures_never_award_or_send_an_unlogged_claim() -> void:
 	entry = _entry(store, client)
 	field = FixtureField.new()
 	entry._field = field
-	entry._current_island_id = "01123456789"
-	entry._current_island_day = 10
-	entry._current_island_service_id = "b".repeat(32)
-	entry._current_island_username = "01123456789"
+	entry.services.visited_island = "01123456789"
+	entry.services.visit_day = 10
+	entry.services.visit_service = "b".repeat(32)
+	entry.services.visit_account = "01123456789"
 	entry._on_island_box_requested(97, Vector2i.ZERO, false)
 	var pending: Dictionary = store.progress[Transaction.KEY]
 	store.save_error = ERR_FILE_CANT_WRITE
-	entry._on_service_response("island-box-transaction", 200,
+	entry.services.receive("island-box-transaction", 200,
 		{"transaction_id": pending.id, "service_id": pending.service_id,
 			"result": {"island_id": pending.island_id, "map": 97, "day": 10, "boxes": 1}})
 	assert_push_error("宝箱回执已确认，但存档写入失败")
@@ -483,13 +483,13 @@ func test_already_opened_shows_stack_message_and_stays_on_island_without_reward(
 	var entry := _entry(store, client)
 	var field := FixtureField.new()
 	entry._field = field
-	entry._current_island_id = "01987654321"
-	entry._current_island_day = 10
-	entry._current_island_service_id = "b".repeat(32)
-	entry._current_island_username = store.progress.networkId
+	entry.services.visited_island = "01987654321"
+	entry.services.visit_day = 10
+	entry.services.visit_service = "b".repeat(32)
+	entry.services.visit_account = store.progress.networkId
 	entry._on_island_box_requested(97, Vector2i.ZERO, false)
 	var pending: Dictionary = store.progress[Transaction.KEY]
-	entry._on_service_response("island-box-transaction", 409,
+	entry.services.receive("island-box-transaction", 409,
 		{"transaction_id": pending.id, "service_id": pending.service_id,
 		"result": {"error": "box_already_opened", "message": "This box has already been opened."}})
 	assert_eq(stack.slot_at(0).get("text"), "宝箱已经打开过了。")
@@ -512,13 +512,13 @@ func test_live_rejection_saves_without_reward_and_returns_to_title() -> void:
 	var entry: Node = _entry(store, client)
 	var field: FixtureField = FixtureField.new()
 	entry._field = field
-	entry._current_island_id = "01123456789"
-	entry._current_island_day = 10
-	entry._current_island_service_id = "b".repeat(32)
-	entry._current_island_username = "01123456789"
+	entry.services.visited_island = "01123456789"
+	entry.services.visit_day = 10
+	entry.services.visit_service = "b".repeat(32)
+	entry.services.visit_account = "01123456789"
 	entry._on_island_box_requested(97, Vector2i.ZERO, false)
 	var pending: Dictionary = store.progress[Transaction.KEY]
-	entry._on_service_response("island-box-transaction", 409,
+	entry.services.receive("island-box-transaction", 409,
 		{"transaction_id": pending.id, "service_id": pending.service_id,
 			"result": {"error": "stale_island_day", "message": "day changed"}})
 	assert_true(entry.returned_to_title)
@@ -537,13 +537,13 @@ func test_pending_journal_is_not_replayed_for_different_account() -> void:
 	var entry: Node = _entry(store, client)
 	var pending: Dictionary = store.progress[Transaction.KEY]
 	store.progress.networkId = "01987654321"
-	entry._authenticated_id = store.progress.networkId
+	entry.services.authenticated_id = store.progress.networkId
 	entry._begin_service_action({"action": "network-time", "slot": 0})
 	assert_push_error("待确认的未知岛宝箱")
 	assert_true(client.requests.is_empty())
 	assert_true(store.progress.has(Transaction.KEY))
 	store.progress.networkId = "01123456789"
-	entry._authenticated_id = store.progress.networkId
+	entry.services.authenticated_id = store.progress.networkId
 	entry._begin_service_action({"action": "network-time", "slot": 0})
 	assert_push_error("待确认的未知岛宝箱")
 	assert_true(client.requests.is_empty())

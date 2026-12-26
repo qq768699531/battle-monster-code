@@ -1,6 +1,6 @@
 extends Node2D
 ## 联网对局单独持有战斗与存档副本；奖励和结果先作为同一个存档写盘，再交给启动层上报。
-## 挑战赛额外奖励仅保存奖项；实际领取与确认提示见入口的 _finish_challenge_reward。
+## 挑战赛额外奖励仅保存奖项；实际领取与确认提示见 ServiceRouter.finish_challenge_reward。
 
 signal finished(result: String, error: String)
 signal effect_requested(resource_id: int)

@@ -130,15 +130,15 @@ func test_native_island_sync_rejects_another_owner_before_saving() -> void:
 	store.progress.parameter.islandLocalWins = 12
 	var entry: IslandEntry = autofree(IslandEntry.new())
 	entry._save_store = store
-	entry._service_island_id = MY_ID
+	entry.services.account_id = MY_ID
 	entry._runtime = Context.new()
 	entry._runtime.scene = entry._runtime.NETWORK
 	entry._prime_view = entry._runtime.view
 	var before := store.progress.duplicate(true)
 	for status in [503, 200]:
 		entry._runtime.network_request_pending = true
-		entry._pending_service_action = {"action": "island-entry", "slot": 0}
-		entry._on_service_response("island-entry", status, {"id": THEIR_ID,
+		entry.services.pending = {"action": "island-entry", "slot": 0}
+		entry.services.receive("island-entry", status, {"id": THEIR_ID,
 			"standard_points": 112, "local_wins": 12, "snapshot": {"level": 3}})
 		if status == 200:
 			assert_push_error("未知岛入口回执与当前存档身份不符")
@@ -147,7 +147,7 @@ func test_native_island_sync_rejects_another_owner_before_saving() -> void:
 		assert_eq(store.saves, 0)
 		assert_eq(store.progress, before)
 		assert_false(entry._runtime.island_runtime.open)
-	entry._on_service_response("island-entry", 200, {"id": MY_ID,
+	entry.services.receive("island-entry", 200, {"id": MY_ID,
 		"standard_points": 112, "local_wins": 12,
 		"snapshot": {"level": 3, "experience": [52, 60]}})
 	assert_eq(store.saves, 1)
@@ -164,13 +164,13 @@ func test_native_island_sync_requires_confirmation() -> void:
 	store.progress.parameter.islandLocalWins = 1
 	var entry := IslandEntry.new()
 	entry._save_store = store
-	entry._service_island_id = MY_ID
+	entry.services.account_id = MY_ID
 	var before := store.progress.duplicate(true)
-	assert_eq(entry._store_island_entry_points(0, {"standard_points": 112, "local_wins": 0}), ERR_INVALID_DATA)
+	assert_eq(entry.services.store_island_entry_points(0, {"standard_points": 112, "local_wins": 0}), ERR_INVALID_DATA)
 	assert_push_error("服务器未确认未知岛本地胜场")
 	assert_eq(store.progress, before)
 	assert_eq(store.saves, 0)
-	assert_eq(entry._store_island_entry_points(0, {"standard_points": 112, "local_wins": 1}), OK)
+	assert_eq(entry.services.store_island_entry_points(0, {"standard_points": 112, "local_wins": 1}), OK)
 	assert_eq(store.saves, 1)
 	assert_eq(Story.standard_progress(store.progress.parameter.standardProgressPoints),
 		{"level": 3, "point_remainder": 52, "next_level_threshold": 60})
@@ -185,15 +185,15 @@ func test_native_island_win_boundaries_ignore_historical_visit() -> void:
 	entry._save_store = store
 	entry._field = field
 	entry._field_slot = 0
-	entry._service_client = client
+	entry.services.client = client
 	store.progress.networkId = MY_ID
 	for owner in ["", MY_ID, THEIR_ID]:
-		entry._current_island_id = owner
+		entry.services.visited_island = owner
 		for map_id in [96, 122]:
 			entry._on_island_progress_requested(map_id)
 	assert_eq(store.saves, 0)
 	assert_true(client.requests.is_empty())
-	entry._current_island_id = ""
+	entry.services.visited_island = ""
 	for map_id in [97, 109, 121]:
 		field.story.progress = store.progress.duplicate(true)
 		field.story.progress.parameter.standardProgressPoints = 0
@@ -241,11 +241,11 @@ func test_native_continue_refreshes_an_occupied_slot_only_once() -> void:
 func test_native_island_refresh_on_entry_is_saved_once() -> void:
 	var entry := IslandEntry.new()
 	var client := ProgressClient.new()
-	entry._service_client = client
+	entry.services.client = client
 	entry._runtime = Context.new()
 	var empty := EmptyIslandStore.new()
 	entry._save_store = empty
-	entry._send_island_entry(0)
+	entry.services.send_island_entry(0)
 	assert_eq(empty.saves, 0)
 	assert_true(client.requests.is_empty())
 	var store := IslandStore.new()
@@ -253,11 +253,11 @@ func test_native_island_refresh_on_entry_is_saved_once() -> void:
 	store.progress.openedBoxes = range(96, 123)
 	store.progress.islandDay = 1
 	store.progress.parameter.standardProgressPoints = 24
-	entry._send_island_entry(0)
+	entry.services.send_island_entry(0)
 	assert_eq(store.saves, 1)
 	assert_eq(store.progress.openedBoxes, [96, 122])
 	var stock: Dictionary = store.progress.islandStock.duplicate(true)
-	entry._send_island_entry(0)
+	entry.services.send_island_entry(0)
 	assert_eq(store.saves, 1)
 	assert_eq(store.progress.islandStock, stock)
 	assert_eq(client.requests.back().body.snapshot.level, 2)
@@ -276,7 +276,7 @@ func test_story_island_wins_accumulate_without_a_visit_or_network() -> void:
 	entry._runtime = Context.new()
 	entry._field = field
 	entry._field_slot = 0
-	entry._service_client = client
+	entry.services.client = client
 	field.story.progress = store.progress.duplicate(true)
 	entry._on_island_progress_requested(109)
 	assert_eq(store.progress.parameter.standardProgressPoints, 5)
@@ -286,13 +286,13 @@ func test_story_island_wins_accumulate_without_a_visit_or_network() -> void:
 	assert_eq(store.progress.parameter.islandLocalWins, 2)
 	assert_false(entry.field_returned)
 	assert_false(field.frozen)
-	assert_eq(entry._network_timeout_message, "")
+	assert_eq(entry.services.timeout_message, "")
 	assert_true(client.requests.is_empty())
 	assert_eq(entry._runtime.warning_kind, 0)
-	entry._service_island_id = MY_ID
-	entry._send_island_entry(0)
+	entry.services.account_id = MY_ID
+	entry.services.send_island_entry(0)
 	assert_eq(client.requests.back().body.local_wins, 2)
-	assert_eq(entry._store_island_entry_points(0, {"standard_points": 17, "local_wins": 2}), OK)
+	assert_eq(entry.services.store_island_entry_points(0, {"standard_points": 17, "local_wins": 2}), OK)
 	assert_eq(store.progress.parameter.standardProgressPoints, 17)
 	entry.free()
 	field.free()
@@ -309,11 +309,11 @@ func test_island_progress_reports_each_win_without_pausing_or_waiting() -> void:
 	entry._save_store = store
 	entry._field = field
 	entry._field_slot = 0
-	entry._service_client = client
-	entry._service_island_id = MY_ID
-	entry._current_island_username = MY_ID
-	entry._current_island_id = THEIR_ID
-	entry._current_island_service_id = "a".repeat(32)
+	entry.services.client = client
+	entry.services.account_id = MY_ID
+	entry.services.visit_account = MY_ID
+	entry.services.visited_island = THEIR_ID
+	entry.services.visit_service = "a".repeat(32)
 	field.story.progress = store.progress.duplicate(true)
 	for map_id: int in [109, 110]:
 		entry._on_island_progress_requested(map_id)
@@ -323,11 +323,11 @@ func test_island_progress_reports_each_win_without_pausing_or_waiting() -> void:
 		assert_eq(sent.operation, "island-progress")
 		assert_eq(sent.path, "/island/progress")
 		assert_eq(sent.body, {"island_id": THEIR_ID, "map": map_id})
-		assert_eq(sent.service_id, entry._current_island_service_id)
+		assert_eq(sent.service_id, entry.services.visit_service)
 	assert_eq(client.requests.size(), 2)
 	assert_ne(client.requests[0].key, client.requests[1].key)
 	assert_eq(store.progress, original)
-	assert_true(entry._pending_service_action.is_empty())
+	assert_true(entry.services.pending.is_empty())
 	entry.free()
 	field.free()
 	client.free()
@@ -340,14 +340,14 @@ func test_enter_island_requires_saved_state_and_no_pending_market_transaction() 
 	entry._runtime.save_slots = [true, false]
 	entry._save_store = store
 	store.progress["networkId"] = MY_ID
-	entry._service_island_id = MY_ID
+	entry.services.account_id = MY_ID
 	var request := {"island_id": THEIR_ID, "boxes": 1, "service_id": "a".repeat(32)}
 	store.error = ERR_FILE_CANT_WRITE
 	entry._enter_island(request)
 	assert_push_error("未知岛状态保存失败")
 	assert_false(entry.field_started)
 	assert_false(entry.prime_closed)
-	assert_eq(entry._current_island_id, "")
+	assert_eq(entry.services.visited_island, "")
 	assert_eq(entry._runtime.warning_kind, 0)
 	store.error = OK
 	store.progress["pendingMarketTransaction"] = {}
@@ -364,7 +364,7 @@ func test_enter_island_requires_saved_state_and_no_pending_market_transaction() 
 	assert_eq(store.progress.warpEnabled, {"38": true})
 	assert_true(entry.field_started)
 	assert_true(entry.prime_closed)
-	assert_eq(entry._current_island_id, THEIR_ID)
+	assert_eq(entry.services.visited_island, THEIR_ID)
 	entry.free()
 
 
@@ -726,8 +726,8 @@ func test_favorite_input_types_an_id_and_submits() -> void:
 	var client := ProgressClient.new()
 	autofree(entry)
 	autofree(client)
-	entry._service_client = client
-	entry._send_service_detail_action(effect.action)
+	entry.services.client = client
+	entry.services.send_detail(effect.action)
 	assert_eq([client.last_method, client.requests[0].operation, client.requests[0].path,
 		client.requests[0].body], [HTTPClient.METHOD_POST, "island-favorite-add",
 		"/island/favorites", {"id": THEIR_ID}], "添加请求必须携带指定编号")

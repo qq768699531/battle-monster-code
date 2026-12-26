@@ -63,7 +63,7 @@ func test_pending_transaction_blocks_game_and_remote_operations() -> void:
 	assert_eq(store.deletes, 0, "不能删除未完成交易的存档")
 	audio.free()
 	store.status = "error"
-	assert_true(entry._slot_network_blocked(0))
+	assert_true(entry.services.slot_network_blocked(0))
 	assert_push_error("无法读取存档")
 	entry.free()
 
@@ -74,19 +74,19 @@ func test_download_never_overwrites_or_imports_pending_transaction() -> void:
 	store.progress = Story.initial_progress(0, 2)
 	store.progress["networkId"] = "01123456789"
 	entry._save_store = store
-	entry._service_island_id = "01123456789"
+	entry.services.account_id = "01123456789"
 	entry._runtime = Prime.new()
 	var downloaded: Dictionary = Story.initial_progress(0, 2)
 	downloaded[Transaction.KEY] = _pending()
-	entry._pending_service_action = {"slot": 0}
-	entry._on_service_response("download-save", 200, {"save": {"data": downloaded}})
+	entry.services.pending = {"slot": 0}
+	entry.services.receive("download-save", 200, {"save": {"data": downloaded}})
 	assert_push_error("服务器存档格式无效")
 	assert_eq(store.saves, 0, "不可导入其他存档的待确认事务")
 	store.progress = Story.initial_progress(0, 2)
 	store.progress["networkId"] = "01123456789"
 	store.progress[Transaction.KEY] = _pending()
-	entry._pending_service_action = {"slot": 0}
-	entry._on_service_response("download-save", 200,
+	entry.services.pending = {"slot": 0}
+	entry.services.receive("download-save", 200,
 		{"save": {"data": Story.initial_progress(0, 2)}})
 	assert_push_error("待确认的市场交易")
 	assert_eq(store.saves, 0, "回包到达前已产生的待确认事务不能被覆盖")
@@ -98,7 +98,7 @@ func test_download_never_overwrites_or_imports_pending_transaction() -> void:
 	var island_pending: TransactionPreparation = IslandBoxRuntime.prepare(store.progress,
 		store.progress, details)
 	assert_eq(island_pending.status, TransactionPreparation.Status.PREPARED)
-	entry._on_service_response("download-save", 200,
+	entry.services.receive("download-save", 200,
 		{"save": {"data": island_pending.progress}})
 	assert_push_error("服务器存档格式无效")
 	assert_eq(store.saves, 0, "不可导入其他存档的宝箱待确认事务")

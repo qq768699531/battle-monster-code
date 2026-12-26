@@ -49,11 +49,11 @@ func _entry(store: FixtureStore, client: Node, username: String) -> Node:
 		store.progress[Transaction.KEY].success_progress["networkId"] = store.progress.networkId
 	var entry := Entry.new()
 	entry._save_store = store
-	entry._service_client = client
-	entry._service_island_id = username
-	entry._service_slot = 0
-	entry._authenticated_id = store.progress.networkId
-	entry._authenticated_service = client.base_url
+	entry.services.client = client
+	entry.services.account_id = username
+	entry.services.authenticated_slot = 0
+	entry.services.authenticated_id = store.progress.networkId
+	entry.services.authenticated_service = client.base_url
 	entry._runtime = Prime.new()
 	entry._slot_progress = [store.progress.duplicate(true)]
 	return entry
@@ -77,7 +77,7 @@ func test_failed_save_does_not_send_and_lost_reply_is_preserved() -> void:
 	var action := {"action": "mail-send", "slot": 0, "recipient_id": "01212345678",
 		"gift": {"kind": "money", "amount": 30}}
 	entry._begin_service_action(action)
-	entry._on_service_response("mail-service-health", 200,
+	entry.services.receive("mail-service-health", 200,
 		{"mail_transactions": true, "service_id": SERVICE})
 	assert_push_error("无法保存邮箱事务")
 	assert_eq(entry._runtime.warning_kind, 0)
@@ -85,13 +85,13 @@ func test_failed_save_does_not_send_and_lost_reply_is_preserved() -> void:
 	assert_false(store.progress.has(Transaction.KEY))
 	store.save_error = OK
 	entry._begin_service_action(action)
-	entry._on_service_response("mail-service-health", 200,
+	entry.services.receive("mail-service-health", 200,
 		{"mail_transactions": true, "service_id": SERVICE})
 	var pending: Dictionary = store.progress[Transaction.KEY]
 	assert_eq(client.requests.back().key, pending.id)
-	entry._on_service_response("mail-send", 0, {"error": "request_timeout"})
+	entry.services.receive("mail-send", 0, {"error": "request_timeout"})
 	assert_push_error("邮箱事务回执无法确认")
-	assert_true(entry._mail.inflight)
+	assert_true(entry.services.mail.inflight)
 	assert_eq(entry._runtime.warning_kind, 0)
 	assert_true(store.progress.has(Transaction.KEY))
 	var request_count: int = client.requests.size()
@@ -109,12 +109,12 @@ func test_paid_request_requires_service_capability() -> void:
 	var client := FixtureClient.new()
 	var entry := _entry(store, client, "01123456789")
 	entry._begin_service_action({"action": "mail-send", "slot": 0, "price": 1})
-	entry._on_service_response("mail-service-health", 200,
+	entry.services.receive("mail-service-health", 200,
 		{"mail_transactions": true, "service_id": SERVICE})
 	assert_push_error("服务不支持要求付款的邮件交易")
 	assert_eq(client.requests.size(), 1)
 	assert_false(store.progress.has(Transaction.KEY))
-	assert_eq(entry._pending_service_action.action, "mail-send")
+	assert_eq(entry.services.pending.action, "mail-send")
 	assert_eq(entry._runtime.warning_kind, 0)
 	entry.free()
 	client.free()
@@ -129,11 +129,11 @@ func test_mail_preparation_distinguishes_invalid_gift_from_insufficient_money() 
 	entry._runtime.network_request_pending = true
 	entry._begin_service_action({"action": "mail-send", "slot": 0,
 		"recipient_id": "01212345678", "gift": "bad"})
-	entry._on_service_response("mail-service-health", 200,
+	entry.services.receive("mail-service-health", 200,
 		{"mail_transactions": true, "service_id": SERVICE})
 	assert_push_error("赠送内容无效")
 	assert_true(entry._runtime.network_request_pending)
-	assert_eq(entry._pending_service_action.action, "mail-send")
+	assert_eq(entry.services.pending.action, "mail-send")
 	assert_eq(entry._runtime.warning_kind, 0)
 	assert_false(store.progress.has(Transaction.KEY))
 	entry.free()
@@ -147,10 +147,10 @@ func test_mail_preparation_distinguishes_invalid_gift_from_insufficient_money() 
 	entry._runtime.network_request_pending = true
 	entry._begin_service_action({"action": "mail-send", "slot": 0,
 		"recipient_id": "01212345678", "gift": {"kind": "money", "amount": 30}})
-	entry._on_service_response("mail-service-health", 200,
+	entry.services.receive("mail-service-health", 200,
 		{"mail_transactions": true, "service_id": SERVICE})
 	assert_false(entry._runtime.network_request_pending)
-	assert_true(entry._pending_service_action.is_empty())
+	assert_true(entry.services.pending.is_empty())
 	assert_eq(entry._runtime.warning_kind, 1)
 	assert_false(store.progress.has(Transaction.KEY))
 	assert_eq(client.requests.size(), 1)
@@ -169,14 +169,14 @@ func test_money_claim_does_not_announce_or_replay_after_failed_save() -> void:
 	var mail_id := "bbbbbbbbbbbbbbbb"
 	var gift := {"kind": "money", "amount": 30}
 	entry._begin_service_action({"action": "mail-claim", "slot": 0, "mail_id": mail_id, "gift": gift})
-	entry._on_service_response("mail-service-health", 200,
+	entry.services.receive("mail-service-health", 200,
 		{"mail_transactions": true, "service_id": SERVICE})
 	var pending: Dictionary = store.progress[Transaction.KEY]
 	var receipt := {"transaction_id": pending.id, "service_id": SERVICE, "result": {
 		"message": {"id": mail_id, "from": "01212345678", "gift": gift, "price": 0}}}
 	assert_eq(messages.pushed.size(), 0, "准备快照时不提示")
 	store.save_error = ERR_FILE_CANT_WRITE
-	entry._on_service_response("mail-claim", 200, receipt)
+	entry.services.receive("mail-claim", 200, receipt)
 	assert_push_error("邮箱回执已确认，但存档写入失败")
 	assert_eq(messages.pushed.size(), 0, "写盘失败不提示")
 	store.save_error = OK
@@ -211,7 +211,7 @@ func test_item_and_monster_claim_use_local_grants_after_receipt() -> void:
 		var mail_id := "bbbbbbbbbbbbbbbb"
 		entry._begin_service_action({"action": "mail-claim", "slot": 0,
 			"mail_id": mail_id, "gift": gift})
-		entry._on_service_response("mail-service-health", 200,
+		entry.services.receive("mail-service-health", 200,
 			{"mail_transactions": true, "service_id": SERVICE})
 		var pending: Dictionary = store.progress[Transaction.KEY]
 		assert_true(pending.deferred_claim)
@@ -219,14 +219,14 @@ func test_item_and_monster_claim_use_local_grants_after_receipt() -> void:
 			pending.success_progress.monsters.is_empty(), "回执前不提交奖励")
 		var receipt := {"transaction_id": pending.id, "service_id": SERVICE, "result": {
 			"message": {"id": mail_id, "from": "01212345678", "gift": gift, "price": 0}}}
-		entry._on_service_response("mail-claim", 200, receipt)
+		entry.services.receive("mail-claim", 200, receipt)
 		assert_false(store.progress.has(Transaction.KEY))
 		if gift.kind == "item":
 			assert_eq(store.progress.inventory.get("1003", 0), 5)
 		else:
 			assert_eq(store.progress.monsters.size(), 1)
 		assert_eq(messages.pushed.size(), 1)
-		entry._on_service_response("mail-claim", 200, receipt)
+		entry.services.receive("mail-claim", 200, receipt)
 		assert_eq(messages.pushed.size(), 1, "重复回执不重复提示")
 		entry.free()
 		client.free()
@@ -273,12 +273,12 @@ func test_real_service_send_and_claim() -> void:
 		"recipient_id": recipient, "gift": {"kind": "money", "amount": 30}})
 	response = await _next(queues[0])
 	assert_eq(response[0], "mail-service-health")
-	sender._on_service_response(response[0], response[1], response[2])
+	sender.services.receive(response[0], response[1], response[2])
 	response = await _next(queues[0])
 	assert_eq(response[1], 201)
 	var pending: Dictionary = sender_store.progress[Transaction.KEY]
 	assert_eq(response[2].transaction_id, pending.id)
-	sender._on_service_response(response[0], response[1], response[2])
+	sender.services.receive(response[0], response[1], response[2])
 	assert_eq(sender_store.progress.parameter.moneyBalance, 70)
 	assert_false(sender_store.progress.has(Transaction.KEY))
 	clients[1].request_json("mail-list", HTTPClient.METHOD_GET, "/mailbox")
@@ -292,10 +292,10 @@ func test_real_service_send_and_claim() -> void:
 	receiver._begin_service_action({"action": "mail-claim", "slot": 0,
 		"mail_id": message.id, "gift": message.gift})
 	response = await _next(queues[1])
-	receiver._on_service_response(response[0], response[1], response[2])
+	receiver.services.receive(response[0], response[1], response[2])
 	response = await _next(queues[1])
 	assert_eq(response[1], 200)
-	receiver._on_service_response(response[0], response[1], response[2])
+	receiver.services.receive(response[0], response[1], response[2])
 	assert_eq(recipient_store.progress.parameter.moneyBalance, 30)
 	clients[1].request_json("mail-list", HTTPClient.METHOD_GET, "/mailbox")
 	response = await _next(queues[1])
@@ -315,10 +315,10 @@ func test_real_service_send_and_claim() -> void:
 			"recipient_id": recipient, "gift": {"kind": "monster", "monster": monster},
 			"index": 0, "price": 20})
 		response = await _next(queues[0])
-		sender._on_service_response(response[0], response[1], response[2])
+		sender.services.receive(response[0], response[1], response[2])
 		response = await _next(queues[0])
 		assert_eq(response[1], 201)
-		sender._on_service_response(response[0], response[1], response[2])
+		sender.services.receive(response[0], response[1], response[2])
 		assert_true(sender_store.progress.monsters.is_empty())
 		assert_false(sender_store.progress.inventory.has("7022"))
 		clients[1].request_json("mail-list", HTTPClient.METHOD_GET, "/mailbox")
@@ -327,10 +327,10 @@ func test_real_service_send_and_claim() -> void:
 		receiver._begin_service_action({"action": "mail-claim", "slot": 0,
 			"mail_id": message.id, "gift": message.gift, "price": message.price})
 		response = await _next(queues[1])
-		receiver._on_service_response(response[0], response[1], response[2])
+		receiver.services.receive(response[0], response[1], response[2])
 		response = await _next(queues[1])
 		assert_eq(response[1], 200)
-		receiver._on_service_response(response[0], response[1], response[2])
+		receiver.services.receive(response[0], response[1], response[2])
 		assert_eq(recipient_store.progress.monsters.size(), 1)
 		assert_eq(recipient_store.progress.parameter.moneyBalance, 10)
 		clients[0].request_json("mail-list", HTTPClient.METHOD_GET, "/mailbox")
@@ -344,20 +344,20 @@ func test_real_service_send_and_claim() -> void:
 	sender._begin_service_action({"action": "mail-send", "slot": 0,
 		"recipient_id": recipient, "gift": daily.gift, "present_day": daily.day})
 	response = await _next(queues[0])
-	sender._on_service_response(response[0], response[1], response[2])
+	sender.services.receive(response[0], response[1], response[2])
 	response = await _next(queues[0])
 	assert_eq(response[1], 201)
-	sender._on_service_response(response[0], response[1], response[2])
+	sender.services.receive(response[0], response[1], response[2])
 	clients[1].request_json("mail-list", HTTPClient.METHOD_GET, "/mailbox")
 	response = await _next(queues[1])
 	message = Story.normalize_integer_types(response[2].messages[0])
 	receiver._begin_service_action({"action": "mail-claim", "slot": 0,
 		"mail_id": message.id, "gift": message.gift})
 	response = await _next(queues[1])
-	receiver._on_service_response(response[0], response[1], response[2])
+	receiver.services.receive(response[0], response[1], response[2])
 	response = await _next(queues[1])
 	assert_eq(response[1], 200)
-	receiver._on_service_response(response[0], response[1], response[2])
+	receiver.services.receive(response[0], response[1], response[2])
 	clients[1].request_json("mail-list", HTTPClient.METHOD_GET, "/mailbox")
 	response = await _next(queues[1])
 	assert_true(response[2].messages.is_empty())

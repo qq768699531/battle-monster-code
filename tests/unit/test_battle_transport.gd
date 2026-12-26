@@ -84,11 +84,11 @@ func test_real_service_battle_result_and_replay() -> void:
 	var entry := FixtureEntry.new()
 	autofree(entry)
 	entry._save_store = store
-	entry._service_client = client
-	entry._service_island_id = username
-	entry._service_slot = 0
-	entry._authenticated_id = store.progress.networkId
-	entry._authenticated_service = client.base_url
+	entry.services.client = client
+	entry.services.account_id = username
+	entry.services.authenticated_slot = 0
+	entry.services.authenticated_id = store.progress.networkId
+	entry.services.authenticated_service = client.base_url
 	entry._runtime = Prime.new()
 	entry._slot_progress = [store.progress.duplicate(true)]
 	entry._begin_service_action({"action": "battle-start", "slot": 0,
@@ -103,7 +103,7 @@ func test_real_service_battle_result_and_replay() -> void:
 		if operation == "battle-recovery":
 			expected_status = 201
 		assert_eq(response[1], expected_status)
-		entry._on_service_response(response[0], response[1], response[2])
+		entry.services.receive(response[0], response[1], response[2])
 	assert_eq(entry.opened_slot, 0)
 	if entry.opened_slot != 0:
 		return
@@ -130,7 +130,7 @@ func test_real_service_battle_result_and_replay() -> void:
 			return
 		assert_eq(response[0], operation)
 		assert_eq(response[1], 200)
-		entry._on_service_response(response[0], response[1], response[2])
+		entry.services.receive(response[0], response[1], response[2])
 	assert_false(store.progress.has(Journal.KEY))
 	# 战果确认后刷新战绩。
 	response = await _next(responses)

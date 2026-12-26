@@ -6,7 +6,7 @@ extends "res://tests/unit/gut_case.gd"
 const Client = preload("res://game/field/network/service_client/service_client.gd")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const Prime = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
-const Entry = preload("res://game/prime/entry/entry.gd")
+const Router = preload("res://game/prime/network/service_router/service_router.gd")
 const SaveStore = preload("res://engine/data/save_store/save_store.gd")
 const MarketRuntime = preload("res://game/prime/network/market_transaction_runtime/market_transaction_runtime.gd")
 const MarketTransaction = preload("res://game/save/market_transaction/market_transaction.gd")
@@ -29,21 +29,21 @@ class StubAuthClient extends Node:
 		return true
 
 
-class FixtureEntry extends "res://game/prime/entry/entry.gd":
+class FixtureRouter extends "res://game/prime/network/service_router/service_router.gd":
 	var auth_error: String = ""
 	var responses: Array = []
 
-	func _finish_service_error(code: String, _message: String) -> void:
+	func finish_error(code: String, _message: String) -> void:
 		auth_error = code
 
-	func _on_service_response(operation: String, status: int, payload: Variant) -> void:
+	func receive(operation: String, status: int, payload: Variant) -> void:
 		responses.append([operation, status, payload])
 
 
-class RoutingEntry extends "res://game/prime/entry/entry.gd":
+class RoutingRouter extends "res://game/prime/network/service_router/service_router.gd":
 	var responses: Array = []
 
-	func _on_service_response(operation: String, status: int, payload: Variant) -> void:
+	func receive(operation: String, status: int, payload: Variant) -> void:
 		responses.append([operation, status, payload])
 
 
@@ -83,18 +83,18 @@ class RecordingClient extends Node:
 
 
 func test_friend_actions_use_service_endpoints() -> void:
-	var entry: Entry = Entry.new()
+	var router: Router = Router.new()
 	var client: RecordingClient = RecordingClient.new()
-	entry._service_client = client
-	entry._pending_service_action = {"action": "battle-friend-add", "username": "01987654321"}
-	entry._send_service_action()
+	router.client = client
+	router.pending = {"action": "battle-friend-add", "username": "01987654321"}
+	router.send()
 	assert_eq(client.calls.back(), ["battle-friend-add", HTTPClient.METHOD_POST,
 		"/friends", {"username": "01987654321"}])
-	entry._pending_service_action = {"action": "battle-friend-delete", "username": "player_123"}
-	entry._send_service_action()
+	router.pending = {"action": "battle-friend-delete", "username": "player_123"}
+	router.send()
 	assert_eq(client.calls.back(), ["battle-friend-delete", HTTPClient.METHOD_DELETE,
 		"/friends/player_123", {}])
-	entry.free()
+
 	client.free()
 
 
@@ -115,7 +115,7 @@ func test_service_url_requires_tls_for_remote_servers() -> void:
 
 func test_service_config_loads_resource_and_rejects_bad_values() -> void:
 	var path: String = "user://service-config-test-%s.tres" % Time.get_ticks_usec()
-	var default_path: String = Entry.DEFAULT_SERVICE_CONFIG_PATH
+	var default_path: String = Router.DEFAULT_SERVICE_CONFIG_PATH
 	assert_eq(Client.load_service_config(path, default_path).url, "https://api-bm.vorga.cn/api/v1")
 	var config: Resource = Resource.new()
 	config.set_meta("service_url", "https://game.example/api/v1")
@@ -132,7 +132,7 @@ func test_service_config_loads_resource_and_rejects_bad_values() -> void:
 
 func test_service_config_default_preserves_overrides() -> void:
 	var path: String = "user://service-config-test-%s.tres" % Time.get_ticks_usec()
-	var default_path: String = Entry.DEFAULT_SERVICE_CONFIG_PATH
+	var default_path: String = Router.DEFAULT_SERVICE_CONFIG_PATH
 	assert_eq(Client.load_service_config(path, default_path).url,
 		"https://api-bm.vorga.cn/api/v1")
 	var config: Resource = Resource.new()
@@ -176,33 +176,22 @@ class IdentityStore extends RefCounted:
 		return OK
 
 
-class IdentityEntry extends "res://game/prime/entry/entry.gd":
+class IdentityRouter extends "res://game/prime/network/service_router/service_router.gd":
 	var auth_error: String = ""
 	var actions: int = 0
 
-	func _finish_service_error(code: String, _message: String) -> void:
+	func finish_error(code: String, _message: String) -> void:
 		auth_error = code
 
-	func _send_service_action() -> void:
+	func send() -> void:
 		actions += 1
 
 
-class DownloadEntry extends IdentityEntry:
+class DownloadRouter extends IdentityRouter:
 	var refreshes := 0
 
-	func _refresh_slots() -> void:
-		refreshes += 1
-
-
-class RealIdentityEntry extends "res://game/prime/entry/entry.gd":
-	var auth_error: String = ""
-	var actions: int = 0
-
-	func _finish_service_error(code: String, _message: String) -> void:
-		auth_error = code
-
-	func _send_service_action() -> void:
-		actions += 1
+	func _init() -> void:
+		refresh_slots = func() -> void: refreshes += 1
 
 
 func _next_response(queue: Array) -> Array:
@@ -232,14 +221,13 @@ func test_real_service_assigns_distinct_ids_to_slots() -> void:
 	var responses: Array = []
 	client.response_received.connect(func(operation: String, status: int, payload: Variant) -> void:
 		responses.append([operation, status, payload]))
-	var entry: RealIdentityEntry = RealIdentityEntry.new()
-	autofree(entry)
-	entry._save_store = store
-	entry._service_client = client
-	entry._runtime = Prime.new()
+	var router: IdentityRouter = IdentityRouter.new()
+	router.store = store
+	router.client = client
+	router.runtime = Prime.new()
 	var ids: Array[String] = []
 	for slot: int in 2:
-		entry._begin_service_action({"action": "network-time", "slot": slot})
+		router.begin({"action": "network-time", "slot": slot})
 		if slot == 0:
 			assert_eq(store.load_slot(0).progress.monsters, old_save.monsters)
 		var response: Array = await _next_response(responses)
@@ -248,7 +236,7 @@ func test_real_service_assigns_distinct_ids_to_slots() -> void:
 			break
 		assert_eq(response[0], "save-id")
 		assert_eq(response[1], 200)
-		entry._on_service_response(response[0], response[1], response[2])
+		router.receive(response[0], response[1], response[2])
 		client.request_json("island", HTTPClient.METHOD_GET, "/island")
 		response = await _next_response(responses)
 		assert_eq(response.size(), 3)
@@ -259,12 +247,12 @@ func test_real_service_assigns_distinct_ids_to_slots() -> void:
 		assert_eq(response[2].id, store.load_slot(slot).progress.networkId)
 	if ids.size() == 2:
 		assert_ne(ids[0], ids[1])
-		entry._begin_service_action({"action": "network-time", "slot": 0})
+		router.begin({"action": "network-time", "slot": 0})
 		var response: Array = await _next_response(responses)
 		assert_eq(response.size(), 3)
 		if response.size() == 3:
 			assert_eq(response[0], "save-id")
-			entry._on_service_response(response[0], response[1], response[2])
+			router.receive(response[0], response[1], response[2])
 			client.request_json("island", HTTPClient.METHOD_GET, "/island")
 			response = await _next_response(responses)
 			assert_eq(response.size(), 3)
@@ -273,13 +261,13 @@ func test_real_service_assigns_distinct_ids_to_slots() -> void:
 		var changed: Dictionary = store.load_slot(0).progress
 		changed.networkId = ids[1]
 		assert_eq(store.save(0, changed), OK)
-		entry._begin_service_action({"action": "network-time", "slot": 0})
+		router.begin({"action": "network-time", "slot": 0})
 		response = await _next_response(responses)
 		assert_eq(response.size(), 3)
 		if response.size() == 3:
 			assert_eq(response[0], "save-id")
 			assert_eq(response[2].user.island_id, ids[1])
-			entry._on_service_response(response[0], response[1], response[2])
+			router.receive(response[0], response[1], response[2])
 			client.request_json("island", HTTPClient.METHOD_GET, "/island")
 			response = await _next_response(responses)
 			assert_eq(response.size(), 3)
@@ -287,14 +275,14 @@ func test_real_service_assigns_distinct_ids_to_slots() -> void:
 				assert_eq(response[2].id, ids[1])
 		assert_eq(store.delete_slot(0), OK)
 		assert_eq(store.save(0, Story.initial_progress(0, 2)), OK)
-		entry._begin_service_action({"action": "network-time", "slot": 0})
+		router.begin({"action": "network-time", "slot": 0})
 		var replacement: String = store.load_slot(0).progress.networkId
 		assert_ne(ids[0], replacement)
 		var registration: Array = await _next_response(responses)
 		assert_eq(registration.size(), 3)
 		if registration.size() == 3:
 			assert_eq(registration[1], 200)
-			entry._on_service_response(registration[0], registration[1], registration[2])
+			router.receive(registration[0], registration[1], registration[2])
 			client.request_json("island", HTTPClient.METHOD_GET, "/island")
 			var replacement_island: Array = await _next_response(responses)
 			assert_eq(replacement_island.size(), 3)
@@ -308,70 +296,68 @@ func test_real_service_assigns_distinct_ids_to_slots() -> void:
 func test_auth_isolated_by_save_server_and_new_save_lifetime() -> void:
 	var store: IdentityStore = IdentityStore.new()
 	var client: StubAuthClient = StubAuthClient.new()
-	var entry: IdentityEntry = IdentityEntry.new()
-	entry._save_store = store
-	entry._service_client = client
-	entry._pending_service_action = {"action": "network-time", "slot": 0}
-	entry._begin_service_auth()
+	var router: IdentityRouter = IdentityRouter.new()
+	router.store = store
+	router.client = client
+	router.pending = {"action": "network-time", "slot": 0}
+	router.authenticate()
 	var first_id: String = store.slots[0].networkId
 	assert_eq(client.requests[0], first_id)
-	entry._on_service_response("save-id", 200,
+	router.receive("save-id", 200,
 		{"token": "first", "user": {"island_id": first_id}})
-	assert_eq(entry.actions, 1)
-	entry._pending_service_action.slot = 1
-	entry._begin_service_auth()
+	assert_eq(router.actions, 1)
+	router.pending.slot = 1
+	router.authenticate()
 	assert_eq(client.token, "", "切换槽位不能沿用旧会话")
 	assert_ne(client.requests[1], first_id)
 	assert_ne(store.slots[1].networkId, first_id)
-	entry._pending_service_action.slot = 0
-	entry._begin_service_auth()
+	router.pending.slot = 0
+	router.authenticate()
 	assert_eq(client.requests.back(), first_id)
 	client.base_url = "https://two.example/api/v1"
-	entry._begin_service_auth()
+	router.authenticate()
 	assert_eq(client.requests.back(), first_id)
 	var replacement_id: String = "01987654321"
 	if first_id != "01123456789":
 		replacement_id = "01123456789"
 	store.slots[0]["networkId"] = replacement_id
-	entry._begin_service_auth()
+	router.authenticate()
 	assert_eq(client.requests.back(), store.slots[0].networkId)
 	store.slots[0] = Story.initial_progress(0, 2)
 	client.base_url = "https://one.example/api/v1"
-	entry._begin_service_auth()
+	router.authenticate()
 	assert_ne(store.slots[0].networkId, first_id)
 	client.free()
-	entry.free()
 
 
 func test_old_binding_is_removed_before_connecting() -> void:
 	var store: IdentityStore = IdentityStore.new()
 	var client: StubAuthClient = StubAuthClient.new()
-	var entry: IdentityEntry = IdentityEntry.new()
-	entry._save_store = store
-	entry._service_client = client
-	entry._runtime = Prime.new()
+	var router: IdentityRouter = IdentityRouter.new()
+	router.store = store
+	router.client = client
+	router.runtime = Prime.new()
 	store.slots[0]["networkIdentities"] = {client.base_url.sha256_text(): "a".repeat(32)}
 	store.slots[0]["networkId"] = "01255993228"
-	entry._begin_service_action({"action": "network-time", "slot": 0})
+	router.begin({"action": "network-time", "slot": 0})
 	assert_false(store.slots[0].has("networkIdentities"))
 	assert_eq(client.requests, ["01255993228"])
 	client.free()
-	entry.free()
 
 
 func test_old_save_id_is_persisted_and_download_keeps_selected_id() -> void:
 	var store: IdentityStore = IdentityStore.new()
-	var entry: DownloadEntry = DownloadEntry.new()
-	entry._save_store = store
-	entry._runtime = Prime.new()
-	var result: Dictionary = entry._ensure_save_network_id(0)
+	var router: DownloadRouter = DownloadRouter.new()
+	router.store = store
+	router.runtime = Prime.new()
+	var result: Dictionary = router.ensure_save_network_id(0)
 	assert_true(result.ok)
 	assert_eq(store.load_slot(0).progress.networkId, result.id)
-	assert_eq(entry._ensure_save_network_id(0).id, result.id)
+	assert_eq(router.ensure_save_network_id(0).id, result.id)
 	var downloaded: Dictionary = store.load_slot(0).progress
 	downloaded.parameter.moneyBalance = 321
 	downloaded["networkIdentities"] = {"old": "binding"}
-	entry._service_island_id = result.id
+	router.account_id = result.id
 	var other_id: String = "01987654321"
 	if result.id != "01123456789":
 		other_id = "01123456789"
@@ -380,128 +366,122 @@ func test_old_save_id_is_persisted_and_download_keeps_selected_id() -> void:
 			downloaded.erase("networkId")
 		else:
 			downloaded.networkId = supplied_id
-		entry._pending_service_action = {"action": "download-save", "slot": 0}
-		entry._on_service_response("download-save", 200, {"save": {"data": downloaded}})
+		router.pending = {"action": "download-save", "slot": 0}
+		router.receive("download-save", 200, {"save": {"data": downloaded}})
 		assert_eq(store.slots[0].networkId, result.id)
 		assert_eq(store.slots[0].parameter.moneyBalance, 321)
 		assert_false(store.slots[0].has("networkIdentities"))
-	entry._pending_service_action = {"action": "download-save", "slot": 0}
-	entry._on_service_response("download-save", 200, {"save": "invalid"})
+	router.pending = {"action": "download-save", "slot": 0}
+	router.receive("download-save", 200, {"save": "invalid"})
 	assert_push_error("服务器存档格式无效")
 	assert_eq(store.slots[0].parameter.moneyBalance, 321)
 	store.slots[0].networkId = other_id
 	downloaded.parameter.moneyBalance = 999
-	entry._pending_service_action = {"action": "download-save", "slot": 0}
-	entry._on_service_response("download-save", 200, {"save": {"data": downloaded}})
+	router.pending = {"action": "download-save", "slot": 0}
+	router.receive("download-save", 200, {"save": {"data": downloaded}})
 	assert_push_error("所选存档已更换")
 	assert_eq(store.slots[0].parameter.moneyBalance, 321, "请求期间切换存档不能覆盖新存档")
-	entry.free()
 
 
 func test_download_rechecks_slot_and_progress_before_writing() -> void:
 	var store := IdentityStore.new()
-	var entry := DownloadEntry.new()
-	entry._save_store = store
-	entry._runtime = Prime.new()
-	entry._service_island_id = "01123456789"
-	store.slots[0].networkId = entry._service_island_id
+	var router := DownloadRouter.new()
+	router.store = store
+	router.runtime = Prime.new()
+	router.account_id = "01123456789"
+	store.slots[0].networkId = router.account_id
 	store.slots[1].networkId = "01987654321"
 	var before := store.slots.duplicate(true)
 	var downloaded := Story.initial_progress(0, 2)
 	downloaded.parameter.moneyBalance = 321.0
 	var payload := {"save": {"data": downloaded}}
-	entry._pending_service_action = {"action": "download-save", "slot": 1}
-	entry._on_service_response("download-save", 200, payload)
+	router.pending = {"action": "download-save", "slot": 1}
+	router.receive("download-save", 200, payload)
 	assert_push_error("所选存档已更换")
-	entry._pending_service_action.slot = 0
+	router.pending.slot = 0
 	downloaded.slot = 1
-	entry._on_service_response("download-save", 200, payload)
+	router.receive("download-save", 200, payload)
 	assert_push_error("服务器存档格式无效")
 	downloaded.slot = 0
 	downloaded.parameter.moneyBalance = 321.5
-	entry._on_service_response("download-save", 200, payload)
+	router.receive("download-save", 200, payload)
 	assert_push_error("服务器存档格式无效")
-	assert_eq([store.save_attempts, entry.refreshes, store.slots], [0, 0, before])
-	assert_eq(entry._pending_service_action, {"action": "download-save", "slot": 0})
-	entry.free()
+	assert_eq([store.save_attempts, router.refreshes, store.slots], [0, 0, before])
+	assert_eq(router.pending, {"action": "download-save", "slot": 0})
 
 
 func test_download_refreshes_only_after_successful_write() -> void:
 	var store := IdentityStore.new()
-	var entry := DownloadEntry.new()
-	entry._save_store = store
-	entry._runtime = Prime.new()
-	entry._service_island_id = "01123456789"
-	store.slots[1].networkId = entry._service_island_id
+	var router := DownloadRouter.new()
+	router.store = store
+	router.runtime = Prime.new()
+	router.account_id = "01123456789"
+	store.slots[1].networkId = router.account_id
 	var before := store.slots.duplicate(true)
 	var downloaded := Story.initial_progress(1, 2)
 	downloaded.parameter.moneyBalance = 321.0
 	var payload := {"save": {"data": downloaded}}
-	entry._pending_service_action = {"action": "download-save", "slot": 1}
+	router.pending = {"action": "download-save", "slot": 1}
 	store.save_error = ERR_FILE_CANT_WRITE
-	entry._on_service_response("download-save", 200, payload)
+	router.receive("download-save", 200, payload)
 	assert_push_error("写入本地存档失败")
-	assert_eq([store.save_attempts, entry.refreshes, store.slots], [1, 0, before])
-	assert_eq(entry._pending_service_action, {"action": "download-save", "slot": 1})
+	assert_eq([store.save_attempts, router.refreshes, store.slots], [1, 0, before])
+	assert_eq(router.pending, {"action": "download-save", "slot": 1})
 	store.save_error = OK
-	entry._on_service_response("download-save", 200, payload)
-	assert_eq([store.save_attempts, entry.refreshes, entry._pending_service_action], [2, 1, {}])
+	router.receive("download-save", 200, payload)
+	assert_eq([store.save_attempts, router.refreshes, router.pending], [2, 1, {}])
 	assert_eq([store.slots[0], store.slots[1].parameter.moneyBalance], [before[0], 321])
 	assert_true(store.slots[1].parameter.moneyBalance is int and downloaded.parameter.moneyBalance is float)
-	entry.free()
 
 
 func test_auth_rejects_server_id_mismatch() -> void:
 	var store: IdentityStore = IdentityStore.new()
 	var client: StubAuthClient = StubAuthClient.new()
-	var entry: IdentityEntry = IdentityEntry.new()
-	entry._save_store = store
-	entry._service_client = client
-	entry._pending_service_action = {"action": "network-time", "slot": 0}
-	entry._begin_service_auth()
-	entry._on_service_response("save-id", 200,
+	var router: IdentityRouter = IdentityRouter.new()
+	router.store = store
+	router.client = client
+	router.pending = {"action": "network-time", "slot": 0}
+	router.authenticate()
+	router.receive("save-id", 200,
 		{"token": "wrong", "user": {"island_id": "01123456789"}})
 	assert_push_error("服务器账户编号与存档不一致")
-	assert_eq(entry.auth_error, "")
+	assert_eq(router.auth_error, "")
 	assert_eq(client.token, "")
-	assert_eq(entry.actions, 0)
+	assert_eq(router.actions, 0)
 	client.free()
-	entry.free()
 
 
 func test_expired_session_does_not_reconnect_or_resend() -> void:
 	var store: IdentityStore = IdentityStore.new()
 	store.slots[0]["networkId"] = "01255993228"
 	var client: StubAuthClient = StubAuthClient.new()
-	var entry: IdentityEntry = IdentityEntry.new()
-	entry._save_store = store
-	entry._service_client = client
-	entry._runtime = Prime.new()
-	entry._pending_service_action = {"action": "profile", "slot": 0}
+	var router: IdentityRouter = IdentityRouter.new()
+	router.store = store
+	router.client = client
+	router.runtime = Prime.new()
+	router.pending = {"action": "profile", "slot": 0}
 	client.token = "expired"
-	entry._on_service_response("profile", 401, {"error": "unauthorized"})
+	router.receive("profile", 401, {"error": "unauthorized"})
 	assert_push_error("服务操作 profile 认证失败")
 	assert_true(client.requests.is_empty())
 	assert_eq(client.token, "expired")
-	assert_eq(entry.actions, 0)
+	assert_eq(router.actions, 0)
 	client.free()
-	entry.free()
 
 
 func test_failed_identity_save_does_not_register() -> void:
 	var store: UnwritableStore = UnwritableStore.new()
 	var client: StubAuthClient = StubAuthClient.new()
-	var entry: IdentityEntry = IdentityEntry.new()
-	entry._save_store = store
-	entry._service_client = client
-	entry._pending_service_action = {"action": "network-time", "slot": 0}
-	entry._begin_service_auth()
+	var router: IdentityRouter = IdentityRouter.new()
+	router.store = store
+	router.client = client
+	router.pending = {"action": "network-time", "slot": 0}
+	router.authenticate()
 	assert_push_error("无法保存存档编号")
-	assert_eq(entry.auth_error, "")
+	assert_eq(router.auth_error, "")
 	assert_true(client.requests.is_empty())
 	assert_eq(store.save_attempts, 1)
 	client.free()
-	entry.free()
 
 
 func test_legacy_market_reservation_is_preserved_without_registration() -> void:
@@ -519,24 +499,23 @@ func test_legacy_market_reservation_is_preserved_without_registration() -> void:
 	prepared.progress["networkIdentities"] = {"old": "binding"}
 	store.slots[0] = prepared.progress
 	var client: StubAuthClient = StubAuthClient.new()
-	var entry: IdentityEntry = IdentityEntry.new()
-	entry._save_store = store
-	entry._service_client = client
-	entry._runtime = Prime.new()
+	var router: IdentityRouter = IdentityRouter.new()
+	router.store = store
+	router.client = client
+	router.runtime = Prime.new()
 	var retained: Dictionary = store.slots[0].duplicate(true)
-	entry._begin_service_action({"action": "network-time", "slot": 0})
+	router.begin({"action": "network-time", "slot": 0})
 	assert_push_error("待确认的市场交易")
 	assert_eq(store.slots[0], retained)
 	assert_true(client.requests.is_empty())
-	assert_eq(entry._runtime.warning_kind, 0)
+	assert_eq(router.runtime.warning_kind, 0)
 	client.free()
-	entry.free()
 
 
 func test_legacy_unconfirmed_snapshots_and_challenge_are_discarded() -> void:
 	var store: IdentityStore = IdentityStore.new()
-	var entry: IdentityEntry = IdentityEntry.new()
-	entry._save_store = store
+	var router: IdentityRouter = IdentityRouter.new()
+	router.store = store
 	var base: Dictionary = Story.initial_progress(0, 2)
 	base.parameter.moneyBalance = 100
 	var mail: TransactionPreparation = MailRuntime.prepare(base, "mail-send",
@@ -556,7 +535,7 @@ func test_legacy_unconfirmed_snapshots_and_challenge_are_discarded() -> void:
 	var pending_progresses: Array[Dictionary] = [mail.progress, island.progress, battle.progress]
 	for pending_progress: Dictionary in pending_progresses:
 		store.slots[0] = pending_progress
-		var discarded: TransactionSettlement = entry._discard_legacy_network_state(0,
+		var discarded: TransactionSettlement = router.discard_legacy_network_state(0,
 			pending_progress)
 		assert_eq(discarded.status, TransactionSettlement.Status.SETTLED)
 		assert_false(discarded.progress.has(MailTransaction.KEY))
@@ -565,7 +544,6 @@ func test_legacy_unconfirmed_snapshots_and_challenge_are_discarded() -> void:
 		assert_false(discarded.progress.has(BattleChallenge.KEY))
 		assert_eq(discarded.progress.parameter.moneyBalance, 100)
 		assert_false(discarded.progress.inventory.has("1003"))
-	entry.free()
 
 
 func test_pending_legacy_transaction_never_attempts_discard() -> void:
@@ -578,17 +556,16 @@ func test_pending_legacy_transaction_never_attempts_discard() -> void:
 	store.slots[0] = prepared.progress
 	store.save_error = ERR_FILE_CANT_WRITE
 	var client: StubAuthClient = StubAuthClient.new()
-	var entry: IdentityEntry = IdentityEntry.new()
-	entry._save_store = store
-	entry._service_client = client
-	entry._runtime = Prime.new()
-	entry._begin_service_action({"action": "network-time", "slot": 0})
+	var router: IdentityRouter = IdentityRouter.new()
+	router.store = store
+	router.client = client
+	router.runtime = Prime.new()
+	router.begin({"action": "network-time", "slot": 0})
 	assert_push_error("待确认的市场交易")
 	assert_true(store.slots[0].has(MarketTransaction.KEY))
 	assert_true(client.requests.is_empty())
-	assert_eq(entry.auth_error, "")
+	assert_eq(router.auth_error, "")
 	client.free()
-	entry.free()
 
 
 func test_invalid_request_emits_one_failure() -> void:
@@ -631,7 +608,7 @@ func test_send_only_never_shows_busy_or_delivers_response() -> void:
 
 func test_request_activity_stays_busy_across_chained_responses() -> void:
 	var client: Client = Client.new()
-	client.base_url = Client.load_service_config("user://absent-service-config.tres", Entry.DEFAULT_SERVICE_CONFIG_PATH).url
+	client.base_url = Client.load_service_config("user://absent-service-config.tres", Router.DEFAULT_SERVICE_CONFIG_PATH).url
 	add_child_autofree(client)
 	var activity: Array = []
 	client.busy_changed.connect(func(active: bool) -> void: activity.append(active))
@@ -654,7 +631,7 @@ func test_request_activity_stays_busy_across_chained_responses() -> void:
 
 func test_freeing_client_clears_request_activity() -> void:
 	var client: Client = Client.new()
-	client.base_url = Client.load_service_config("user://absent-service-config.tres", Entry.DEFAULT_SERVICE_CONFIG_PATH).url
+	client.base_url = Client.load_service_config("user://absent-service-config.tres", Router.DEFAULT_SERVICE_CONFIG_PATH).url
 	add_child(client)
 	var activity: Array = []
 	client.busy_changed.connect(func(active: bool) -> void: activity.append(active))
@@ -678,100 +655,94 @@ func test_invalid_save_slot_reports_natively_without_response() -> void:
 
 
 func test_synchronous_request_failure_is_not_delivered_twice() -> void:
-	var entry: FixtureEntry = FixtureEntry.new()
+	var router: FixtureRouter = FixtureRouter.new()
 	var client: FailingRequestClient = FailingRequestClient.new()
-	client.receiver = entry._on_service_response
-	entry._service_client = client
-	entry._pending_service_action = {"action": "network-time"}
-	entry._send_service_action()
-	assert_eq(entry.responses.size(), 1)
+	client.receiver = router.receive
+	router.client = client
+	router.pending = {"action": "network-time"}
+	router.send()
+	assert_eq(router.responses.size(), 1)
 	client.free()
-	entry.free()
 
 
 func test_battle_zone_registers_selected_party_before_loading_records() -> void:
-	var entry: Entry = Entry.new()
+	var router: Router = Router.new()
 	var client: RecordingClient = RecordingClient.new()
-	entry._runtime = Prime.new()
-	entry._save_store = BattleTeamStore.new()
-	entry._service_client = client
-	entry._pending_service_action = {"action": "battle-records", "slot": 0}
-	entry._send_service_action()
+	router.runtime = Prime.new()
+	router.store = BattleTeamStore.new()
+	router.client = client
+	router.pending = {"action": "battle-records", "slot": 0}
+	router.send()
 	assert_eq(client.calls[0], ["battle-team-register", HTTPClient.METHOD_PUT,
 		"/battles/team", {"team": [
 			{"species": 3, "level": 5, "nativeArguments": [3, 5, 0, -1, 0]},
 			{"species": 1, "level": 5, "nativeArguments": [1, 5, 0, -1, 0]}]}])
-	entry._on_service_response("battle-team-register", 200, {"registered": true})
+	router.receive("battle-team-register", 200, {"registered": true})
 	assert_eq(client.calls[1][0], "battle-records")
-	entry._pending_service_action.clear()
-	entry._on_service_response("battle-team-register", 200, {"registered": true})
+	router.pending.clear()
+	router.receive("battle-team-register", 200, {"registered": true})
 	assert_eq(client.calls.size(), 2)
-	entry._pending_service_action = {"action": "battle-records", "slot": 0}
-	entry._on_service_response("battle-team-register", 400, {"error": "invalid_battle_team"})
-	assert_true(entry._pending_service_action.is_empty())
+	router.pending = {"action": "battle-records", "slot": 0}
+	router.receive("battle-team-register", 400, {"error": "invalid_battle_team"})
+	assert_true(router.pending.is_empty())
 	assert_eq(client.calls.size(), 2, "登记失败不能继续请求战绩")
 	client.free()
-	entry.free()
 
 
 func test_auth_failure_preserves_pending_operation() -> void:
-	var entry: RoutingEntry = RoutingEntry.new()
-	entry._pending_service_action = {"action": "market-create"}
-	entry._finish_service_error("credentials_unavailable", "凭据不可用")
-	assert_eq(entry.responses[0][0], "market-create")
-	assert_eq(entry.responses[0][1], 0)
-	entry._pending_service_action = {"action": "island-random"}
-	entry._finish_service_error("credentials_unavailable", "凭据不可用")
-	assert_eq(entry.responses[1][0], "island-random-list")
-	entry.free()
+	var router: RoutingRouter = RoutingRouter.new()
+	router.pending = {"action": "market-create"}
+	router.finish_error("credentials_unavailable", "凭据不可用")
+	assert_eq(router.responses[0][0], "market-create")
+	assert_eq(router.responses[0][1], 0)
+	router.pending = {"action": "island-random"}
+	router.finish_error("credentials_unavailable", "凭据不可用")
+	assert_eq(router.responses[1][0], "island-random-list")
 
 
 func test_island_entry_does_not_upload_unreadable_save() -> void:
-	var entry: FixtureEntry = FixtureEntry.new()
+	var router: FixtureRouter = FixtureRouter.new()
 	var client: FailingRequestClient = FailingRequestClient.new()
-	entry._service_client = client
-	entry._save_store = UnreadableStore.new()
-	entry._send_island_entry(0)
+	router.client = client
+	router.store = UnreadableStore.new()
+	router.send_island_entry(0)
 	assert_push_error("本地存档无法读取")
-	assert_eq(entry.auth_error, "")
+	assert_eq(router.auth_error, "")
 	assert_eq(client.requests, 0)
 	client.free()
-	entry.free()
 
 
 func test_island_entry_does_not_upload_unsaved_refresh() -> void:
-	var entry: FixtureEntry = FixtureEntry.new()
+	var router: FixtureRouter = FixtureRouter.new()
 	var client: FailingRequestClient = FailingRequestClient.new()
 	var store: UnwritableStore = UnwritableStore.new()
-	entry._service_client = client
-	entry._save_store = store
-	entry._runtime = Prime.new()
-	entry._send_island_entry(0)
+	router.client = client
+	router.store = store
+	router.runtime = Prime.new()
+	router.send_island_entry(0)
 	assert_push_error("未知岛每日刷新后写盘失败")
 	assert_eq(store.save_attempts, 1)
-	assert_eq(entry.auth_error, "")
+	assert_eq(router.auth_error, "")
 	assert_eq(client.requests, 0)
 	client.free()
-	entry.free()
 
 
 func test_island_entry_preserves_save_when_item_catalog_is_empty() -> void:
-	var entry: FixtureEntry = FixtureEntry.new()
+	var router: FixtureRouter = FixtureRouter.new()
 	var client: FailingRequestClient = FailingRequestClient.new()
 	var store: UnwritableStore = UnwritableStore.new()
-	entry._service_client = client
-	entry._save_store = store
-	entry._runtime = Prime.new()
+	router.client = client
+	router.store = store
+	router.runtime = Prime.new()
 	var previous: GameplayData = AssetCatalog._gameplay_data
 	AssetCatalog._gameplay_data = GameplayData.new()
-	entry._send_island_entry(0)
+	router.send_island_entry(0)
 	AssetCatalog._gameplay_data = previous
 	assert_push_error("未知岛道具数据不可用")
 	assert_eq(store.save_attempts, 0)
-	assert_eq(entry.auth_error, "")
+	assert_eq(router.auth_error, "")
 	assert_eq(client.requests, 0)
 	client.free()
-	entry.free()
 
 
 func test_watchdog_emits_one_timeout() -> void:
