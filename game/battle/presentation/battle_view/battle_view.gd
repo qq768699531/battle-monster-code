@@ -1335,7 +1335,9 @@ func _show_capture_stage(stage: int, frame: int, target: int) -> void:
 	if stage == Battle.CaptureStage.RESULT and frame == 27 and not _capture_caught:
 		effect_requested.emit(Sound.CAPTURE_FAILURE)
 		if _capture_escaped:
+			# Battle_Capture_Action_mRun 在移除对象时单独推 msg 10，结果窗仍显示失败。
 			_display_balls[target] = {}
+			MessageStack.say_record(Msg.Id.CAPTURE_ESCAPED)
 	if stage == Battle.CaptureStage.OBTAINED:
 		effect_requested.emit(Sound.CAPTURE_SUCCESS)
 		if target >= 0 and target < _display_balls.size() and battle.is_captured(target):
@@ -1359,8 +1361,6 @@ func _open_capture_result() -> void:
 	var message := Msg.Id.CAPTURE_FAILED
 	if _capture_caught:
 		message = Msg.Id.CAPTURE_SUCCEEDED
-	elif _capture_escaped:
-		message = Msg.Id.CAPTURE_ESCAPED
 	$CaptureBox.present(_assets.text_message(Msg.SOURCE, message), Box2Prompt.Footer.OK)
 	$CaptureBox.show()
 	$CaptureBox.open_window()

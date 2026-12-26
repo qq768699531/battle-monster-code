@@ -329,6 +329,36 @@ func test_enemy_turn_and_auto_reject_manual_commands() -> void:
 	page.free()
 
 
+func test_last_enemy_escapes_on_failed_capture_with_notice_and_failure_box() -> void:
+	var enemy := _ball(0)
+	enemy.grade = 5
+	var model := Battle.new([enemy, {}, {}], [_ball(49), {}, {}], func(_limit): return 0)
+	model.actor = 3
+	model.allow_flee = true
+	model.hero_level = 50
+	model.kind = Battle.Kind.WILD
+	var page := BattleScene.instantiate()
+	page.name = "EscapeBattle"
+	add_child_autofree(page)
+	var progress := {"inventory": {"5000": 1}}
+	page.start(model, null, AssetCatalog, progress, func(_id, _amount): return true)
+	page.selected_item = {"id": 5000, "type": 5, "index": 0}
+	page.selected_action = "capture"
+	page.phase = "target"
+	var notices := NoticeCapture.new()
+	add_child_autofree(notices)
+	var previous := MessageStack.active
+	MessageStack.active = notices
+	page.press("Enter")
+	var deadline := Time.get_ticks_msec() + 7000
+	while page.phase != "capture_result" and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	MessageStack.active = previous
+	assert_eq([model.result, model.balls[0].is_empty(), model.is_captured(0)], ["won", true, false])
+	assert_eq(notices.messages, ["精灵在抓捕时逃走了"])
+	assert_eq($EscapeBattle/CaptureBox.body_text(), "抓捕失败")
+
+
 func test_capture_rejected_at_target_confirmation_stays_in_selection() -> void:
 	var evolved := _ball(0)
 	evolved.feel_state = ItemEffect.FeelState.AWAKENED
