@@ -1,6 +1,7 @@
 extends RefCounted
 
 const ACTION := "island-box-transaction"
+const MessageStack = preload("res://engine/ui/message_stack/message_stack.gd")
 const TransactionSlot = preload("res://game/save/transaction_slot/transaction_slot.gd")
 
 ## 一次野外开箱。锁定触发时的地图、格位、访问日期与账户，认证返回后不能
@@ -12,6 +13,7 @@ const WorldResources = preload("res://game/field/world_resources/world_resources
 var live := false
 var inflight := false
 var _journaled := false
+var _request_id := ""
 var _slot_index := -1
 var _slot: TransactionSlot
 var _field: Node2D
@@ -35,6 +37,7 @@ func begin(field: Node2D, map_id: int, tile: Vector2i, interior: bool,
 		return {}
 	if not _service_configuration_error.is_empty():
 		push_error(_service_configuration_error)
+		MessageStack.say_record(Msg.Id.NETWORK_UNREACHABLE)
 		return {}
 	live = true
 	field.set_island_box_pending(true)
@@ -53,6 +56,20 @@ func begin(field: Node2D, map_id: int, tile: Vector2i, interior: bool,
 func _auth_failed(reported: bool) -> Dictionary:
 	if not reported:
 		push_error("宝箱事务账户认证失败，未创建新账户。")
+	return _connection_failed()
+
+
+## 连接失败不发奖，也不改岛上箱子。只撤销本次请求写入的意图，保留预演前的进度。
+## 服务端独占领取；若断线前已被取走，下次领取将返回已开。
+func _connection_failed() -> Dictionary:
+	if _journaled:
+		var saved := _slot.read()
+		if saved.get("status") == "ready" and saved.progress.get(
+				IslandBoxTransaction.KEY, {}).get("id") == _request_id:
+			var base: Dictionary = saved.progress.duplicate(true)
+			base.erase(IslandBoxTransaction.KEY)
+			_journaled = _slot.commit(base) != OK
+	MessageStack.say_record(Msg.Id.NETWORK_UNREACHABLE)
 	return _finish()
 
 
@@ -64,6 +81,7 @@ func _finish(warning := "") -> Dictionary:
 	_field = null
 	_slot = null
 	_slot_index = -1
+	_request_id = ""
 	_journaled = false
 	inflight = false
 	live = false
@@ -81,6 +99,7 @@ func send(target: TransactionSlot, username: String, client: Node) -> Dictionary
 	if pending.is_empty():
 		return _finish()
 	inflight = true
+	_request_id = pending.id
 	client.request_json(ACTION, HTTPClient.METHOD_POST,
 		"/islands/%s/box-claim" % pending.island_id.uri_encode(),
 		{"map": pending.map, "day": pending.day}, pending.id, "", pending.service_id)
@@ -136,7 +155,10 @@ func receive(status: int, payload: Variant,
 		event_scripts: EventScripts, confirmed: Callable) -> Dictionary:
 	if not inflight:
 		return {}
-	return _finish(_settle(status, payload, event_scripts, confirmed))
+	var warning := _settle(status, payload, event_scripts, confirmed)
+	if status == 0 or status >= 500:
+		return _connection_failed()
+	return _finish(warning)
 
 
 ## 只有回执成功落盘才解除日志保护。返回值只用于显示已有的结算提示。
@@ -160,6 +182,11 @@ func _settle(status: int, payload: Variant,
 	if not _slot.commit_receipt(settled, confirmed, "宝箱"):
 		return ""
 	_journaled = false
+	if status == 409 and settled.result.get("error") == "box_already_opened":
+		if is_instance_valid(_field):
+			_field.mark_island_box_opened(_map_id, _tile)
+		MessageStack.say_record(Msg.Id.ISLAND_BOX_ALREADY_OPENED)
+		return ""
 	if status >= 400:
 		return "宝箱未领取：%s。请重新进入未知岛。" % str(settled.result.get("message", ""))
 	if not is_instance_valid(_field) or not _field.finish_island_box(_map_id, _tile, pending.item, pending.added):

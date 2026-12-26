@@ -2915,6 +2915,13 @@ func test_native_island_chest_routes_by_current_visit_only() -> void:
 			assert_eq(requests[0][0], 97)
 			assert_false(actors.opened)
 			assert_true(store.progress.inventory.is_empty())
+			field.mark_island_box_opened(97, Vector2i.ZERO)
+			assert_true(actors.opened)
+			assert_true(field.story.box_opened(97))
+			assert_false(field._open_map_chest(Vector2i.ZERO))
+			assert_eq(requests.size(), 1)
+			assert_true(field.story.progress.inventory.is_empty())
+			assert_eq(store.progress.openedBoxes, [])
 		field.story.dispose()
 		field.free()
 

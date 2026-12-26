@@ -3347,6 +3347,16 @@ func prepare_island_box(saved: Dictionary, map_id: int, tile: Vector2i,
 		"item": drop.item, "added": result.added}
 
 
+## 另一位访客已领走奖励，只同步当前访问现场，不改本土宝箱或背包。
+func mark_island_box_opened(map_id: int, tile: Vector2i) -> void:
+	if story == null or int(story.map.get("id", -1)) != map_id:
+		return
+	Story.set_box_exists(story.progress, map_id, 0)
+	if _actors.has_unopened_box(tile):
+		_actors.open_box_at(tile)
+	_refresh()
+
+
 func finish_island_box(map_id: int, tile: Vector2i, item: Dictionary, added: bool) -> bool:
 	if story == null or int(story.map.get("id", -1)) != map_id or \
 			not _actors.has_unopened_box(tile):

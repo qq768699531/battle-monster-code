@@ -2,6 +2,7 @@ extends "res://tests/unit/gut_case.gd"
 
 const Entry = preload("res://game/prime/entry/entry.gd")
 const Prime = preload("res://game/prime/title/prime_title_runtime/prime_title_runtime.gd")
+const StackScene = preload("res://engine/ui/message_stack/message_stack.tscn")
 const Story = preload("res://game/field/runtime/story_runtime/story.gd")
 const Transaction = preload("res://game/save/island_box_transaction/island_box_transaction.gd")
 const BoxRuntime = preload("res://game/prime/network/island_box_transaction_runtime/island_box_transaction_runtime.gd")
@@ -49,6 +50,10 @@ class FixtureField extends Node2D:
 	var story: FixtureStory = FixtureStory.new()
 	var focused: bool = true
 	var completed: int = 0
+	var opened := false
+
+	func mark_island_box_opened(_map: int, _tile: Vector2i) -> void:
+		opened = true
 
 	func set_island_box_pending(value: bool) -> void:
 		focused = not value
@@ -74,7 +79,7 @@ class FixtureEntry extends Entry:
 		_field = null
 
 
-func _entry(store: FixtureStore, client: FixtureClient) -> Node:
+func _entry(store: FixtureStore, client: Node) -> Node:
 	store.progress["networkId"] = "01123456789"
 	if store.progress.has(Transaction.KEY):
 		store.progress[Transaction.KEY].reward_progress["networkId"] = store.progress.networkId
@@ -103,6 +108,8 @@ func _prepared() -> Dictionary:
 
 
 func test_session_validates_before_locking_and_ignores_duplicate_requests() -> void:
+	var stack := StackScene.instantiate()
+	add_child_autofree(stack)
 	var session := Entry.IslandBoxSession.new()
 	var field := FixtureField.new()
 	var island := "01123456789"
@@ -113,6 +120,8 @@ func test_session_validates_before_locking_and_ignores_duplicate_requests() -> v
 	assert_true(session.begin(field, 97, Vector2i.ZERO, false, island, 10,
 		service, island, "服务配置不可用").is_empty())
 	assert_push_error("服务配置不可用")
+	assert_eq(stack.slot_at(0).get("text"), "无法连接服务器。")
+	stack.clear_all()
 	assert_true(field.focused)
 	assert_false(session.live)
 	var action := session.begin(field, 97, Vector2i.ZERO, false, island, 10,
@@ -256,10 +265,138 @@ func test_auth_failure_unlocks_field_and_allows_retry() -> void:
 	client.free()
 
 
+## 无头模式没有 frame_post_draw，和等待窗用例一样推进实际窗口动画。
+func _settle_overlay(overlay: Control) -> void:
+	for step in range(5):
+		overlay._box.window.advance_transition(1.0)
+		await get_tree().process_frame
+
+
+func test_box_timeout_closes_connecting_window_and_uses_stack_without_confirmation() -> void:
+	var stack := StackScene.instantiate()
+	add_child_autofree(stack)
+	var overlay := BusyFixtureScene.instantiate()
+	add_child_autofree(overlay)
+	var store := FixtureStore.new()
+	store.progress = Story.initial_progress(0, 2)
+	var client := ServiceClient.new()
+	client.base_url = "http://127.0.0.1:1/api/v1"
+	client.token = "token"
+	add_child_autofree(client)
+	var entry := _entry(store, client)
+	entry._busy_overlay = overlay
+	client.busy_changed.connect(entry._on_network_busy_changed)
+	client.response_received.connect(entry._on_service_response)
+	var field := FixtureField.new()
+	entry._field = field
+	entry._current_island_id = "01987654321"
+	entry._current_island_day = 10
+	entry._current_island_service_id = "b".repeat(32)
+	entry._current_island_username = store.progress.networkId
+	for login in [false, true]:
+		if login:
+			client.token = ""
+		stack.clear_all()
+		entry._on_island_box_requested(97, Vector2i.ZERO, false)
+		var request: HTTPRequest = client.get_child(-1)
+		request.cancel_request()
+		await _settle_overlay(overlay)
+		assert_true(overlay.is_active() and overlay.is_busy())
+		assert_eq(overlay.message_text(), "连接中...")
+		assert_true(overlay._box.body_text().begins_with("连接中..."))
+		assert_false(field.focused)
+		request.request_completed.emit(HTTPRequest.RESULT_TIMEOUT, 0, PackedStringArray(), PackedByteArray())
+		assert_push_error("宝箱事务账户认证失败" if login else "未知岛宝箱回执无法确认")
+		await _settle_overlay(overlay)
+		assert_eq(overlay.message_text(), "")
+		assert_false(overlay.is_active(), "超时提示不应再弹需要确认的窗口")
+		assert_eq(stack.slot_at(0).get("text"), "无法连接服务器。")
+		assert_eq(stack.count(), 1)
+		assert_true(field.focused)
+		assert_false(entry.returned_to_title)
+		assert_false(store.progress.has(Transaction.KEY))
+		if overlay.is_active():
+			break
+	field.free()
+	entry.free()
+
+
+func test_connection_failure_unlocks_without_grant_and_allows_retry() -> void:
+	var stack := StackScene.instantiate()
+	add_child_autofree(stack)
+	var store := FixtureStore.new()
+	store.progress = Story.initial_progress(0, 2)
+	var client := FixtureClient.new()
+	var entry := _entry(store, client)
+	var field := FixtureField.new()
+	entry._field = field
+	entry._current_island_id = "01987654321"
+	entry._current_island_day = 10
+	entry._current_island_service_id = "b".repeat(32)
+	entry._current_island_username = store.progress.networkId
+	var original := store.progress.duplicate(true)
+	for response: Array in [[0, "connection_failed"], [0, "request_timeout"],
+			[503, "unavailable"], [401, "unauthorized"]]:
+		stack.clear_all()
+		entry._on_island_box_requested(97, Vector2i.ZERO, false)
+		assert_false(field.focused)
+		if not store.progress.has(Transaction.KEY):
+			fail_test("无法重新发起开箱")
+			break
+		var pending: Dictionary = store.progress[Transaction.KEY]
+		entry._on_service_response("island-box-transaction", response[0], {"error": response[1]})
+		assert_push_error("认证失败" if response[0] == 401 else "未知岛宝箱回执无法确认")
+		assert_eq(stack.slot_at(0).get("text"), "无法连接服务器。")
+		assert_eq(stack.count(), 1)
+		assert_true(field.focused)
+		assert_false(field.opened)
+		assert_false(entry.returned_to_title)
+		assert_true(entry._pending_service_action.is_empty())
+		entry._on_service_response("island-box-transaction", 200,
+			{"transaction_id": pending.id, "service_id": pending.service_id,
+			"result": {"island_id": pending.island_id, "map": 97, "day": 10, "boxes": 1}})
+		assert_false(store.progress.has(Transaction.KEY))
+		assert_eq(field.completed, 0)
+		if entry.returned_to_title:
+			break
+	assert_eq(client.requests.size(), 4)
+	assert_eq(store.progress, original)
+	field.free()
+	entry.free()
+	client.free()
+
+
+func test_connection_failure_cannot_clear_a_replaced_claim() -> void:
+	var stack := StackScene.instantiate()
+	add_child_autofree(stack)
+	var store := FixtureStore.new()
+	store.progress = Story.initial_progress(0, 2)
+	var client := FixtureClient.new()
+	var entry := _entry(store, client)
+	var field := FixtureField.new()
+	entry._field = field
+	entry._current_island_id = "01987654321"
+	entry._current_island_day = 10
+	entry._current_island_service_id = "b".repeat(32)
+	entry._current_island_username = store.progress.networkId
+	entry._on_island_box_requested(97, Vector2i.ZERO, false)
+	store.progress[Transaction.KEY].id = "f".repeat(32)
+	var replacement := store.progress.duplicate(true)
+	entry._on_service_response("island-box-transaction", 0, {"error": "connection_failed"})
+	assert_push_error("未知岛宝箱回执无法确认")
+	assert_eq(stack.slot_at(0).get("text"), "无法连接服务器。")
+	assert_eq(store.progress, replacement)
+	assert_eq(store.saves, 1)
+	assert_true(entry.returned_to_title, "不能用旧现场覆盖另一笔存档")
+	assert_eq(field.completed, 0)
+	field.free()
+	entry.free()
+	client.free()
+
+
 func test_live_unconfirmed_responses_keep_journal_for_recovery() -> void:
-	for response: Array in [[0, "request_timeout", "未知岛宝箱回执无法确认"],
-			[409, "wrong_service", "未知岛宝箱回执无法确认"],
-			[401, "unauthorized", "服务操作 island-box-transaction 认证失败"]]:
+	for response: Array in [[409, "wrong_service", "未知岛宝箱回执无法确认"],
+			[409, "box_already_opened", "未知岛宝箱回执无法确认"]]:
 		var store: FixtureStore = FixtureStore.new()
 		store.progress = Story.initial_progress(0, 2)
 		var client: FixtureClient = FixtureClient.new()
@@ -331,6 +468,37 @@ func test_live_save_failures_never_award_or_send_an_unlogged_claim() -> void:
 	assert_true(entry.returned_to_title)
 	assert_eq(entry._runtime.warning_kind, 0)
 	assert_true(store.progress.has(Transaction.KEY))
+	assert_eq(field.completed, 0)
+	field.free()
+	entry.free()
+	client.free()
+
+
+func test_already_opened_shows_stack_message_and_stays_on_island_without_reward() -> void:
+	var stack := StackScene.instantiate()
+	add_child_autofree(stack)
+	var store := FixtureStore.new()
+	store.progress = Story.initial_progress(0, 2)
+	var client := FixtureClient.new()
+	var entry := _entry(store, client)
+	var field := FixtureField.new()
+	entry._field = field
+	entry._current_island_id = "01987654321"
+	entry._current_island_day = 10
+	entry._current_island_service_id = "b".repeat(32)
+	entry._current_island_username = store.progress.networkId
+	entry._on_island_box_requested(97, Vector2i.ZERO, false)
+	var pending: Dictionary = store.progress[Transaction.KEY]
+	entry._on_service_response("island-box-transaction", 409,
+		{"transaction_id": pending.id, "service_id": pending.service_id,
+		"result": {"error": "box_already_opened", "message": "This box has already been opened."}})
+	assert_eq(stack.slot_at(0).get("text"), "宝箱已经打开过了。")
+	assert_true(field.focused)
+	assert_true(field.opened)
+	assert_false(entry.returned_to_title)
+	assert_false(store.progress.has(Transaction.KEY))
+	assert_false(store.progress.inventory.has("1003"))
+	assert_eq(store.progress.openedBoxes, [])
 	assert_eq(field.completed, 0)
 	field.free()
 	entry.free()

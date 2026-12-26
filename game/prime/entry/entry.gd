@@ -817,6 +817,8 @@ func _notify_auth_failure(operation: String, reported := true) -> bool:
 func _apply_service_result(result: Dictionary) -> void:
 	if result.is_empty():
 		return
+	# 会话已自行呈现结果，收起等待窗时不再叠加传输层的超时确认。
+	_network_timeout_message = ""
 	_pending_service_action.clear()
 	if result.return_to_title:
 		_return_to_title()

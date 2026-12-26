@@ -24,6 +24,8 @@ class IslandRoutes:
         if day != island["box_day"]:
             raise ServiceError(409, "stale_island_day", "Island day changed before the box claim.")
         bit = 1 << (map_id - ISLAND_MAP_FIRST)
+        if int(island["box_taken"]) & bit:
+            raise ServiceError(409, "box_already_opened", "This box has already been opened.")
         island["box_taken"] = int(island["box_taken"]) | bit
         return 200, {"island_id": island_id, "map": map_id, "day": day,
                      "boxes": island["box_taken"]}

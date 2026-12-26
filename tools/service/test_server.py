@@ -880,7 +880,10 @@ class ServiceTest(unittest.TestCase):
             results = list(executor.map(
                 lambda index: self.request("POST", path, body, visitors[index], keys[index]),
                 range(2)))
-        self.assertEqual([status for status, _ in results], [200, 200])
+        self.assertEqual(sorted(status for status, _ in results), [200, 409])
+        receipts = {status: data["result"] for status, data in results}
+        self.assertEqual(receipts[200]["boxes"], 2)
+        self.assertEqual(receipts[409]["error"], "box_already_opened")
         for index in range(2):
             self.assertEqual(self.request("POST", path, body, visitors[index], keys[index]),
                              results[index])
