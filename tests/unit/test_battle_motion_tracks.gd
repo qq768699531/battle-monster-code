@@ -38,6 +38,76 @@ func _clear_content_test_cache() -> void:
 		MonsterAnimation._dash.erase(identity)
 
 
+func test_charm_auto_attack_faces_teammate_from_target_side() -> void:
+	_check_charm_motion(false)
+
+
+func test_charm_auto_skill_dashes_toward_teammate() -> void:
+	_check_charm_motion(true)
+
+
+func _check_charm_motion(skill: bool) -> void:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	for actor: int in [3, 0]:
+		var enemy := Battle.make_ball(catalog, [0, 41, -1, 0, 0, 0, 0, 0, -1, -1], 0)
+		var party := Battle.make_ball(catalog, [0, 41, -1, 0, 0, 0, 0, 0, -1, -1], 1)
+		var battle := Battle.new([enemy, enemy.duplicate(true), {}],
+			[party, party.duplicate(true), {}], func(limit: int) -> int: return limit - 1 if skill else 0)
+		var view: Control = BattleScene.instantiate()
+		view.name = &"CharmBattle"
+		add_child_autofree(view)
+		assert_true(view.start(battle, null, AssetCatalog))
+		battle.actor = actor
+		battle.balls[actor].sp = 10
+		battle.balls[actor].statuses[StatusEffect.Code.CHARM] = {"remaining": 1, "stacks": 1}
+		var choice := battle.auto_action(true)
+		assert_eq(choice.action, "skill" if skill else "attack")
+		assert_eq(choice.target, actor + 1)
+		view._run(choice.action, choice.target)
+		var field: Control = $CharmBattle/Field
+		var monster: MonsterAnimation = field._actors[actor].battle_pose.monster
+		var facing := BattleSide.Code.PLAYER if actor < 3 else BattleSide.Code.ENEMY
+		assert_eq(monster.playback_state().direction, facing, "出手时面向同侧目标")
+		# 绿海龟普攻第一帧 form 1、code 0，按目标槽偏移 160。
+		# Battle_objGetPosition2 取编队槽，不叠加目标受击时的后仰。
+		var base: Vector2 = field.slot_position(actor) - field.slot_position(choice.target)
+		var delta: Vector2 = base + field.actor_shift(actor)
+		assert_eq(delta, Vector2(160 if actor < 3 else -160, 1))
+		if skill:
+			# 绿海龟第二段第 7 帧，冲刺为 16 × (6 + 1)，距目标还剩 48。
+			view._action._apply(22)
+			delta = base + field.actor_shift(actor)
+			assert_eq(delta, Vector2(48 if actor < 3 else -48, 1))
+		view._state_25()
+		var home := BattleSide.Code.ENEMY if actor < 3 else BattleSide.Code.PLAYER
+		assert_eq(monster.playback_state().direction, home, "开始归位即恢复阵营朝向")
+		view.free()
+
+
+func test_charm_all_target_clones_face_each_teammate() -> void:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var enemy := Battle.make_ball(catalog, [35, 41, -1, 0, 0, 0, 0, 0, -1, -1], 0)
+	var party := Battle.make_ball(catalog, [62, 41, -1, 0, 0, 1, 0, 0, -1, -1], 1)
+	var battle := Battle.new([enemy, {}, {}], [party, party.duplicate(true), party.duplicate(true)],
+		func(limit: int) -> int: return limit - 1)
+	var view: Control = BattleScene.instantiate()
+	view.name = &"CharmClones"
+	add_child_autofree(view)
+	assert_true(view.start(battle, null, AssetCatalog))
+	battle.actor = 3
+	battle.balls[3].sp = 10
+	battle.balls[3].statuses[StatusEffect.Code.CHARM] = {"remaining": 3, "stacks": 1}
+	var choice := battle.auto_action(true)
+	assert_eq(choice.action, "skill")
+	view._run(choice.action, choice.target)
+	view._action._timeline.advance(FramePacing.NATIVE_FRAME_SECONDS * 7.0)
+	var effects := $CharmClones/Field/Effects
+	assert_eq(view._action.auxiliary.size(), 2)
+	for index in range(view._action.auxiliary.size()):
+		assert_eq(view._action.auxiliary[index].target, 4 + index)
+		assert_eq(effects.get_child(index).monster.playback_state().direction, BattleSide.Code.ENEMY)
+
+
 func test_content_attack_drives_battle_hits_and_waits_for_clone() -> void:
 	var gameplay: GameplayData = AssetCatalog.load_gameplay_catalog()
 	var content_catalog = AssetCatalog.load_monster_content_catalog()

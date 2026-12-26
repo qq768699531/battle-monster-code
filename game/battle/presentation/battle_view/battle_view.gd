@@ -418,6 +418,8 @@ func _state_25() -> void:
 	for index in range(mini(6, _display_balls.size())):
 		if _display_balls[index].is_empty():
 			continue
+		# Battle_Position_init 调用 Battle_objNextDirect，回位待机已恢复阵营朝向。
+		_display_balls[index].direction = BattleSide.Code.ENEMY if index < 3 else BattleSide.Code.PLAYER
 		# 回位起点包含动作图层相对待机的横向平移，保证可见锚点在换姿态时不跳动。
 		if targets.has(index):
 			from[index] = $Field.actor_idle_return_shift(index, _display_balls[index])

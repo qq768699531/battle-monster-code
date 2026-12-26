@@ -1865,15 +1865,20 @@ func _clone_plan(segments: Array, frame_counts: Dictionary, animation_species: i
 	return plan
 
 
+## Battle_objDIRECT 按目标槽选朝向。全体分身生成时各自转向（如 0062_procCurr:61–64）。
+static func direction_toward_slot(target: int) -> int:
+	return BattleSide.Code.PLAYER if target < 3 else BattleSide.Code.ENEMY
+
+
 ## 第 `index` 帧要画的分身（原生生成时 `Object_objPOS(分身, 本体 x, 本体 y + 1, 0, -1)`：分身盖在
 ## 本体上，之后每帧由 `Battle_Monster_procPosition` 按该分身动作的 form／code 摆到「**自己的**目标
 ## 那一槽 ± a4」（已烤进精灵场景的 `BattleMotion` 轨道，与本体同一份数据），再按 `case 20／21` 逐帧
 ## `x += dash * (n + k)` 冲出去）。
 ## `all` 的分身是原生对**每个**敌人各建一具（`Battle_Monster_0062_procCurr` 按 `BattleData + 20706`
-## 的循环 `Object_objCreate`），每个都挂在自己那个敌人序号上，所以这里按 `clone_targets` 逐个展开。
+## 的循环 `Object_objCreate`），按行动开始时的 context.candidates 展开，中途阵亡不缩短名单。
 ## 全目标分身存在时隐藏本体；`skip_first` 的首目标由本体承担，不能隐藏本体。
-func _clone_steps(plan: Array, index: int, direction: int, actor_index: int,
-		action_target: int, clone_targets: Array) -> Array:
+func _clone_steps(plan: Array, index: int, context: Dictionary) -> Array:
+	var actor_index := int(context.actor)
 	var output: Array = []
 	for clone: Dictionary in plan:
 		var start := int(clone["start"])
@@ -1882,14 +1887,18 @@ func _clone_steps(plan: Array, index: int, direction: int, actor_index: int,
 		var step := index - start
 		if step >= int(clone["frames"]):
 			continue
-		var dash := dash_offset(direction, step, int(clone["dash"]), int(clone["dash_addend"]))
-		var clone_targets_for_clone: Array = [action_target]
+		var clone_targets_for_clone: Array = [context.target]
 		if bool(clone["all"]):
-			clone_targets_for_clone = clone_targets
+			clone_targets_for_clone = context.candidates
 		if bool(clone.get("skip_first", false)):
 			clone_targets_for_clone = clone_targets_for_clone.slice(1)
 		for clone_target: int in clone_targets_for_clone:
+			var facing := int(balls[actor_index].direction)
+			if context.face_target:
+				facing = direction_toward_slot(clone_target)
+			var dash := dash_offset(facing, step, int(clone["dash"]), int(clone["dash_addend"]))
 			output.append({"origin": actor_index, "target": clone_target,
+				"direction": facing,
 				"action": int(clone["action"]), "frame": step,
 				"hide_origin": bool(clone["all"]) and not bool(clone.get("skip_first", false)),
 				"offset": Vector2(dash, 1)})
@@ -2013,10 +2022,6 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 			push_error(plan)
 			return {}
 		clones = plan
-	# 分身的敌人名单在**行动开始时**就固定（原生 `BattleData + 20676` 那张目标表由
-	# `Battle_Attack_init`／`Battle_Skill_init` 建档，中途死人也不会缩短循环次数），
-	# 所以要在结算任何命中之前取，不能边走时间轴边问 `targets()`。
-	var clone_targets: Array = candidates
 
 	var hit_segments := segments
 	if content_hits != null:
@@ -2061,6 +2066,7 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 
 	var steps: Array[Dictionary] = []
 	var context := {"actor": actor_index, "target": target, "candidates": candidates,
+		"face_target": target_flags in [33, 65],
 		"skill": skill, "status_code": status_code, "pool": pool, "healing_pool": healing_pool}
 	if action == "guard":
 		# `Battle_Defence_init` → `Param_dmg2SKILL(自身, 自身, 0x21, 100)`：写槽 33
@@ -2077,8 +2083,7 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 			steps.append(step)
 	else:
 		for index in range(timeline.size()):
-			steps.append(_timeline_step(timeline[index], context, clones, index, ball,
-				clone_targets, defer_resolution))
+			steps.append(_timeline_step(timeline[index], context, clones, index, defer_resolution))
 
 	if defer_resolution:
 		context["action"] = action
@@ -2104,7 +2109,7 @@ func _fill_action_pools(ball: Dictionary, targets: Array, skill: bool, target_fl
 
 
 func _timeline_step(frame: Dictionary, context: Dictionary, clones: Array, index: int,
-		ball: Dictionary, clone_targets: Array, defer_resolution: bool) -> Dictionary:
+		defer_resolution: bool) -> Dictionary:
 	var pending_hits: Array = []
 	var scheduled_targets: Array = []
 	var sounds: Array[int] = []
@@ -2128,14 +2133,14 @@ func _timeline_step(frame: Dictionary, context: Dictionary, clones: Array, index
 				scheduled_targets.append(hit_target)
 	# 命中用段内计数；本体停在末帧时展示侧仍需保持 pose_counter。
 	var step := {"actor": context.actor, "action": int(frame["action"]),
+		"face_target": context.target if context.face_target else -1,
 		"frame": int(frame["frame"]), "looped": bool(frame["looped"]),
 		"counter": int(frame["pose_counter"]), "hits": [],
 		"pending_hits": pending_hits, "scheduled_targets": scheduled_targets,
 		"sounds": sounds}
 	if not defer_resolution:
 		step["hits"] = _resolve_action_hits(context, pending_hits, sounds)
-	var auxiliary := _clone_steps(clones, index, int(ball.direction), int(context.actor),
-		int(context.target), clone_targets)
+	var auxiliary := _clone_steps(clones, index, context)
 	if not auxiliary.is_empty():
 		step["auxiliary"] = auxiliary
 		for clone: Dictionary in auxiliary:

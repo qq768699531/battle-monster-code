@@ -642,9 +642,13 @@ func present(balls: Array, poses: Array[Dictionary],
 			int(aux.action)]
 		var fresh: bool = pooled.get_meta(CLONE_KEY, "") != key
 		pooled.set_meta(CLONE_KEY, key)
-		pooled.present(balls[acting_actor], int(aux.action), 1.0, true, fresh)
+		var source: Dictionary = balls[int(aux.origin)]
+		if aux.has("direction") and aux.direction != source.direction:
+			source = source.duplicate()
+			source.direction = aux.direction
+		pooled.present(source, int(aux.action), 1.0, true, fresh)
 		pooled.set_shadow_visible(aux.get("beams", {}).is_empty())
-		_present_beams(pooled, aux, balls[int(aux.origin)], pooled.position)
+		_present_beams(pooled, aux, source, pooled.position)
 	_show_popups(popups, balls)
 	_show_capture_effect(effect, balls)
 	_show_action_effects(flashes, balls)

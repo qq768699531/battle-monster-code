@@ -316,7 +316,7 @@ func _apply_step(step: Dictionary) -> void:
 		"looped": bool(step.get("looped", action == AniAction.Clip.IDLE)),
 		"body_hidden": bool(step.get("body_hidden", false)),
 		"beams": _draw_at(actor, action),
-		"motion": _motion_at(actor, action, counter)}
+		"motion": _motion_at(actor, action, counter, int(step.get("face_target", -1)))}
 	if step.has("statuses"):
 		_display[actor].statuses = step["statuses"].duplicate(true)
 	auxiliary.assign(step.get("auxiliary", []).duplicate(true))
@@ -432,7 +432,7 @@ func _refresh_recoil() -> void:
 ## （`x += dash * (n + k)`），而片段会被 `procNext` 重播（绿海龟技能第二段 4 帧 × 4 遍），
 ## n 跨遍增长、`frame_index` 每遍回卷；逐帧烤会在每遍回卷时把位移弹回起点（来回滚动）。
 ## 没轨道就是「这一手不动」（例如墓碑只播待机），并报一次错。
-func _motion_at(index: int, action: int, counter: int) -> Vector4:
+func _motion_at(index: int, action: int, counter: int, face_target := -1) -> Vector4:
 	var ball := _ball_at(index)
 	if ball.is_empty():
 		return Vector4.ZERO
@@ -442,13 +442,17 @@ func _motion_at(index: int, action: int, counter: int) -> Vector4:
 		_warn_missing_motion(identity, action)
 		return Vector4.ZERO
 	var value: Vector4 = frames[counter % (frames as Array).size()]
+	# Battle_Monster_procPosition:39–46 在 form 1 按目标槽转向，先于 procCurr 冲刺。
+	# 目标已在状态递减前选定，不能再根据魅惑是否仍在判断。
+	if int(value.z) == 1 and face_target >= 0:
+		_display[index].direction = BattleModel.direction_toward_slot(face_target)
 	var dash := 0.0
 	var pair: Vector2i = MonsterAnimation.battle_dash(identity).get(action, Vector2i.ZERO)
 	if pair.x != 0:
 		dash = float(pair.x * (counter + pair.y))
 	# 轨道里的 `w` 是作者写的追加位移（幅值，两边共用），与冲刺一样按方向取符号。
 	var sign := 1.0
-	if int(ball.direction) == BattleSide.Code.PLAYER:
+	if int(_display[index].direction) == BattleSide.Code.PLAYER:
 		sign = -1.0
 	return Vector4(value.x, value.y, value.z, (dash + value.w) * sign)
 
