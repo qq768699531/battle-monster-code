@@ -1440,6 +1440,13 @@ func _delay(ball: Dictionary) -> void:
 		ball["ai_target_group"] = int(ball["ai_target_group"]) - 1
 
 
+## Battle_objNextPosition 在阵亡回位时清空主动状态槽。每次阵亡都清，不受复活次数限制。
+func clear_defeated_statuses() -> void:
+	for ball: Dictionary in balls:
+		if not ball.is_empty() and int(MemberState.value(ball, "hp")) == 0:
+			ball.statuses.clear()
+
+
 ## 回位第 10 帧按敌方、我方槽位顺序检查一次性复活，返回所有实际复活的对象。
 func revive_by_passive() -> Array[int]:
 	var revived: Array[int] = []
@@ -1894,16 +1901,6 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 	var candidates: Array[int] = []
 	if action != "guard":
 		candidates = action_targets(action)
-	# 原生 `Battle_Delay_init` → `Battle_Delay_Proc`：出手前先 tick 主动状态槽。
-	# 技能（行动类型 2）只 tick 14–17，普攻（1）只 tick 12／13，其余槽两种都 tick；
-	# 27–29 与 33 不在这条函数里 tick；抢先行动绕过整次延迟，包括状态递减。
-	if int(ball["priority"]) == 0:
-		var action_type := 1
-		if action == "skill":
-			action_type = 2
-		elif action == "guard":
-			action_type = 3
-		_tick_statuses(actor_index, action_type)
 	var skill := action == "skill"
 	if skill and not skill_available(ball):
 		if ball.statuses.has(StatusEffect.Code.SEAL):
@@ -1969,6 +1966,15 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 	if action != "guard":
 		_fill_action_pools(ball, attack_targets, skill, target_flags, status_code, status_only,
 			pool, healing_pool)
+	# Battle_Target_Next 通过 BattleCanvas_SetNext 同步执行攻击／技能初始化，
+	# 再调用 Battle_Delay_init。先用当前状态计算本次伤害或治疗，成功出手才消耗回合。
+	if int(ball["priority"]) == 0:
+		var action_type := 1
+		if skill:
+			action_type = 2
+		elif action == "guard":
+			action_type = 3
+		_tick_statuses(actor_index, action_type)
 	_delay(ball)
 	if skill:
 		MemberState.set_value(ball, "sp", int(MemberState.value(ball, "sp")) - 1)
@@ -2152,5 +2158,6 @@ func _finish_action(actor_index: int, action: String, choose_next := true) -> vo
 		label = "技能"
 	log.append("%d %s" % [int(balls[actor_index]["species"]), label])
 	turns += 1
+	clear_defeated_statuses()
 	if choose_next:
 		select_actor()

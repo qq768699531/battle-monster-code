@@ -386,18 +386,12 @@ func _action_finished() -> void:
 	if phase == "action" and not _closed and process_mode != Node.PROCESS_MODE_DISABLED:
 		_content_monster = null
 		_applied_steps = -1
-		if _action_kind in ["attack", "skill", "guard"]:
-			battle.finish_deferred_action()
-			_selection_pending = true
 		_state_25()
 
 
 ## 原生状态 25 POSITION 的入场：`BattleCanvas_SetNext(BATTLE_STATE_POSITION)` →
 ## `Battle_Position_init` → `Battle_objNextPosition`。
-## 入场**不写回槽位**：活着的战斗对象走 `Object_objPOS(obj, obj->x, 0x18 + obj->y, 0, 0)`——
-## 保留 x，只把 `Battle_Monster_procPosition` 留下的临时绘制偏移（`a4`=0x14／`a5`=0x18）抹掉；
-## 写回槽位的那一支（`Battle_objGetPosition2(槽, 0)` ＋ `Object_objPOS(槽x, 槽y, …)` ＋
-## `Object_objANI(obj, 19)`）是按 `extended_state` 里的帧描述符判定的另一支。
+## 活着的战斗对象保留 x；HP 为零的对象回到槽位，清除主动状态并切换墓碑动作。
 ## 原版回槽是 `Battle_Position_mRun` 每帧 `x = (槽 + 当前x) / 2`、`y = (槽y + 当前y) / 2`
 ## （整数除法向 0 截断）的**半程收敛**，`run_counter > 10` 才切下一位——所以是逐帧滑回去的动画，
 ## 不是瞬移。动作切换由 `Battle_Monster_procNext`（14／15 播完 → `Object_objANI(obj, 0)`）
@@ -406,6 +400,13 @@ func _action_finished() -> void:
 ## 只保留站位会丢掉 ANI 图层内部的整体平移，造成身体与阴影瞬间横跳。
 ## 工程回槽曲线由 `battle_action.tscn` 的半程关键帧定义。
 func _state_25() -> void:
+	if phase == "action" and _action_kind in ["attack", "skill", "guard"]:
+		battle.finish_deferred_action()
+		_selection_pending = true
+	else:
+		# 毒发等路径直接进入回位，没有攻击或技能的行动收尾。
+		battle.clear_defeated_statuses()
+	_display_balls = battle.presentation_balls()
 	var from := {}
 	var targets: Dictionary = $Field.scene_motion_targets(_display_balls)
 	for index in range(mini(6, _display_balls.size())):

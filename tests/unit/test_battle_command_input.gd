@@ -603,6 +603,28 @@ func _assert_notices_above_hud(hud: Control, expected_count := 3) -> void:
 	assert_eq(visible_count, expected_count)
 
 
+func test_return_clears_fallen_statuses_before_revival_event() -> void:
+	var model := Battle.new([_ball(0), _ball(13), _ball(49)],
+		[_ball(49), _ball(62), _ball(86)], func(limit: int) -> int: return limit - 1)
+	var page: Control = BattleScene.instantiate()
+	add_child_autofree(page)
+	model.actor = 3
+	for slot in [0, 3, 4]:
+		model.balls[slot].statuses[StatusEffect.Code.SEAL] = {"remaining": 3, "stacks": 1}
+	model.balls[0].hp = 0
+	model.balls[3].hp = 1
+	model.balls[3].statuses[StatusEffect.Code.POISON_HIGH] = {"remaining": 3, "stacks": 1, "value": 100}
+	model.balls[3].passives[Battle.REVIVE_PASSIVE] = 50
+	assert_true(page.start(model, null, AssetCatalog))
+	assert_eq(page.phase, "poison")
+	page._poison_player.advance(0.8)
+	assert_eq([page.phase, model.balls[3].hp, model.balls[0].statuses, model.balls[3].statuses],
+		["position", 0, {}, {}], "敌我阵亡时应在复活事件之前清空状态")
+	assert_eq([page._display_balls[0].statuses, page._display_balls[3].statuses,
+		page._display_balls[4].statuses.keys()], [{}, {}, [StatusEffect.Code.SEAL]],
+		"回位画面只保留存活队员的状态")
+
+
 func test_passive_return_revival_uses_scene_event_and_reports_each_side_once() -> void:
 	var old_stack: Node = MessageStack.active
 	var notices := NoticeCapture.new()

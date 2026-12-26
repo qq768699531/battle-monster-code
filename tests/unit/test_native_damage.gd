@@ -518,3 +518,86 @@ func test_native_unwritten_counter() -> void:
 		var battle := _setup()
 		battle.balls[3].passives[3 if action == "attack" else 7] = 12
 		assert_eq(_hit(battle, action).damage, 100)
+
+
+## 使用物种的实际技能码和目标阵营，固定同级、同属性、100 攻击、0 防御、无暴击。
+func test_buff_before_delay() -> void:
+	var damage := []
+	for sample in [[32, 12], [40, 13], [89, 14], [97, 15], [101, 16], [108, 17]]:
+		var battle := _setup()
+		battle.actor = 4
+		battle.balls[4].species = sample[0]
+		var buff := {"percent": 100, "all": false, "behind": false, "skill_code": sample[1]}
+		assert_true(battle.act("skill", 3, {}, {}, true, [buff]).ok)
+		battle.resolve_content_hit(buff, 3, [])
+		battle.finish_deferred_action()
+		assert_true(battle.balls[3].statuses.has(sample[1]))
+		battle.actor = 3
+		var action := "attack" if int(sample[1]) < 14 else "skill"
+		damage.append(_hit(battle, action).damage)
+		assert_false(battle.balls[3].statuses.has(sample[1]))
+	assert_eq(damage, [200, 200, 200, 250, 300, 350], "受益者先按增益计算伤害，再消耗一次增益")
+
+
+func test_debuff_before_delay() -> void:
+	var damage := []
+	for sample in [[24, 21], [28, 22], [35, 23], [73, 30], [77, 31], [84, 32]]:
+		var battle := _setup()
+		battle.actor = 0
+		battle.balls[0].species = sample[0]
+		var debuff := {"percent": 100, "all": false, "behind": false, "skill_code": sample[1]}
+		assert_true(battle.act("skill", 3, {}, {}, true, [debuff]).ok)
+		battle.resolve_content_hit(debuff, 3, [])
+		battle.finish_deferred_action()
+		assert_eq(battle.balls[3].statuses[sample[1]].remaining, -3)
+		var pair := []
+		for turn in 2:
+			battle.actor = 3
+			pair.append(_hit(battle).damage)
+			battle.finish_deferred_action()
+		damage.append(pair)
+	assert_eq(damage, [[50, 70], [40, 60], [20, 40], [130, 130], [130, 130], [130, 130]],
+		"同属性施加的 -3 和 -2 档应各影响一次攻击")
+
+
+func test_rejected_skill_does_not_advance_status() -> void:
+	var observations := []
+	for reason in ["seal", "sp", "wait", "target"]:
+		var battle := _setup()
+		var caster: Dictionary = battle.balls[3]
+		caster.statuses[14] = {"remaining": 1, "stacks": 1}
+		if reason == "seal":
+			caster.statuses[7] = {"remaining": 1, "stacks": 1}
+		if reason == "sp":
+			caster.sp = 0
+		if reason == "wait":
+			caster.ai_target_group = 1
+		var before: Dictionary = caster.statuses.duplicate(true)
+		var sp := int(caster.sp)
+		var hit := {"percent": 100, "all": false, "behind": false, "skill_code": 0}
+		var result := battle.act("skill", 4 if reason == "target" else 0, {}, {}, true, [hit])
+		observations.append([result.ok, caster.statuses == before, sp == caster.sp])
+	var rejected := [false, true, true]
+	assert_eq(observations, [rejected, rejected, rejected, rejected], "施放失败不能消耗状态或 SP")
+
+
+func test_return_clears_statuses_before_revival() -> void:
+	var battle := _setup()
+	var victim: Dictionary = battle.balls[0]
+	victim.hp = 50
+	victim.passives[58] = 50
+	for code in [7, 14, 24, 27, 30]:
+		victim.statuses[code] = {"remaining": 1, "stacks": 1, "value": 100}
+	battle.balls[1].statuses[7] = {"remaining": 1, "stacks": 1}
+	_hit(battle)
+	battle.finish_deferred_action()
+	assert_eq(battle.revive_by_passive(), [0])
+	assert_eq([victim.hp, victim.statuses.keys(), battle.balls[1].statuses.keys()],
+		[250, [], [7]], "回位只清掉阵亡者身上的主动状态，复活不继承封印、变身、中毒等")
+	battle.actor = 3
+	victim.hp = 50
+	victim.statuses[7] = {"remaining": 1, "stacks": 1}
+	_hit(battle)
+	battle.finish_deferred_action()
+	assert_eq(battle.revive_by_passive(), [])
+	assert_eq(victim.statuses, {}, "第二次阵亡也要清理，复活次数只限制复活本身")
