@@ -803,12 +803,34 @@ func _handle_existing_challenge(action: Dictionary, progress: Dictionary) -> boo
 	return false
 
 
+## 登录请求和业务请求都可能认证失败。只通知对应的发起方释放资源，不重发请求。
+func _notify_auth_failure(operation: String, reported := true) -> bool:
+	if operation != "save-id" and operation != _pending_service_action.get("action"):
+		return false
+	var on_failure: Callable = _pending_service_action.get("on_auth_failure", Callable())
+	if not on_failure.is_valid():
+		return false
+	_apply_service_result(on_failure.call(reported))
+	return true
+
+
+func _apply_service_result(result: Dictionary) -> void:
+	if result.is_empty():
+		return
+	_pending_service_action.clear()
+	if result.return_to_title:
+		_return_to_title()
+	if not result.warning.is_empty():
+		_runtime.set_warning(1, result.warning)
+
+
 ## 使用所选存档的 ID 连接；切换 ID 或服务时不能复用旧令牌。
 func _begin_service_auth() -> void:
 	var slot := int(_pending_service_action.get("slot", -1))
 	var id_result := _ensure_save_network_id(slot)
 	if not id_result.ok:
 		push_error(id_result.error)
+		_notify_auth_failure("save-id")
 		return
 	_service_island_id = id_result.id
 	if slot == _service_slot and _authenticated_id == _service_island_id and \
@@ -888,8 +910,8 @@ func _send_service_action() -> void:
 			MarketSession.query(_pending_service_action, _service_client)
 		"market-create", "market-buy", "market-cancel", "market-collect":
 			_market.send(_service_island_id, _service_client, _runtime)
-		"island-box-transaction":
-			_box.send(_transaction_slot(_box.slot), _service_island_id, _service_client)
+		IslandBoxSession.ACTION:
+			_apply_service_result(_box.send(_transaction_slot(slot), _service_island_id, _service_client))
 		"island-random":
 			_service_client.request_json("island-random-list", HTTPClient.METHOD_GET,
 				"/islands")
@@ -951,6 +973,7 @@ func _on_service_response(operation: String, status: int, payload: Variant) -> v
 		return
 	if status == 401:
 		push_error("服务操作 %s 认证失败（HTTP 401）。" % operation)
+		_notify_auth_failure(operation)
 		return
 	if operation == "battle-team-register":
 		if _pending_service_action.get("action") != "battle-records":
@@ -983,13 +1006,8 @@ func _on_service_response(operation: String, status: int, payload: Variant) -> v
 				_pending_service_action = {"action": "battle-records", "slot": _exchange.slot}
 				BattleExchange.request_records(_service_client)
 		return
-	if operation == "island-box-transaction":
-		var warning: Variant = _box.receive(status, payload, event_scripts, _settlement_confirmed)
-		if warning != null:
-			_pending_service_action.clear()
-			if not warning.is_empty():
-				_return_to_title()
-				_runtime.set_warning(1, warning)
+	if operation == IslandBoxSession.ACTION:
+		_apply_service_result(_box.receive(status, payload, event_scripts, _settlement_confirmed))
 		return
 	if operation == "market-service-health":
 		if _market.check_health(status, payload):
@@ -1005,14 +1023,14 @@ func _on_service_response(operation: String, status: int, payload: Variant) -> v
 			if not payload.get("user") is Dictionary or \
 					payload.user.get("island_id") != _service_island_id:
 				push_error("服务器账户编号与存档不一致；联网操作未执行。")
+				_notify_auth_failure(operation)
 				return
 			_service_client.token = payload.token
 			_authenticated_id = _service_island_id
 			_authenticated_service = _service_client.base_url
 			_send_service_action()
 			return
-		if _box.live:
-			push_error("宝箱事务账户认证失败，未创建新账户。")
+		if _notify_auth_failure(operation, false):
 			return
 		if _exchange.busy():
 			push_error("对局原账户登录失败，未创建新账户。")
@@ -1740,16 +1758,13 @@ func _field_audio_stop_requested() -> void:
 	_audio.stop_all(self, false)
 
 
-## 岛上宝箱只在开箱时请求；服务身份来自进岛回包，不额外探测或轮询。
 func _on_island_box_requested(map_id: int, tile: Vector2i, interior: bool) -> void:
-	if not _box.begin(_field, map_id, tile, interior, _current_island_id, _current_island_day,
-			_current_island_service_id, _current_island_username):
-		return
-	_pending_service_action = {"action": "island-box-transaction", "slot": _box.slot}
-	if not _service_configuration_error.is_empty():
-		push_error(_service_configuration_error)
-		return
-	_begin_service_auth()
+	var action := _box.begin(_field, map_id, tile, interior, _current_island_id,
+		_current_island_day, _current_island_service_id, _current_island_username,
+		_service_configuration_error)
+	if not action.is_empty():
+		_pending_service_action = action
+		_begin_service_auth()
 
 
 func _capture_title() -> void:

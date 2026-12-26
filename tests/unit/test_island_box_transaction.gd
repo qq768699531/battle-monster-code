@@ -35,7 +35,8 @@ func test_deferred_box_grants_through_story_only_after_receipt() -> void:
 	story.notice_sink = Callable(story, "_emit")
 	var item: Dictionary = {"id": 1003, "count": 5}
 	var preview: Dictionary = story.apply_box_drop(97, item)
-	var rewarded: Dictionary = story.progress.duplicate(true)
+	base.openedBoxes = [97, 98]
+	var rewarded: Dictionary = Story.with_saved_location(story.progress, base, true)
 	story.dispose()
 	var details: Dictionary = {"id": "a".repeat(32), "service_id": "b".repeat(32), "username": "player",
 		"island_id": "01123456789", "map": 97, "day": 10,

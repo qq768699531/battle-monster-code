@@ -47,15 +47,16 @@ static func settle(progress: Dictionary, status: int, receipt: Dictionary,
 		current.erase(Transaction.KEY)
 		var story: Story = Story.new(resources, current, StoryBattle)
 		story.notice_sink = Callable(story, "_emit")
-		var granted: Dictionary = story.apply_box_drop(pending.map, pending.item)
-		if not granted.get("ok", false) or granted.get("added") != pending.added or \
-				story.progress != pending.reward_progress:
+		# 回执已确认开箱。存档只结算物品，访问岛的箱子由野外现场开启。
+		var added := story._add_inventory_item(pending.item.id, pending.item.count)
+		# 与野外预演使用同一套本土快照规则，再核对背包和其余奖励。
+		next = Story.with_saved_location(story.progress, progress, true)
+		if added != pending.added or next != pending.reward_progress:
 			story.dispose()
 			return TransactionSettlement.technical_error("宝箱奖励与预检结果不一致。")
 		for effect: Dictionary in story.take_effects():
 			if effect.kind in ["item-obtained", "monster-obtained", "quest-progress"]:
 				gain_effects.append(effect)
-		next = story.progress.duplicate(true)
 		story.dispose()
 	elif status == 200 and pending.added:
 		gain_effects.append({"itemId": pending.item.id, "count": pending.item.count})
