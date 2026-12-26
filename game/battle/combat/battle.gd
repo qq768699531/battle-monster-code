@@ -136,9 +136,7 @@ const REVIVE_ITEM_GROUP := ItemKind.Kind.CASH_ITEM
 const REVIVE_ITEM_INDEX := 23
 
 ## 原版用物种号偏移表示觉醒；本工程保留完整物种号，觉醒由 feel_state 单独表示。
-## 被动 57（`extended_state + 525`）：`Battle_Poison_init` 的 `0x385d6` 读 `ext[525]`，
-## `v3 > 0` 时先 `Ball_stdHP(球, 0, v3)`（`Ball_stdHP`：`hp += 0 + 上限 × v3 / 100`，夹到 `[0, 上限]`），
-## 之后才 `Param_dmgPOISON(球)` 结算毒伤——所以是毒回合先回血再掉血。
+## 神之祝福（`extended_state + 525`），在状态 12 的回合开始阶段发动，见 settle_poison。
 const POISON_HEAL_PASSIVE := 57
 const REVIVE_PASSIVE := 58
 ## 被动 59（`extended_state + 527`）：`Battle_Ready_Set` 开场逐只掷
@@ -1345,34 +1343,22 @@ func _charm_target(actor_index: int, target: int) -> int:
 	return next
 
 
-## 状态 12 只在中毒时被选中（`Battle_Poison_init` 的入口是毒回合），所以被动 57 的回血也只随
-## 毒槽发生：没有任何毒槽时不回血。
-static func _has_poison(statuses: Dictionary) -> bool:
-	for code: int in StatusEffect.POISON_CODES:
-		if statuses.has(code):
-			return true
-	return false
-
-
-## 原生状态 12 POISON 的结算：`Battle_Poison_init` → `Param_dmgPOISON`。
+## `Battle_Character_mRun` 选定行动者后都会进入状态 12，不要求中毒。
+## `Battle_Poison_init` 先检查被动 57，值为正就按最大 HP 的该百分比回血并提示发动，
+## 满血也提示。施毒当帧直接调 `Param_dmgPOISON`，传 false 跳过回合开始的被动。
 ## 三段毒槽（27／28／29）各按「强度 × 等级百分比 × 层数 / 100」求和，三段的和一次
 ## `Param_dmgNUMBER(obj, -和, 0)` 出红字并扣 HP；槽的 id 每回合递减（3 → 2 → 1 → 清槽，
 ## 负数 −3 → −2 → 清），所以中毒伤害逐回合减弱。
-## 被动 57 只在中毒回合（状态 12 的 init）生效：先按上限的 `值%` 回血再结算；施毒当帧
-## （`Param_dmg2SKILL` 的毒分支直接调 `Param_dmgPOISON`）不经过状态 12，`poison_state_init`
-## 那时传 `false`。
-## 返回伤害、死亡状态及毒回合回血被动是否发动。
 func settle_poison(index: int, poison_state_init := true) -> Dictionary:
 	var ball: Dictionary = balls[index]
 	if ball.is_empty():
 		return {"damage": 0}
 	var statuses: Dictionary = ball.statuses
 	var previous := int(MemberState.value(ball, "hp"))
-	var passive_healed: bool = false
-	if poison_state_init and _has_poison(statuses):
-		passive_healed = int(ball.passives[POISON_HEAL_PASSIVE]) > 0
-		MemberState.set_value(ball, "hp", ItemEffect.restored(int(ball.max_hp), previous, 0,
-			int(ball.passives[POISON_HEAL_PASSIVE])))
+	var heal_percent := int(ball.passives[POISON_HEAL_PASSIVE])
+	var passive_healed := poison_state_init and previous > 0 and heal_percent > 0
+	if passive_healed:
+		MemberState.set_value(ball, "hp", ItemEffect.restored(int(ball.max_hp), previous, 0, heal_percent))
 		previous = int(MemberState.value(ball, "hp"))
 	var total := 0
 	for slot in StatusEffect.POISON_CODES.size():

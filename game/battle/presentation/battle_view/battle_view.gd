@@ -330,7 +330,7 @@ func start(model: RefCounted, resources: RefCounted = null, assets: Node = null,
 			return false
 	_display_balls = battle.presentation_balls()
 	_announce_opening_passive()
-	_next()
+	_begin_turn()
 	return not _closed
 
 
@@ -447,14 +447,18 @@ func _finish_return() -> void:
 	if _selection_pending:
 		_selection_pending = false
 		battle.select_actor()
-	if _begin_poison():
-		return
-	_next()
+	_begin_turn()
 
 
-## 原生顺序是 POSITION → CHARACTER → **POISON** → MENU：`Battle_Poison_init` 先在切进
-## MENU 之前结算 `Param_dmgPOISON`（三段毒槽），`Battle_Poison_mRun` 再空跑 16 帧
-## （0.8 秒）才 `SetNext(MENU)`。所以中毒的怪轮到它行动时先掉血、再出指令窗口。
+## 开场 READY 和回位 POSITION 都经 BASIC → CHARACTER → POISON。
+## 切换 AUTO、取消选目标等仅重开本回合菜单的路径直接走 _next，避免重复回血。
+func _begin_turn() -> void:
+	if not _begin_poison():
+		_next()
+
+
+## `Battle_Poison_init` 先通过 `Param_atkPASSIVE` 提示神之祝福。只有产生毒伤时
+## 才播放受击并等待 `Battle_Poison_mRun` 的 16 帧，单独回血直接进入 MENU。
 func _begin_poison() -> bool:
 	if battle == null or battle.result != null or battle.actor < 0:
 		return false
@@ -728,7 +732,7 @@ func _wheel_intro_finished() -> void:
 	_auto_choice = battle.auto_action(battle.get_manual())
 	if _auto_choice.is_empty():
 		battle.select_actor()
-		_next()
+		_begin_turn()
 		return
 	var action := String(_auto_choice.action)
 	_pending_command = action
@@ -754,7 +758,7 @@ func _choose(action: String) -> void:
 	if candidates.is_empty():
 		battle.skip_missing_target()
 		battle.select_actor()
-		_next()
+		_begin_turn()
 		return
 	if action == "guard" or (action == "skill" and \
 			(BattleActionProfile.skill_target_flags(int(ball.species), Battle.is_awakened(ball)) & 0x60) == 0x40):

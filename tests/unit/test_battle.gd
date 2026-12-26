@@ -2226,6 +2226,18 @@ func test_guard_holds_the_defence_state_and_reveals_its_slot_at_once() -> void:
 	deferred.finish_deferred_action()
 
 
+func test_divine_blessing_heals_each_turn_without_poison() -> void:
+	var battle := Battle.new(_battle_enemies(), _battle_party())
+	var holder: Dictionary = battle.balls[3]
+	holder.max_hp = 200
+	holder.hp = 85
+	holder.passives[Battle.POISON_HEAL_PASSIVE] = 5
+	for expected_hp in [95, 105]:
+		var result := battle.settle_poison(3)
+		assert_eq([holder.hp, result.passive_healed, result.damage], [expected_hp, true, 0],
+			"神之祝福在未中毒的每个自身回合也应恢复最大 HP 的 5%")
+
+
 ## Param_dmgPOISON:18–124，三个槽各自截断、消耗，最后合计扣血。
 func test_native_poison_tiers() -> void:
 	for sample in [[27, 50, 30, 10], [28, 60, 40, 20], [29, 70, 40, 20]]:

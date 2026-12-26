@@ -496,6 +496,31 @@ func test_auto_notice_and_result_follow_purchased_entitlement() -> void:
 	MessageStack.active = old_stack
 
 
+func test_divine_blessing_heals_and_announces_once_before_first_command() -> void:
+	var holder := Battle.make_ball(AssetCatalog.load_gameplay_catalog(),
+		[49, 50, -1, 0, 0, 0, 149, 1, -1, -1], 0)
+	holder.max_hp = 200
+	holder.hp = 85
+	var model := Battle.new([_ball(0), _ball(13), _ball(49)],
+		[holder, _ball(62), _ball(86)], func(limit: int) -> int: return limit - 1)
+	model.actor = 3
+	var page: Control = BattleScene.instantiate()
+	add_child_autofree(page)
+	var old_stack: Node = MessageStack.active
+	var notices := NoticeCapture.new()
+	add_child_autofree(notices)
+	MessageStack.active = notices
+	assert_true(page.start(model, null, AssetCatalog))
+	var skill: String = AssetCatalog.text_message("common/item_skill.dat", "item_skill.group.149.name")
+	var activated: String = AssetCatalog.text_message(Msg.SOURCE, Msg.Id.PASSIVE_ACTIVATED)
+	assert_eq([model.balls[3].hp, page.phase, notices.messages],
+		[95, "command", ["#PFF0#C0[%s] %s" % [skill, activated]]],
+		"首个行动者未中毒也要回血并提示一次，直接进入指令菜单")
+	page.press("Book")
+	assert_eq(model.balls[3].hp, 95, "同一回合切换 AUTO 重开菜单不重复回血")
+	MessageStack.active = old_stack
+
+
 func test_opening_passive_notice_uses_first_matching_slot_and_owner_color() -> void:
 	var old_stack: Node = MessageStack.active
 	var notices := NoticeCapture.new()
