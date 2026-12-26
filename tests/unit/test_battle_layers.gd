@@ -272,6 +272,12 @@ func test_skill_description_frame_uses_pixel_border_and_keeps_layout() -> void:
 	var rule: ColorRect = skill.find_child("Rule", false, false)
 	assert_eq(rule.position, Vector2(1, 18))
 	assert_eq(rule.size, Vector2(154, 1))
+	var arrow: Control = skill.find_child("Arrow", false, false)
+	var description: Control = skill.find_child("Description", false, false)
+	assert_eq(arrow.position.x, 4.0)
+	assert_eq(description.position.x, arrow.position.x + arrow.size.x + 2.0)
+	assert_eq(description.get("horizontal_alignment"), HORIZONTAL_ALIGNMENT_LEFT)
+	assert_eq(description.position.x + description.size.x, skill.size.x - 3.0)
 	assert_lt(border.get_index(), rule.get_index(), "像素外框在标题与分隔线下方绘制")
 
 

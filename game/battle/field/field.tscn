@@ -533,9 +533,9 @@ texture = SubResource("SkillHeading")
 
 [node name="Arrow" type="TextureRect" parent="Hud/Skill" unique_id=388800480]
 layout_mode = 0
-offset_left = 32.0
+offset_left = 4.0
 offset_top = 24.0
-offset_right = 38.0
+offset_right = 10.0
 offset_bottom = 31.0
 mouse_filter = 2
 texture = SubResource("Arrow")
@@ -552,7 +552,7 @@ color = Color(1, 1, 0.666667, 1)
 [node name="Description" parent="Hud/Skill" unique_id=942918446 instance=ExtResource("label")]
 clip_contents = true
 layout_mode = 0
-offset_left = 41.0
+offset_left = 12.0
 offset_top = 22.0
 offset_right = 153.0
 offset_bottom = 32.0
