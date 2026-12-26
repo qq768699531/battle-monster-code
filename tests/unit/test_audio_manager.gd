@@ -79,15 +79,17 @@ func test_exclusive_effect_respects_sound_mode() -> void:
 	audio.stop_all(owner)
 
 
-func test_music_only_stops_regular_effects_but_keeps_previews() -> void:
-	var audio: Node = get_tree().root.get_node("AudioManager")
-	var owner := _activate_audio_owner(audio)
-	assert_true(audio.play_effect(owner, 123, true))
-	assert_true(audio.play_effect(owner, 124))
-	audio.apply_settings(owner, {"volume": 2, "sound_mode": Audio.SoundMode.MUSIC_ONLY})
-	assert_true(audio.is_effect_playing(123), "预览音效继续播放")
-	assert_false(audio.is_effect_playing(124), "普通音效停止")
-	audio.stop_all(owner)
+func test_music_only_filters_new_effect_requests_without_cutting_playing_sounds() -> void:
+	var owner := _activate_audio_owner(AudioManager)
+	AudioManager.play_data(owner, 123)
+	AudioManager.play_effect(owner, 124)
+	AudioManager.apply_settings(owner, {"volume": 2, "sound_mode": Audio.SoundMode.MUSIC_ONLY})
+	assert_eq([AudioManager.is_effect_playing(123), AudioManager.is_effect_playing(124)],
+		[true, true], "改变声音模式不截断已经播放的两种短音效")
+	AudioManager.apply_settings(owner, {"volume": 0, "sound_mode": Audio.SoundMode.MUSIC_ONLY})
+	assert_eq([AudioManager.is_effect_playing(123), AudioManager.is_effect_playing(124)],
+		[false, false], "音量归零时同时停止")
+	AudioManager.stop_all(owner)
 
 
 func test_exclusive_effect_resumes_music_and_honors_new_requests() -> void:

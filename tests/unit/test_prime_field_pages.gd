@@ -151,6 +151,30 @@ func test_title_music_follows_transitions_not_rendering() -> void:
 	assert_eq(audio.requests, [101, 101], "野外共享页面关闭时不能覆盖地图音乐")
 
 
+func test_logo_and_volume_use_play_data_in_music_only_mode() -> void:
+	var entry := _entry()
+	entry._title.logo_sound_requested.connect(entry._on_logo_sound_requested)
+	AudioManager.activate(entry)
+	var settings := Entry.PrimeSettingsStore.DEFAULTS.duplicate(true)
+	settings.sound_mode = AudioManager.SoundMode.MUSIC_ONLY
+	settings.volume = 0
+	AudioManager.apply_settings(entry, settings)
+	entry._title.logo_sound_requested.emit(152)
+	assert_false(AudioManager.is_effect_playing(152), "音量为零时 Logo 也静音")
+
+	settings.volume = 1
+	entry.apply_setting_change(settings, "volume", 0)
+	entry._title.logo_sound_requested.emit(152)
+	assert_eq([AudioManager.is_effect_playing(123), AudioManager.is_effect_playing(152)],
+		[true, true], "仅背景音乐模式下调音量与 Logo 都走 PlayDATA")
+
+	AudioManager.stop_all(entry, false)
+	AudioManager.play_effect(entry, 123)
+	AudioManager.play_effect(entry, 152)
+	assert_eq([AudioManager.is_effect_playing(123), AudioManager.is_effect_playing(152)],
+		[false, false], "相同编号通过 PlayEFFECT 请求仍受声音模式限制")
+
+
 func test_title_music_obeys_effects_only_on_change_and_return() -> void:
 	var entry := _entry()
 	entry._field = null

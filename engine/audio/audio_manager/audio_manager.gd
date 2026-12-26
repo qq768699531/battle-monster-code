@@ -25,7 +25,7 @@ var _owner_id := 0
 var _volume := -1
 var _sound_mode := SoundMode.UNSET
 var _exclusive_id := -1
-var _effects: Dictionary = {}
+var _effects: Dictionary[int, int] = {} # 声部 ID → 资源号
 var _loaded_ids: Dictionary = {}
 
 
@@ -59,23 +59,9 @@ func apply_settings(owner: Node, settings: Dictionary) -> bool:
 		_sfx.stop()
 		_effects.clear()
 		_stop_exclusive()
-	else:
-		_discard_finished_effects()
-		if mode == SoundMode.MUSIC_ONLY:
-			_stop_exclusive()
-			_stop_non_preview_effects()
+	elif mode == SoundMode.MUSIC_ONLY:
+		_stop_exclusive()
 	return _sync_music()
-
-
-func _stop_non_preview_effects() -> void:
-	if not _sfx.playing:
-		return
-	var playback: AudioStreamPlaybackPolyphonic = _sfx.get_stream_playback()
-	for voice: int in _effects.keys():
-		if _effects[voice].preview:
-			continue
-		playback.stop_stream(voice)
-		_effects.erase(voice)
 
 
 func play_music(owner: Node, resource_id: int) -> bool:
@@ -88,10 +74,24 @@ func play_music(owner: Node, resource_id: int) -> bool:
 	return _sync_music()
 
 
-func play_effect(owner: Node, resource_id: int, preview: bool = false) -> bool:
+## EFC_mdaPlayDATA 直接提交音效，EFC_mdaPlayEFFECT 先检查声音模式。
+## 两者都走 EFC_mdaSetEFFECT，Menu_Setup_mKeyPressed 改模式时不筛选已播放的声部。
+func play_data(owner: Node, resource_id: int) -> bool:
 	if not _owns(owner):
 		return false
-	if _volume == 0 or (_sound_mode == SoundMode.MUSIC_ONLY and not preview):
+	return _play_sfx(resource_id)
+
+
+func play_effect(owner: Node, resource_id: int) -> bool:
+	if not _owns(owner):
+		return false
+	if _sound_mode == SoundMode.MUSIC_ONLY:
+		return true
+	return _play_sfx(resource_id)
+
+
+func _play_sfx(resource_id: int) -> bool:
+	if _volume == 0:
 		return true
 	last_error = ""
 	var stream := _load_stream(resource_id)
@@ -107,7 +107,7 @@ func play_effect(owner: Node, resource_id: int, preview: bool = false) -> bool:
 		last_error = "Audio SFX polyphony limit reached: %d" % resource_id
 		push_warning(last_error)
 		return false
-	_effects[voice] = {"resource_id": resource_id, "preview": preview}
+	_effects[voice] = resource_id
 	return true
 
 
@@ -141,10 +141,7 @@ func is_effect_playing(resource_id: int) -> bool:
 	if _exclusive_id == resource_id and _exclusive_sfx.playing:
 		return true
 	_discard_finished_effects()
-	for effect: Dictionary in _effects.values():
-		if effect.resource_id == resource_id:
-			return true
-	return false
+	return _effects.values().has(resource_id)
 
 
 func stop_music(owner: Node) -> void:

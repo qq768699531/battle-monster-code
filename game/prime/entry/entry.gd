@@ -40,9 +40,8 @@ const StartupPreloadConfig = preload("res://game/prime/entry/startup_preload_con
 ## 振动档位 → 时长（毫秒）：档位是 `MdaData.vibration_option` 的 `&3` 取值（0 档不振）。
 ## `Menu_Setup_mKeyPressed` 行3 改完档位随即 `EFC_mdaVIBRATE()` 按档位振一次。
 const SETTING_VIBRATION_MS := [0, 60, 100, 200]
-## 音量试听的音效：`Menu_Setup_mKeyPressed` 改音量后调 `EFC_mdaPlayDATA(123)`。
-## 试听直接走 EFC_mdaSetEFFECT，绕过普通音效的声音模式检查。
-const VOLUME_PREVIEW_RESOURCE_ID := 123
+## Menu_Setup_mKeyPressed 在调整后的音量大于零时调用 EFC_mdaPlayDATA(123)。
+const VOLUME_SOUND_ID := 123
 ## 战斗视图由野外运行时自己实例化，启动层按这个场景路径认出它来接设置项即时生效的信号。
 const BATTLE_SCENE_PATH := "res://game/battle/combat/battle.tscn"
 var services := ServiceRouter.new()
@@ -487,10 +486,9 @@ func _bind_hit_areas(paint: Dictionary) -> void:
 		_prime_view.bind_regions(_prime_view.regions)
 
 
-## `logo` 动画 1.55 s 的方法轨到这里：走 `AudioManager` 而不是在场景里塞 `AudioStreamPlayer`，
-## 音量与声音模式（效果音关掉时不响）才跟设置一致。
+## Prime_Logo_mRun 与调节音量同走 EFC_mdaPlayDATA。
 func _on_logo_sound_requested(resource_id: int) -> void:
-	_audio.play_effect(self, resource_id)
+	_audio.play_data(self, resource_id)
 
 
 ## `logo` 动画播完 = LOGO 状态结束：状态机只等这一声，不另计时。
@@ -527,7 +525,7 @@ func _apply_effects(effects: Array) -> void:
 				for setting_effect: Dictionary in _setting_effects(_runtime.settings,
 						String(effect.setting_key), int(effect.previous_value)):
 					_apply_setting_effect(setting_effect, _runtime.settings)
-			"audio-request", "audio-volume", "vibrate":
+			"audio-data", "audio-volume", "vibrate":
 				_apply_setting_effect(effect, _runtime.settings)
 			"audio-background":
 				_audio.play_music(self, int(effect.resource_id))
@@ -559,15 +557,14 @@ func _apply_effects(effects: Array) -> void:
 				_begin_service_action(services.action_for_effect(effect))
 
 
-## 三种「设置效果」的落点：`audio-request`（`EFC_mdaPlayDATA`，123 号是音量试听）、
+## 三种「设置效果」的落点：`audio-data`（`EFC_mdaPlayDATA`）、
 ## `audio-volume`（`EFC_mdaVOLUME` 的总线音量）与 `vibrate`（`EX_mdaVibrator(1, 时长)`）。
 ## Prime 设置页与启动检查追加的效果不带自己的设置，用启动层当前那份；战斗内系统菜单把当场
 ## 那份一起带过来（`apply_setting_change`）。
 func _apply_setting_effect(effect: Dictionary, settings: Dictionary) -> void:
 	match effect.get("kind", ""):
-		"audio-request":
-			_audio.play_effect(self, int(effect.resource_id),
-				int(effect.resource_id) == VOLUME_PREVIEW_RESOURCE_ID)
+		"audio-data":
+			_audio.play_data(self, int(effect.resource_id))
 		"audio-volume":
 			_audio.apply_settings(self, settings)
 		"vibrate":
@@ -575,8 +572,8 @@ func _apply_setting_effect(effect: Dictionary, settings: Dictionary) -> void:
 
 
 ## 一行设置改值当场产生的效果（`Menu_Setup_mKeyPressed`）：音量当场作用到总线、非 0 时
-## 再试听 123 号音效，振动按档位振一次。速度只存（原生只在该画布是 `CANVAS_GAME` 时才
-## `EFC_thrSPEED`）。声音模式变更时更新播放策略，不触发试听。
+## 再播放音量提示音，振动按档位振一次。速度只存（原生只在该画布是 `CANVAS_GAME` 时才
+## `EFC_thrSPEED`）。声音模式变更只更新播放策略。
 ## **全工程唯一的一张「哪一行 → 什么效果」映射表**：Prime 设置页（`prime/settings_runtime.gd`
 ## 只发 `setting-changed`）与战斗内系统菜单（`apply_setting_change`）都落到这里，不要在别处再写一份。
 ## 野外菜单的环境设定直接开 Prime 设置页（`shared_page_requested`），改值走同一条 `setting-changed`，
@@ -586,7 +583,7 @@ func _setting_effects(settings: Dictionary, setting_key: String, previous_value:
 	if setting_key == "volume":
 		effects.append({"kind": "audio-volume"})
 		if int(settings.volume) > 0:
-			effects.append({"kind": "audio-request", "resource_id": VOLUME_PREVIEW_RESOURCE_ID})
+			effects.append({"kind": "audio-data", "resource_id": VOLUME_SOUND_ID})
 	elif setting_key == "sound_mode":
 		effects.append({"kind": "audio-volume"})
 	elif setting_key == "vibration" and int(settings.vibration) != previous_value:
