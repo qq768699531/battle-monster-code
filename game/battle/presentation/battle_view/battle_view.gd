@@ -182,13 +182,7 @@ var _result_opened: bool = false
 var _settlement_announced := false
 ## `Evt_stdSET(3, 物种)` 的事件掉落查询（由 `field_runtime` 接到 `story.event_drop_for`）。
 var event_drop: Callable = Callable()
-## 等待演出到第 21 帧的捕获记录。
-var _capture_record: Dictionary = {}
-
-## `_capture_caught` = 本次判定结果；`_capture_result_pending` = 动作播完要开结果窗。
 var _capture_caught := false
-var _capture_escaped := false
-var _capture_result_pending := false
 ## 原生状态 28 DIE 的 Box2 页（见 `DefeatPage`）；`_defeat_previous` 是「返回主菜单吗?」
 ## 选「否」时退回的那一页，`_defeat_after_close` 是关窗后要做的事（继续战斗／回标题）。
 var _defeat_page := DefeatPage.ITEM
@@ -205,7 +199,12 @@ func _ready() -> void:
 	_action.return_finished.connect(_finish_return)
 	_action.hit_shake.connect(_shake_hit)
 	_action.effect_requested.connect(effect_requested.emit)
-	_action.capture_stage.connect(_show_capture_stage)
+	var sequence: Node2D = _field.capture_sequence
+	sequence.entered.connect(_capture_entered)
+	sequence.thrown.connect(_capture_thrown)
+	sequence.obtained.connect(_settle_capture)
+	sequence.failed.connect(_settle_capture)
+	sequence.finished.connect(_open_capture_result)
 	$TouchControls.key_pressed.connect(_touch_command)
 	$TouchControls.set_extra_buttons($TouchExtras)
 	$Flee.chosen.connect(_flee_chosen)
@@ -270,10 +269,8 @@ func start(model: RefCounted, resources: RefCounted = null, assets: Node = null,
 	settlement = null
 	_result_opened = false
 	_settlement_announced = false
-	_capture_record.clear()
+	_field.capture_sequence.reset()
 	_capture_caught = false
-	_capture_escaped = false
-	_capture_result_pending = false
 	_action.clear_effects()
 	_closed = false
 	_auto_announced = false
@@ -389,9 +386,6 @@ func _action_finished() -> void:
 	if phase == "action" and not _closed and process_mode != Node.PROCESS_MODE_DISABLED:
 		_content_monster = null
 		_applied_steps = -1
-		if _capture_result_pending:
-			_open_capture_result()
-			return
 		if _action_kind in ["attack", "skill", "guard"]:
 			battle.finish_deferred_action()
 			_selection_pending = true
@@ -514,6 +508,9 @@ func _exit_tree() -> void:
 ## 回合开始由场景播放器驱动友方后移；敌方仍沿用既有的指令帧定位。
 func _process(_delta: float) -> void:
 	if not _started or _closed or battle == null:
+		return
+	# 捕捉期间相机和演员由各自的场景轨道驱动，只在结算事件刷新战场。
+	if phase in ["capture", "capture_result"]:
 		return
 	if phase == "command":
 		var steps := _run_counter()
@@ -1067,11 +1064,9 @@ func _item_message(code: int) -> String:
 		func(id: int) -> String: return _assets.text_message(Msg.SOURCE, id))
 
 
-## 捕获执行：原生 MENU → CAPTURE_ITEM（bag 4）→ CAPTURE_HIDE → CAPTURE_ACTION。
-## 判定与步骤都在 `battle.capture`，入包发生在演出的获得帧。
-## 原生在 `Battle_Capture_Action_IsCapture` 里先 `Item_stdDel(item, 1, 1)`，判定失败也照样消耗。
+## 目标确认后把演出交给场景，投球结束前不扣球、不预判成败。
 func _run_capture() -> void:
-	if phase in ["action", "result"] or _closed:
+	if phase != "target" or _closed:
 		return
 	var item_id: int = int(selected_item.get("id", -1))
 	if item_id < 0 or not _consume_item.is_valid():
@@ -1083,17 +1078,34 @@ func _run_capture() -> void:
 		_set_note("捕获道具数量不足，无法捕获。")
 		_refresh_display()
 		return
-	phase = "action"
+	phase = "capture"
 	_clear_buttons()
 	_acting_actor = battle.actor
 	_action_target = target
-	# 捕获成功时敌人在结果帧才消失，所以这 0.05 秒一步的演出从动作前的快照开始。
-	var shown: Array = _display_balls.duplicate(true)
-	var response: Dictionary = battle.capture(selected_item, target, _consume_item)
+	_action_kind = "capture"
+	_capture_caught = false
+	_action.stop()
+	_turn_steps = 0
+	_display_balls[target].direction = BattleSide.Code.ENEMY
+	_refresh_display()
+	_field.capture_begin(target)
+
+
+func _capture_entered() -> void:
+	exclusive_effect_requested.emit(Sound.CAPTURE_START)
+
+
+func _capture_thrown() -> void:
+	if phase != "capture" or _closed:
+		return
+	var response: Dictionary = battle.throw_capture(selected_item, _action_target, _consume_item)
 	if response.is_empty():
 		process_mode = Node.PROCESS_MODE_DISABLED
 		return
 	if not response.get("ok", false):
+		_field.capture_sequence.reset()
+		_field.set_scene_motion_targets({})
+		battle_music_requested.emit()
 		phase = "target"
 		if response.has("block"):
 			_capture_notice(response.block)
@@ -1101,18 +1113,9 @@ func _run_capture() -> void:
 			_set_note("无法捕获：%s" % str(response.get("error", "未知错误")))
 		_refresh_display()
 		return
-	_clear_buttons()
-	_capture_caught = bool(response.get("caught", false))
-	_capture_escaped = bool(response.get("escaped", false))
-	_action_kind = "capture"
-	_capture_result_pending = true
-	_display_balls = shown
-	_fade.clear()
-	_capture_record = response.record
+	_capture_caught = response.caught
 	selected_item = {}
-	MonsterAnimation.warm("hero/h_b_01")
-	$Field.capture_begin(target)
-	_action.play(response.steps, _display_balls, battle.balls)
+	_field.capture_sequence.play_result(_capture_caught)
 
 
 func _open_items(kind: String, previous: Dictionary = {}) -> void:
@@ -1320,43 +1323,39 @@ func _say_passive_record(owner: int, passive_id: int) -> void:
 		_assets.text_message(Msg.SOURCE, Msg.Id.PASSIVE_ACTIVATED)])
 
 
-## 捕获演出的一个分镜：位移／淡入淡出／主角投球都由 `$Field.capture_frame` 按原生帧序做，
-## 这里只接结果帧（`b_effect` 37／38）与成功第 21 帧的入包（原生 `Object_objRemove` + `Ball_stdAddEx`）。
-func _show_capture_stage(stage: int, frame: int, target: int) -> void:
-	if process_mode == Node.PROCESS_MODE_DISABLED:
+## 两条结果片段各有一个结算事件。重复通知不会再扣球、入包或选择行动者。
+func _settle_capture() -> void:
+	if phase != "capture" or _closed or process_mode == Node.PROCESS_MODE_DISABLED:
 		return
-	if stage == Battle.CaptureStage.OBTAINED and not _capture_monster.is_valid():
+	if _capture_caught and not _capture_monster.is_valid():
 		push_error("捕获入口不可用")
 		process_mode = Node.PROCESS_MODE_DISABLED
 		return
-	$Field.capture_frame(stage, frame)
-	if stage == Battle.CaptureStage.WAIT and frame == 0:
-		exclusive_effect_requested.emit(Sound.CAPTURE_START)
-	if stage == Battle.CaptureStage.RESULT and frame == 27 and not _capture_caught:
-		effect_requested.emit(Sound.CAPTURE_FAILURE)
-		if _capture_escaped:
-			# Battle_Capture_Action_mRun 在移除对象时单独推 msg 10，结果窗仍显示失败。
-			_display_balls[target] = {}
-			MessageStack.say_record(Msg.Id.CAPTURE_ESCAPED)
-	if stage == Battle.CaptureStage.OBTAINED:
+	var outcome: Dictionary = battle.finish_capture()
+	if outcome.is_empty():
+		return
+	if outcome.caught or outcome.escaped:
+		_display_balls[_action_target] = {}
+	if outcome.caught:
 		effect_requested.emit(Sound.CAPTURE_SUCCESS)
-		if target >= 0 and target < _display_balls.size() and battle.is_captured(target):
-			_display_balls[target] = battle.balls[target].duplicate(true)
-		var record: Dictionary = _capture_record
-		_capture_record = {}
-		if record.is_empty():
-			return
-		var outcome: MonsterAcquisition.Outcome = _capture_monster.call(record)
-		if outcome == MonsterAcquisition.Outcome.BAG_FULL:
+		var grant: MonsterAcquisition.Outcome = _capture_monster.call(outcome.record)
+		if grant == MonsterAcquisition.Outcome.BAG_FULL:
 			_set_note("怪物背包已满，捕获到的精灵没有入包")
-		elif outcome == MonsterAcquisition.Outcome.INVALID_DATA:
+		elif grant == MonsterAcquisition.Outcome.INVALID_DATA:
 			process_mode = Node.PROCESS_MODE_DISABLED
+			return
+	else:
+		effect_requested.emit(Sound.CAPTURE_FAILURE)
+		if outcome.escaped:
+			MessageStack.say_record(Msg.Id.CAPTURE_ESCAPED)
+	_refresh_display()
 
 
 ## 原生 `Battle_Capture_Action_mPaint`：演出收尾后开 Box2 结果窗（`Menu_win_Box2_DrawOk`），
 ## 正文是 msg.fxt 12「抓捕成功」／11「抓捕失败」；按下 OK 收窗后才切 POSITION。
 func _open_capture_result() -> void:
-	_capture_result_pending = false
+	if phase != "capture" or _closed or process_mode == Node.PROCESS_MODE_DISABLED:
+		return
 	phase = "capture_result"
 	var message := Msg.Id.CAPTURE_FAILED
 	if _capture_caught:
@@ -1742,7 +1741,7 @@ func _camera_focus(seat_actor: int) -> Vector2:
 	# 状态 25 走 `Battle_Position_mRun` 的 `0x36E3A` → `Battle_mapFOCUS`，而那份焦点
 	# 全库只在 `BattleCanvas_load:39-40` 写过一次，所以要插回的是**加载时的焦点**，不是下一位
 	# 行动者的槽位——跟着下一位走会让滑回期间整幅画面（背景与所有战斗对象）多偏 18 像素。
-	if phase == "position":
+	if phase in ["position", "capture", "capture_result"]:
 		return $Field.load_focus()
 	if phase in ["action", "result"]:
 		# 防御：原生 `Battle_Defence_mRun` 每帧 `Battle_objGetPosition2(行动者, …, a4: 70)` 后
@@ -1789,7 +1788,7 @@ func _refresh_display() -> void:
 	$Flee.visible = phase == "flee"
 	# 行动期间 `battle.actor` 已经指向下一个行动者，站位要按本回合记下的行动者算。
 	var seat_actor := -1
-	if phase in ["action", "result", "capture_result"]:
+	if phase in ["action", "result", "capture", "capture_result"]:
 		seat_actor = _acting_actor
 	elif battle != null:
 		seat_actor = int(battle.actor)
@@ -1807,7 +1806,7 @@ func _refresh_display() -> void:
 	$Field.present(_display_balls, _action.poses, _action.auxiliary, _acting_actor,
 		display_phase, seat_actor, target, candidates, _action.popups, steps,
 		_action.recoil, _fade, {}, _action_target,
-		_action.graves, _action.effect, _action.flashes, _banner_step())
+		_action.graves, _action.flashes, _banner_step())
 	_action.clear_effects()
 	if battle != null and battle.actor >= 0:
 		$Actions.place_commands(_position(int(battle.actor)))

@@ -32,21 +32,6 @@ const ACTOR_SLOT_WORLD := [
 ]
 const ACTOR_SLOT_ENEMY := [3, 5, 7]
 const ACTOR_SLOT_PARTY := [8, 10, 12]
-## 捕获演出的槽位（`Battle_Capture_Action_init`）：目标被摆到 2 号槽，主角对象（`hero/h_b_01`）
-## 建在 7 号槽，两者都按 `Battle_objGetPosition` 的 `distance 10` 往自己那一侧推。
-const CAPTURE_TARGET_SLOT := 2
-const CAPTURE_HERO_SLOT := 7
-const CAPTURE_SLOT_DISTANCE := 10
-## `Battle_Capture_Hide_mRun`：非目标对象每帧按 `-5 × run_counter` 的 `distance` 往外侧退。
-const CAPTURE_HIDE_STEP := 5
-## `Object_drawSPRITE` 的 `extended_state[535]`（淡出）档：1..3 → 192／128／64，4 起不画。
-const CAPTURE_FADE_OUT := [192, 128, 64, 0]
-## `extended_state[534]`（淡入）档：1..4 → 64／128／192／256，之后保持不透明。
-const CAPTURE_FADE_IN := [64, 128, 192, 256]
-## 主角投球：`Battle_Hero_resLOAD` 载入 `hero/h_b_01`，`Battle_Hero_procAction` 把
-## animation_id 18 映射成 ANI 动作 1；场景帧距就是原生帧距（0.05 秒），播放倍率恒 1。
-const CAPTURE_HERO_IDENTITY := "hero/h_b_01"
-const CAPTURE_THROW_ACTION := 1
 ## 战斗加载的镜头焦点：`BattleCanvas_load:39-40` 把它写进 `BattleData + 41318／41319`
 ## 后调 `Battle_mapCAMERA(202, 244, 1)`。全库只有这一处写那份焦点（`probe_ida.writers`），
 ## `Battle_mapFOCUS:13-16` 固定读它——所以状态 25 POSITION 的镜头回到这个值。
@@ -165,15 +150,7 @@ var _popup_cursor := 0
 var _hit_cursor := 0
 ## 底图是否正被技能态压暗（`DimPlayer` 的 `dim` 已在播），用来避免每帧重复 `play()`。
 var _dimmed := false
-## 捕获演出状态（原生 `Battle_Capture_Hide_*`／`Battle_Capture_Action_*` 的 extended_state 标志）：
-## `_capture_target` = 被捕获对象的槽位（< 0 表示不在捕获演出里）、`_capture_hide_frame` =
-## 退场帧号（< 0 表示已进入动作阶段）、`_capture_action_frame` = 动作阶段帧号（只用于前 4 帧淡入）。
-var _capture_target := -1
-var _capture_hide_frame := -1
-var _capture_action_frame := 0
-var _capture_hero := false
-var _capture_throw_started := false
-@onready var capture_hero: Node2D = $CaptureHero
+@onready var capture_sequence: Node2D = $CaptureSequence
 @onready var skill_banner: Control = $SkillBanner
 @onready var party_cards: Array[Control] = [$Hud/Party0, $Hud/Party1, $Hud/Party2]
 
@@ -210,9 +187,6 @@ func _ready() -> void:
 		pose.monster.sound_requested.connect(_content_sound.bind(index, true))
 		pose.monster.sequence_finished.connect(_content_finished.bind(index, true))
 	$Cursor/AnimationPlayer.animation_finished.connect(_cursor_finished)
-	# 原生 ext[534] 在淡入完成后仍锁定对象 alpha，投球素材的图层透明档不能再次淡入。
-	capture_hero.set_alpha_locked(true)
-	capture_hero.animation_finished.connect(_capture_throw_finished)
 	_set_camera(BATTLE_CAMERA)
 
 
@@ -370,7 +344,7 @@ func _set_camera(value: Vector2) -> void:
 	for visual: Node2D in $Hits.get_children():
 		visual.position += shift
 	$Cursor.position += shift
-	capture_hero.position += shift
+	capture_sequence.position = -camera
 
 
 ## 对象在本场战斗里的编队世界坐标（未减镜头），镜头焦点就是从这里取的。
@@ -590,7 +564,7 @@ func present(balls: Array, poses: Array[Dictionary],
 		actor: int, target: int, candidates: Array = [], popups: Array = [],
 		run_counter: float = 0.0, recoil: Dictionary = {}, fade: Dictionary = {},
 		shifts: Dictionary = {}, command_target: int = -1,
-		_deferred_graves: Dictionary = {}, effect: Dictionary = {},
+		_deferred_graves: Dictionary = {},
 		flashes: Array = [], action_step: int = -1) -> void:
 	_place_actors(balls, _deferred_graves)
 	for index in range(_actors.size()):
@@ -611,7 +585,6 @@ func present(balls: Array, poses: Array[Dictionary],
 				# 也不按槽位重算，否则被技能翻转朝向的个体也会画错。
 				pose_state = {"action": AniAction.Clip.IDLE, "frame": 0}
 			display.present(shown, pose_state)
-			display.modulate.a = _capture_alpha(index)
 			var pose: Control = display.battle_pose
 			# 原生 `Object_drawSPRITE` 用 `alpha = 256 − 12 * extended_state[541]`。
 			pose.modulate.a = (256.0 - 12.0 * float(fade.get(index, 0))) / 256.0
@@ -650,7 +623,6 @@ func present(balls: Array, poses: Array[Dictionary],
 		pooled.set_shadow_visible(aux.get("beams", {}).is_empty())
 		_present_beams(pooled, aux, source, pooled.position)
 	_show_popups(popups, balls)
-	_show_capture_effect(effect, balls)
 	_show_action_effects(flashes, balls)
 	_present_skill_banner(balls, poses, acting_actor, action_step)
 	# 结果阶段（原生状态 26）不再画战斗 HUD：友方信息正在按平方序列滑出，顶部血条已经收掉。
@@ -983,136 +955,20 @@ func _show_action_effects(flashes: Array, balls: Array) -> void:
 		effect.present(int(flash.get("action", 0)), direction)
 
 
-## 捕获演出：原生 `Battle_Capture_Action_mRun` 在结果子状态第 0 帧调
-## `Param_atkEFFECT(受击方 x, y, 1, 37／38, 0)`，也就是 `b_effect` 的 37（成功）／38（失败），
-## 锚点与命中迸发同一套（`victim.x ± 36`、绘制 y 为 `victim.y + 20`，我方按 direction 镜像）。
-func _show_capture_effect(effect: Dictionary, balls: Array) -> void:
-	if effect.is_empty():
-		return
-	var index := int(effect.get("target", -1))
-	if index < 0 or index >= balls.size() or balls[index].is_empty():
-		return
-	var direction := int(balls[index].get("direction", 0))
-	var anchor := actor_render_position(index)
-	var offset_x := _hit_offset(direction)
-	var flash := _next_hit()
-	flash.position = Vector2(anchor.x + offset_x, anchor.y + HitEffect.OFFSET_Y)
-	flash.present(int(effect.get("effect", HitEffect.CAPTURE_ACTION)), direction)
-
-
 static func _hit_offset(direction: int) -> float:
 	if direction == BattleSide.Code.PLAYER:
 		return HitEffect.OFFSET_X
 	return -HitEffect.OFFSET_X
 
 
-## 捕获退场（`Battle_Capture_Hide_init`）：记录目标并清掉上一场的残留。
+## 捕捉场景在世界坐标中演出。演员仍由场地持有，期间由场景独占位移和透明度。
 func capture_begin(target: int) -> void:
-	_capture_target = target
-	_capture_hide_frame = 0
-	_capture_action_frame = 0
-	_capture_hero = false
-	_capture_throw_started = false
-	$CaptureHero.visible = false
-	$CaptureHero.modulate.a = 1.0
-	$CaptureHero.clear()
-	_place_actors(_balls)
+	set_scene_motion_targets(scene_motion_targets(_balls))
+	capture_sequence.begin(_actors, target, slot_position(target))
 
 
-## 捕获演出的一帧：`stage` 取 `BattleModel.CaptureStage`，`frame` 是该分镜内的帧号。
-## `HIDE` 每帧重算退场位移与淡出；进入 `WAIT`（`Battle_Capture_Action_init`）时退场结束，
-## 目标摆到 2 号槽、主角对象就位；`THROW` 的首帧播放主角的投球 ANI 动作。
-func capture_frame(stage: int, frame: int) -> void:
-	if _capture_target < 0:
-		return
-	if stage == BattleModel.CaptureStage.HIDE:
-		_capture_hide_frame = frame
-		_place_actors(_balls)
-		return
-	if _capture_hide_frame >= 0:
-		_capture_hide_frame = -1
-		_capture_action_frame = 0
-	else:
-		# 淡入消费动作阶段的场景步骤，游标不能随每个分镜的局部帧号重置。
-		_capture_action_frame += 1
-	# `Battle_Capture_Action_init` 建出主角对象（kind 11）时就让它以待机姿势在场：
-	# 退场结束的第一帧开始淡入，空跑 6 帧后才切投球动作。
-	if not _capture_hero:
-		_capture_hero = true
-		$CaptureHero.visible = true
-		$CaptureHero.present(CAPTURE_HERO_IDENTITY, AniAction.Clip.IDLE,
-			BattleSide.Code.PLAYER, true)
-	if stage == BattleModel.CaptureStage.THROW and not _capture_throw_started:
-		_capture_throw_started = true
-		$CaptureHero.present(CAPTURE_HERO_IDENTITY, CAPTURE_THROW_ACTION,
-			BattleSide.Code.PLAYER, false)
-	_place_actors(_balls)
-
-
-## `Battle_Hero_procNext`：投球动作（animation_id 18）播完就 `Object_objANI(…, 0)` 回待机，
-## 之后到 POSITION 之前主角都站在场上待机。
-func _capture_throw_finished() -> void:
-	if _capture_hero:
-		$CaptureHero.present(CAPTURE_HERO_IDENTITY, AniAction.Clip.IDLE,
-			BattleSide.Code.PLAYER, true)
-
-
-## 离开捕获演出（结果窗关掉、切回 POSITION）：主角对象移除、退场偏移与淡入淡出复位。
 func capture_end() -> void:
-	_capture_target = -1
-	_capture_hide_frame = -1
-	_capture_action_frame = 0
-	_capture_hero = false
-	_capture_throw_started = false
-	$CaptureHero.visible = false
-	$CaptureHero.clear()
-	for actor: Control in _actors:
-		actor.modulate.a = 1.0
-	_place_actors(_balls)
-
-
-## 捕获演出的对象显隐：退场阶段非目标对象按 `ext[535]` 淡出 4 帧，动作阶段目标按 `ext[534]`
-## 淡入 4 帧；目标以外的对象在动作阶段已经不画（`ext[535]` ≥ 4）。
-func _capture_alpha(index: int) -> float:
-	if _capture_target < 0:
-		return 1.0
-	if index == _capture_target:
-		if _capture_hide_frame >= 0:
-			return 1.0
-		return _capture_fade_in_alpha()
-	if _capture_hide_frame >= 0:
-		var fade := mini(_capture_hide_frame, CAPTURE_FADE_OUT.size() - 1)
-		return float(CAPTURE_FADE_OUT[fade]) / 256.0
-	return 0.0
-
-
-## `ext[534]` 的淡入档（1..4 → 64／128／192／256，之后不透明）。目标与主角共用这一档。
-func _capture_fade_in_alpha() -> float:
-	var step := mini(maxi(_capture_action_frame, 0), CAPTURE_FADE_IN.size() - 1)
-	return float(CAPTURE_FADE_IN[step]) / 256.0
-
-
-## 捕获演出期间的对象位置：目标在动作阶段摆到 2 号槽（`Battle_Capture_Action_init` 的
-## `Battle_objGetPosition(2, …, 10)`），其余对象在退场阶段每帧往外侧退 5 像素。
-func _capture_position(index: int) -> Vector2:
-	if _capture_target < 0:
-		return slot_position(index)
-	if index == _capture_target:
-		if _capture_hide_frame < 0:
-			return capture_slot_position(CAPTURE_TARGET_SLOT)
-		return slot_position(index)
-	var side := 1.0
-	if index < 3:
-		side = -1.0
-	return slot_position(index) + Vector2(side * CAPTURE_HIDE_STEP * maxi(_capture_hide_frame, 0), 0.0)
-
-
-## `Battle_objGetPosition(槽, …, distance)`：敌方（≤ 4）取 x + distance、我方取 x − distance。
-func capture_slot_position(slot: int) -> Vector2:
-	var distance := CAPTURE_SLOT_DISTANCE
-	if slot > 4:
-		distance = -CAPTURE_SLOT_DISTANCE
-	return ACTOR_SLOT_WORLD[clampi(slot, 0, ACTOR_SLOT_WORLD.size() - 1)] + Vector2(distance, 0.0)
+	capture_sequence.restore()
 
 
 ## 技能横幅：原生 `Battle_Skill_mPaint`。技能态期间（`action_step` = 原生 `run_counter`）在画面上方
@@ -1206,10 +1062,7 @@ func _place_actors(balls: Array, deferred_graves: Dictionary = {}) -> void:
 			display.position = _grave_positions[index] - camera
 		else:
 			_grave_positions.erase(index)
-			display.position = _capture_position(index) - camera
-	if _capture_hero:
-		$CaptureHero.position = capture_slot_position(CAPTURE_HERO_SLOT) - camera
-		$CaptureHero.modulate.a = _capture_fade_in_alpha()
+			display.position = slot_position(index) - camera
 
 
 ## 原生 `Object_procLIST` 的插入序就是绘制序：`draw_order_key`（`Object_objHigh` 才写，

@@ -104,7 +104,7 @@ func test_camera_moves_actors_and_transients_without_a_battle_refresh() -> void:
 	field._place_actors([{"hp": 1}, {"hp": 1}, {"hp": 1}])
 	var actor_before: Vector2 = field.actor_render_position(0)
 	var visuals: Array[Node2D] = [
-		field._next_hit(), field.capture_hero,
+		field._next_hit(), field.capture_sequence,
 	]
 	var starts: Array[Vector2] = []
 	for visual: Node2D in visuals:

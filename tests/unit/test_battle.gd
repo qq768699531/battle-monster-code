@@ -869,14 +869,14 @@ func test_failed_capture_consumes_action_before_the_next_ally_captures() -> void
 	var item := {"id": 5000, "type": 5, "index": 0}
 	var first: Dictionary = battle.capture(item, 0, consume)
 	assert_false(battle.is_captured(0) or not battle.targets().has(0))
-	assert_eq([first.ok, first.caught, int(first.steps[0].actor),
+	assert_eq([first.ok, first.caught,
 		battle.turns, battle.actor, inventory["5000"], int(battle.balls[3].speed)],
-		[true, false, 3, 1, 4, 1, 0], "首次失败扣球并消耗行动，轮到下一只我方精灵")
+		[true, false, 1, 4, 1, 0], "首次失败扣球并消耗行动，轮到下一只我方精灵")
 	var second: Dictionary = battle.capture(item, 0, consume)
 	assert_true(battle.is_captured(0) and not battle.targets().has(0) and battle.targets().has(1))
-	assert_eq([second.ok, second.caught, int(second.steps[0].actor),
+	assert_eq([second.ok, second.caught,
 		battle.turns, battle.actor, inventory["5000"], battle.balls[0].is_empty()],
-		[true, true, 4, 2, 5, 0, true], "下一只精灵重新判定捕获，不沿用失败结果")
+		[true, true, 2, 5, 0, true], "下一只精灵重新判定捕获，不沿用失败结果")
 	var exhausted: Dictionary = battle.capture(item, 2, consume)
 	assert_eq([exhausted.ok, battle.turns, battle.actor, int(battle.balls[5].speed)],
 		[false, 2, 5, 100], "背包不足、未执行捕获时不消耗行动")
@@ -983,7 +983,7 @@ func test_legacy_suite() -> void:
 	var attempt: Dictionary = capture.capture(plain, 0, consume)
 	assert_true(attempt.ok and attempt.caught and capture.balls[0].is_empty() and
 		int(capture.settlement_enemy(0).hp) == original_hp and
-		attempt.steps.size() == 60 and int(attempt.record.species) == 93 and inventory["5000"] == 1,
+		int(attempt.record.species) == 93 and inventory["5000"] == 1,
 		"捕获保留结算记录，不把目标体力清零")
 	var failed_capture := Battle.new(_battle_enemies(), _battle_party(),
 		func(limit: int) -> int: return limit - 1)
@@ -992,17 +992,10 @@ func test_legacy_suite() -> void:
 	var failed_attempt: Dictionary = failed_capture.capture(plain, 0, consume)
 	assert_true(failed_attempt.ok and not failed_attempt.caught and inventory["5000"] == 0,
 		"failed capture consumes the ball immediately")
-	assert_eq(failed_attempt.steps.size(), 57, "失败结果演出包括第 28 帧")
+	assert_true(failed_attempt.record.is_empty())
 	var empty_attempt: Dictionary = failed_capture.capture(plain, 0, consume)
 	assert_true(not empty_attempt.ok and not failed_capture.balls[0].is_empty(),
 		"an empty inventory cannot capture a target")
-	# 捕获演出分镜：退场 6 → 空跑 6 → 投球 16 → 结果成功 32／失败 29。
-	assert_true(int(attempt.steps[0].capture.stage) == Battle.CaptureStage.HIDE and
-		int(attempt.steps[6].capture.stage) == Battle.CaptureStage.WAIT and
-		int(attempt.steps[12].capture.stage) == Battle.CaptureStage.THROW and
-		int(attempt.steps[28].capture.stage) == Battle.CaptureStage.RESULT and
-		int(attempt.steps[49].capture.stage) == Battle.CaptureStage.OBTAINED,
-		"the capture timeline follows hide → wait → throw → result → obtained")
 	# 败北后的复活（`Battle_Die_Revival` 的 0 档）：`Ball_stdInit(state, -1, 100, 100,
 	# 100, 100)` 把速度／HP／SP 回满，随后这场战斗继续（`Battle_Die_mRun` 的 4／8 段
 	# `BattleCanvas_SetNext(BATTLE_STATE_POSITION)`），所以 `result` 必须回到 null。
@@ -1813,7 +1806,7 @@ func test_native_attack_and_skill_start_delay_on_target_selection() -> void:
 
 
 ## C006 · Battle_Target_Next:20–22、Battle_Delay_Proc:36–44。
-func test_native_capture_starts_with_hide_and_delay() -> void:
+func test_native_capture_returns_outcome_and_spends_action_without_animation_steps() -> void:
 	var battle := Battle.new(_battle_enemies(), _battle_party(), func(limit: int) -> int: return limit - 1)
 	battle.actor = 3
 	battle.allow_flee = true
@@ -1822,7 +1815,7 @@ func test_native_capture_starts_with_hide_and_delay() -> void:
 	var consume := func(id: int, count: int) -> bool: return id == 5000 and count == 1
 	var result := battle.capture({"id": 5000, "type": 5, "index": 0}, 0, consume)
 	assert_true(result.ok)
-	assert_eq(result.steps[0].capture.stage, Battle.CaptureStage.HIDE)
+	assert_false(result.has("steps"), "捕捉模型只返回结算结果")
 	assert_eq(battle.balls[3].speed, 50)
 
 

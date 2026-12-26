@@ -511,31 +511,71 @@ func test_capture_removes_only_caught_actor_and_vitals() -> void:
 	view._progress = {"inventory": {5000: 1}}
 	view.selected_item = {"id": 5000, "type": 5, "index": 0}
 	view.target = 0
-	view._consume_item = func(_id: int, _count: int) -> bool: return true
+	var consumed := []
+	view._consume_item = func(id: int, _count: int) -> bool:
+		consumed.append(id)
+		return true
 	view._capture_monster = func(record: Dictionary) -> MonsterAcquisition.Outcome:
 		acquired.append(record.species)
 		return MonsterAcquisition.Outcome.OBTAINED
-	view._run_capture()
-	assert_true(field._actors[0].visible and captured_card.visible)
-	for step in range(view._action.step_count() - 1):
-		view._action._timeline.advance(FramePacing.NATIVE_FRAME_SECONDS)
-	assert_eq(acquired, [35])
+	view.phase = "target"
+	view.selected_action = "capture"
+	view.press("Enter")
+	$LayerBattle/Field.target_accepted.emit(0)
+	assert_eq(consumed, [], "投球动作结束以前不扣球")
+	var player: AnimationPlayer = field.capture_sequence.player
+	player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	player.advance(1.4)
+	player.advance(1.04)
+	assert_eq([consumed, acquired.size(), view.battle.is_captured(0)], [[5000], 0, false])
+	player.advance(0.02)
+	assert_eq([acquired, view.battle.is_captured(0)], [[35], true])
 	assert_true(not field._actors[0].visible and not captured_card.visible)
 	assert_true(field._actors[1].visible and dead_card.visible and field._actors[2].visible)
 	assert_eq(field._actors[1].battle_pose.monster.playback_state().identity,
 		"special/battle_grave", "捕获退场不影响其他阵亡对象保留墓碑")
+	player.advance(0.55)
+	assert_eq(view.phase, "capture_result")
 	view.free()
+
+
+func test_capture_scene_runs_throw_and_failure_on_its_own_clock() -> void:
+	var scene := preload("res://game/battle/presentation/capture_sequence/capture_sequence.tscn")
+	var sequence: Node2D = scene.instantiate()
+	add_child_autofree(sequence)
+	var player: AnimationPlayer = sequence.player
+	player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	var events := []
+	sequence.entered.connect(func(): events.append("enter"))
+	sequence.thrown.connect(func(): events.append("throw"))
+	sequence.failed.connect(func(): events.append("fail"))
+	sequence.finished.connect(func(): events.append("done"))
+	var actor_scene := preload("res://game/battle/combat/actor/actor.tscn")
+	var actors := [actor_scene.instantiate(), actor_scene.instantiate()]
+	for actor in actors:
+		add_child_autofree(actor)
+	sequence.begin(actors, 0, Vector2.ZERO)
+	player.advance(0.25)
+	assert_eq([events.size(), actors[1].modulate.a, actors[1].motion_offset.x, sequence.hero.visible],
+		[0, 0.0, -25.0, false])
+	player.advance(1.15)
+	assert_eq([events, actors[0].motion_offset], [["enter", "throw"], Vector2(121, 223)])
+	sequence.play_result(false)
+	player.advance(1.06)
+	assert_eq([sequence.burst.action, actors[0].modulate.a, events.size()], [38, 0.0, 2])
+	player.advance(0.4)
+	assert_eq([events, actors[0].modulate.a], [["enter", "throw", "fail", "done"], 1.0])
 
 
 func test_capture_hero_does_not_fade_again_before_throw() -> void:
 	var field: Control = (load(FIELD_SCENE) as PackedScene).instantiate()
 	get_tree().root.add_child(field)
 	field.capture_begin(0)
-	for frame in range(6):
-		field.capture_frame(Battle.CaptureStage.WAIT, frame)
-	var hero: Node2D = field.capture_hero
+	var player: AnimationPlayer = field.capture_sequence.player
+	player.advance(0.55)
+	var hero: Node2D = field.capture_sequence.hero
 	assert_eq(hero.modulate.a, 1.0, "主角入场后保持不透明")
-	field.capture_frame(Battle.CaptureStage.THROW, 0)
+	player.advance(0.06)
 	for frame in range(2):
 		hero.seek_frame(frame)
 		var faded := 0

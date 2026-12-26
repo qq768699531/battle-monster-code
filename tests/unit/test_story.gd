@@ -73,10 +73,6 @@ class FieldInputEntry extends "res://game/prime/entry/entry.gd":
 		set_process_input(true)
 
 
-class CaptureField extends Node:
-	func capture_frame(_stage: int, _frame: int) -> void:
-		pass
-
 class CaptureView extends BattleView:
 	var notice := ""
 	func _set_note(text: String) -> void:
@@ -1419,28 +1415,34 @@ func test_capture_uses_live_story_inventory() -> void:
 
 func test_capture_obtained_frame_updates_live_story() -> void:
 	var story = _story(_provider([]))
-	var view := CaptureView.new()
-	var field := CaptureField.new()
-	field.name = "Field"
-	view.add_child(field)
-	view._capture_monster = story.capture_monster
-	view.battle = Battle.new([{"species": 49}, {}, {}], [{}, {}, {}])
-	view._display_balls = view.battle.balls.duplicate(true)
-	view._capture_record = {"species": 49, "level": 10,
-		"nativeArguments": [49, 10, 0, -1, 0], "nickname": 0, "experience": 0}
-	view._show_capture_stage(Battle.CaptureStage.RESULT, 20, 0)
-	assert_eq(story.progress.monsters.size(), 0, "获得帧之前尚未入包")
-	view._show_capture_stage(Battle.CaptureStage.OBTAINED, 21, 0)
-	view._show_capture_stage(Battle.CaptureStage.OBTAINED, 21, 0)
-	assert_true(story.progress.monsters.size() == 1 and
-		story.progress.book[Book.BOOK_MONSTERS].has(49),
-		"获得帧立即入包并登记图鉴，重复回调不重复入包")
+	story.progress.inventory = {"5001": 2}
 	story.progress.monsterCapacity = 1
-	view._capture_record = {"species": 49, "level": 10}
-	view._show_capture_stage(Battle.CaptureStage.OBTAINED, 21, 0)
-	assert_true(story.progress.monsters.size() == 1 and not view.notice.is_empty(),
-		"背包已满时不伪造获得结果")
-	view.free()
+	for attempt in 2:
+		var enemy := Battle.make_ball(story._gameplay(), [49, 10, -1, 0, 0, 0, 0, 0, -1, -1], 0)
+		var model := Battle.new([enemy, {}, {}], [enemy.duplicate(true), {}, {}], func(_n): return 0)
+		model.actor = 3
+		model.allow_flee = true
+		model.hero_level = 10
+		var view: Control = BattleScene.instantiate()
+		view.set_script(CaptureView)
+		view.name = "CaptureBattle"
+		add_child_autofree(view)
+		view.start(model, null, AssetCatalog, story.progress, story.consume_item, story.capture_monster)
+		view.selected_item = {"id": 5001, "type": 5, "index": 1}
+		view.selected_action = "capture"
+		view.phase = "target"
+		view.press("Enter")
+		$CaptureBattle/Field.target_accepted.emit(0)
+		var sequence: Node2D = $CaptureBattle/Field.capture_sequence
+		sequence.player.advance(1.4)
+		sequence.player.advance(1.04)
+		assert_eq(story.progress.monsters.size(), attempt, "获得帧之前尚未入包")
+		sequence.player.advance(0.02)
+		sequence.obtained.emit()
+		assert_true(story.progress.monsters.size() == 1 and
+			story.progress.book[Book.BOOK_MONSTERS].has(49), "获得时入包并登记图鉴，重复通知不重复入包")
+		assert_eq(not view.notice.is_empty(), attempt == 1, "只有第二次捕获时背包已满")
+		view.free()
 
 
 ## 原生 `FieldCanvas_load`：进入野外画布时 HP 归 0 的个体恢复 1 HP（只改 HP，不动 SP；

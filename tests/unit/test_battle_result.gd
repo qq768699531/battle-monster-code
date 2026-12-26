@@ -246,13 +246,6 @@ class InvalidItemBattle extends RefCounted:
 		return {"ok": false, "error": "道具配置无效"}
 
 
-class InvalidCaptureBattle extends RefCounted:
-	var actor: int = 0
-
-	func capture(_item: Dictionary, _target: int, _consume: Callable) -> Dictionary:
-		push_error("捕获数据无效")
-		return {}
-
 
 class StubCatalog:
 	func monster(id: int) -> MonsterDefinition:
@@ -277,12 +270,12 @@ class StubSettlement:
 		return 0
 
 
-class CaptureField extends Control:
-	func capture_frame(_stage: int, _frame: int) -> void:
-		pass
+class CapturePage extends "res://game/battle/presentation/battle_view/battle_view.gd":
+	var failure_message := ""
 
-	func capture_end() -> void:
-		pass
+	func _set_note(text: String) -> void:
+		failure_message = text
+
 
 
 class NoCloneSlots extends Control:
@@ -450,32 +443,45 @@ func test_wild_defeat_no_preserves_return_confirmation_and_failure_exit() -> voi
 	view.free()
 
 
+func _capture_page(caught: bool, grant: Callable = Callable()) -> Control:
+	var catalog := AssetCatalog.load_gameplay_catalog()
+	var enemy := Battle.make_ball(catalog, [49, 10, -1, 0, 0, 0, 0, 0, -1, -1], 0)
+	enemy.grade = 0
+	var model := Battle.new([enemy, {}, {}], [enemy.duplicate(true), {}, {}],
+		func(n: int): return 0 if caught else n - 1)
+	model.actor = 3
+	model.hero_level = 10
+	model.allow_flee = true
+	var page: Control = preload("res://game/battle/combat/battle.tscn").instantiate()
+	page.set_script(CapturePage)
+	page.name = "CaptureBattle"
+	add_child_autofree(page)
+	page.start(model, null, AssetCatalog, {"inventory": {"5000": 1}},
+		func(_id, _count): return true, grant)
+	page.selected_item = {"id": 5000, "type": 5, "index": 0}
+	page.selected_action = "capture"
+	page.phase = "target"
+	page.press("Enter")
+	$CaptureBattle/Field.target_accepted.emit(0)
+	$CaptureBattle/Field.capture_sequence.player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	return page
+
+
 func test_capture_sounds_follow_outcome_frames() -> void:
-	var view := FixtureBattleView.new()
-	var field := CaptureField.new()
-	field.name = "Field"
-	view.add_child(field)
-	var sounds: Array[int] = []
-	var exclusive: Array[int] = []
-	view.effect_requested.connect(func(id: int): sounds.append(id))
-	view.exclusive_effect_requested.connect(func(id: int): exclusive.append(id))
-	view._capture_monster = func(_record: Dictionary) -> MonsterAcquisition.Outcome:
-		return MonsterAcquisition.Outcome.OBTAINED
-	view._capture_caught = false
-	view._show_capture_stage(Battle.CaptureStage.HIDE, 0, 0)
-	assert_eq(exclusive, [], "退场期间不提前播放捕获音效")
-	view._show_capture_stage(Battle.CaptureStage.WAIT, 0, 0)
-	view._show_capture_stage(Battle.CaptureStage.WAIT, 1, 0)
-	assert_eq(exclusive, [116], "进入捕获动作时播放一次捕获音效")
-	view._show_capture_stage(Battle.CaptureStage.RESULT, 21, 0)
-	view._show_capture_stage(Battle.CaptureStage.RESULT, 27, 0)
-	assert_eq(sounds, [118], "失败音效只在结果第 27 帧播放")
-	sounds.clear()
-	view._capture_caught = true
-	view._show_capture_stage(Battle.CaptureStage.OBTAINED, 21, 0)
-	view._show_capture_stage(Battle.CaptureStage.RESULT, 27, 0)
-	assert_eq(sounds, [117], "成功音效只在入包帧播放")
-	view.free()
+	for caught in [false, true]:
+		var page := _capture_page(caught, func(_record): return MonsterAcquisition.Outcome.OBTAINED)
+		var sounds := []
+		var player: AnimationPlayer = $CaptureBattle/Field.capture_sequence.player
+		page.exclusive_effect_requested.connect(func(id): sounds.append(id))
+		page.effect_requested.connect(func(id): sounds.append(id))
+		player.advance(0.29)
+		assert_eq(sounds, [])
+		player.advance(1.12)
+		player.advance(1.04 if caught else 1.34)
+		assert_eq(sounds, [116])
+		player.advance(0.02)
+		assert_eq(sounds, [116, 117 if caught else 118])
+		page.free()
 
 
 ## 入包结果：满包是业务提示；资料无效已由入包入口原生报告，战斗停止推进且不往画面写技术错误。
@@ -485,14 +491,10 @@ func test_capture_grant_separates_full_bag_from_technical_error() -> void:
 	var disabled: Array[bool] = []
 	var notes: Array[String] = []
 	for outcome: MonsterAcquisition.Outcome in outcomes:
-		var view: FixtureBattleView = FixtureBattleView.new()
-		var field: CaptureField = CaptureField.new()
-		field.name = "Field"
-		view.add_child(field)
-		view._capture_monster = func(_record: Dictionary) -> MonsterAcquisition.Outcome:
-			return outcome
-		view._capture_record = {"species": 1}
-		view._show_capture_stage(Battle.CaptureStage.OBTAINED, 21, 0)
+		var view := _capture_page(true, func(_record): return outcome)
+		var player: AnimationPlayer = $CaptureBattle/Field.capture_sequence.player
+		player.advance(1.4)
+		player.advance(1.06)
 		disabled.append(view.process_mode == Node.PROCESS_MODE_DISABLED)
 		notes.append(view.failure_message)
 		view.free()
@@ -501,21 +503,22 @@ func test_capture_grant_separates_full_bag_from_technical_error() -> void:
 
 
 func test_capture_result_resumes_battle_music_when_closed() -> void:
-	var view := FixtureBattleView.new()
-	var field := CaptureField.new()
-	field.name = "Field"
-	view.add_child(field)
-	var box := Control.new()
-	box.name = "CaptureBox"
-	view.add_child(box)
-	var resumed: Array[bool] = []
+	var view := _capture_page(false)
+	var player: AnimationPlayer = $CaptureBattle/Field.capture_sequence.player
+	var resumed := []
 	view.battle_music_requested.connect(func(): resumed.append(true))
-	view.phase = "capture_result"
-	view._capture_caught = false
-	view._capture_box_finished(true)
-	assert_eq(resumed.size(), 0, "结果窗打开时不恢复音乐")
-	view._capture_box_finished(false)
-	assert_eq(resumed.size(), 1, "失败结果窗关闭并回到战斗时恢复音乐")
+	player.advance(1.4)
+	player.advance(1.46)
+	var deadline := Time.get_ticks_msec() + 3000
+	while $CaptureBattle/CaptureBox.is_transitioning() and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	assert_eq([view.phase, resumed.size()], ["capture_result", 0])
+	view.press("Enter")
+	while view.phase == "capture_result" and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	assert_eq([view.phase, resumed.size()], ["position", 1])
+	player.advance(0.21)
+	assert_eq($CaptureBattle/Field/Actors/Party0.modulate.a, 1.0)
 	view.free()
 
 
@@ -612,31 +615,23 @@ func test_invalid_item_effect_reports_error_without_a_scene_message() -> void:
 
 
 func test_capture_technical_failure_stops_without_a_scene_message() -> void:
-	var view: FixtureBattleView = FixtureBattleView.new()
-	view.battle = InvalidCaptureBattle.new()
-	view.phase = "target"
-	view.selected_item = {"id": 5000}
-	view._progress = {"inventory": {5000: 1}}
-	view._consume_item = func(_id: int, _count: int) -> bool: return true
-	view._run_capture()
-	assert_push_error("捕获数据无效")
+	var view := _capture_page(false)
+	view.battle.balls[0].native_arguments = []
+	$CaptureBattle/Field.capture_sequence.player.advance(1.4)
+	assert_push_error("对手没有记录原始参数")
 	assert_eq(view.process_mode, Node.PROCESS_MODE_DISABLED)
-	assert_eq(view.phase, "action")
-	assert_eq(view.failure_message, "")
-	assert_false(view._capture_result_pending)
+	assert_eq([view.phase, view.failure_message], ["capture", ""])
 	view.free()
 
 
-func test_missing_capture_receiver_preserves_the_obtained_record() -> void:
-	var view: FixtureBattleView = FixtureBattleView.new()
-	view._capture_record = {"species": 49}
-	view._display_balls = [{"species": 49}]
-	view._show_capture_stage(Battle.CaptureStage.OBTAINED, 21, 0)
+func test_missing_capture_receiver_preserves_the_target() -> void:
+	var view := _capture_page(true)
+	var player: AnimationPlayer = $CaptureBattle/Field.capture_sequence.player
+	player.advance(1.4)
+	player.advance(1.06)
 	assert_push_error("捕获入口不可用")
 	assert_eq(view.process_mode, Node.PROCESS_MODE_DISABLED)
-	assert_eq(view._capture_record, {"species": 49})
-	assert_eq(view._display_balls, [{"species": 49}])
-	assert_eq(view.failure_message, "")
+	assert_eq([view.battle.balls[0].species, view.battle.turns, view.failure_message], [49, 0, ""])
 	view.free()
 
 

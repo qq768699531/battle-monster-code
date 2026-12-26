@@ -5,7 +5,7 @@
 [ext_resource type="PackedScene" uid="uid://dgvreautindv7" path="res://game/battle/combat/party_card/party_card.tscn" id="card"]
 [ext_resource type="PackedScene" uid="uid://cd02213vtyqdg" path="res://game/battle/presentation/b_icon2/b_icon2.tscn" id="cursor"]
 [ext_resource type="PackedScene" uid="uid://bo4krl0le6cad" path="res://engine/ui/native_label/native_label.tscn" id="label"]
-[ext_resource type="PackedScene" uid="uid://b70y05x2j8w0b" path="res://engine/anim/monster_animation/monster_animation.tscn" id="monster"]
+[ext_resource type="PackedScene" path="res://game/battle/presentation/capture_sequence/capture_sequence.tscn" id="capture"]
 [ext_resource type="PackedScene" uid="uid://bwhcyydhcmqdn" path="res://engine/ui/pixel_border/pixel_border.tscn" id="pixel_border_component"]
 [ext_resource type="Script" uid="uid://b3aqjr2gfwhog" path="res://game/battle/field/field.gd" id="script"]
 [ext_resource type="Texture2D" uid="uid://dkfj23yopccmx" path="res://game/battle/presentation/hud/ui_battle.webp" id="Sheet_common_ui_battle"]
@@ -367,9 +367,7 @@ layout_mode = 0
 offset_left = 281.0
 offset_top = 182.0
 
-[node name="CaptureHero" parent="." unique_id=1524719306 instance=ExtResource("monster")]
-visible = false
-pixel_aligned_sampling = true
+[node name="CaptureSequence" parent="." instance=ExtResource("capture")]
 
 [node name="Effects" type="Control" parent="." unique_id=1922231892]
 anchors_preset = 0

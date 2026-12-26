@@ -214,6 +214,7 @@ var opening_passive_owner: int = NO_TARGET
 ## 捕获从在场槽移到这里，保留原体力供结算；只有阵亡者留在场上显示墓碑。
 var _captured_enemies: Dictionary[int, Dictionary] = {}
 var _capture_save_pending := false
+var _pending_capture: Dictionary = {}
 ## 逃走与捕获都只移除战场对象，Battle_Win_SetResult 仍读取原敌人记录。
 var _escaped_enemies: Dictionary[int, Dictionary] = {}
 var actor := -1
@@ -1557,25 +1558,6 @@ const CAPTURE_ESCAPE_START := [8, 7, 6, 5, 2, 1]
 const CAPTURE_BONUS := [[5, 4, 3, 2, 1, 1], [6, 5, 4, 3, 1, 1], [7, 6, 5, 4, 2, 2],
 	[8, 7, 6, 5, 2, 2], [9, 8, 7, 6, 3, 3], [10, 9, 8, 7, 3, 3],
 	[11, 10, 9, 8, 4, 4], [12, 11, 10, 9, 4, 4]]
-## 捕获演出的两段状态：`Battle_Capture_Hide_mRun` 先把非目标对象往两侧退开（6 帧，
-## `run_counter > 5` 切走），`Battle_Capture_Action_mRun` 子状态 0 再空跑 6 帧才投球；
-## 投球是主角对象（kind 11、`hero/h_b_01`）的 ANI 动作 18 → 导出动作 1，共 16 帧。
-## 结果子状态 2（失败）／3（成功）在 `run_counter == 28`／`31` 收尾，计入第 0 帧。
-## `CAPTURE_HIDE_FRAMES` = `Battle_Capture_Hide_mRun` 的 6 帧退场（`run_counter > 5` 切状态）。
-const CAPTURE_HIDE_FRAMES := 6
-## `Battle_Capture_Action_mRun` 子状态 0 的空跑帧数（`run_counter > 5` 才 `Object_objANI(…, 18)`）。
-const CAPTURE_WAIT_FRAMES := 6
-## 投球动画帧数：`hero/h_b_01` 的 ANI 动作 1（场景 `metadata/frame_count` = 16）。
-const CAPTURE_THROW_FRAMES := 16
-const CAPTURE_FAILURE_FRAMES := 29
-const CAPTURE_SUCCESS_FRAMES := 32
-## 成功时 `Ball_stdAddEx` 在结果子状态第 21 帧执行（入包、图鉴登记与 fxt478 提示）。
-const CAPTURE_OBTAINED_FRAME := 21
-
-## 结果演出里的 `Param_atkEFFECT` 动作号（`Battle_Capture_Action_mRun` 子状态 2／3 第 0 帧）：
-## 成功 37、失败 38，都是 `obj/b_effect` 的动作。
-const CAPTURE_EFFECT := 37
-const CAPTURE_EFFECT_FAIL := 38
 ## `Battle_Target_Next` 的捕获行动类型，传给 `Battle_Delay_Proc` 递减状态。
 const CAPTURE_ACTION_TYPE := 7
 ## 剩余 HP 每低一档（从 90% 起每 10%）各 +3；`v4 -= 30` 是同函数里的固定起点减值。
@@ -1590,17 +1572,6 @@ const CAPTURE_STRONG_BALL_PERCENT := 280
 ## 目标属性与玩家流派相同（`ParamData.preferred_mastery_index`）时
 ## `Battle_Capture_Action_IsCapture` 的 `v6 += 2`。
 const CAPTURE_PREFERRED_MASTERY_BONUS := 2
-
-## 捕获演出的分镜号：`step.capture.stage` 取这里的值，`frame` 是该分镜内的帧号。
-## 分镜与原生状态一一对应，视图（`battle_view._show_capture_stage`）按它驱动场上对象。
-enum CaptureStage {
-	HIDE,     ## `Battle_Capture_Hide_mRun`：非目标对象往两侧退开并淡出
-	WAIT,     ## `Battle_Capture_Action_mRun` 子状态 0：目标与主角淡入
-	THROW,    ## `Battle_Hero_procNext` 之前的 ANI 18 投球
-	RESULT,   ## 子状态 2／3：`b_effect` 37／38 打中目标
-	OBTAINED, ## 子状态 3 第 21 帧：`Ball_stdAddEx` 入包并推进 fxt478 提示
-}
-
 
 ## 原生 `Battle_Capture_Action_IsCapture` 的 `v6`：最终判定是
 ## `EFC_mainGetRAND() % 1000 < 10 * v6`，即「百分之 v6」的成功率。
@@ -1698,16 +1669,18 @@ func capture_block(target: Dictionary) -> CaptureBlock:
 	return CaptureBlock.NONE
 
 
-## 原生 `Battle_Capture_Item_init`：捕获道具只列 `Battle_Item_Capture_Get` 的 bag 4，
-## 选中后 `Battle_Capture_Hide_*` → `Battle_Capture_Action_*`（投球 ANI 18 播完才算
-## `IsCapture`）。演出按 `capture_timeline()` 的 56 步走：退场 6 帧、主角就位 6 帧、
-## `hero/h_b_01` 投球 16 帧、结果失败 29 帧／成功 32 帧；结果帧播 `b_effect` 的 37／38，
-## msg.fxt:12／11 由视图的 Box2 结果窗显示，成功第 21 帧再推一条 fxt478 的入包提示。
-## 与原生一致：**球先扣**（`Item_stdDel(item, 1, 1)` 在 `IsCapture` 里）、判定失败也照样消耗；
-## `Battle_Target_Next` 的捕获分支同样调用 `Battle_Delay_init`，必须结算行动值与状态，
-## 否则 `select_actor()` 会重新选中原行动者；这里的 delay 是行动值消耗，不是计时等待。
-## 捕获成功的对象随即移出战斗（原生 `Object_objRemove`），留下 `record` 给调用方入包。
+## 不播放演出的调用方走同一套扣球、成败和离场判定。
 func capture(item: Dictionary, target_index: int, consume_item: Callable) -> Dictionary:
+	var attempt := throw_capture(item, target_index, consume_item)
+	if not attempt.get("ok", false):
+		return attempt
+	return finish_capture()
+
+
+## Battle_Hero_procNext：投球动作结束才扣球并确定结果，目标仍留在场上。
+func throw_capture(item: Dictionary, target_index: int, consume_item: Callable) -> Dictionary:
+	if not _pending_capture.is_empty():
+		return {"ok": false, "error": "抓捕结果尚未结算"}
 	if result != null:
 		return {"ok": false, "error": "战斗已结束"}
 	if not unavailable.is_empty():
@@ -1741,13 +1714,25 @@ func capture(item: Dictionary, target_index: int, consume_item: Callable) -> Dic
 	var caught: bool = _roll(1000) < 10 * rating
 	# Battle_Capture_Action_IsCapture:99–124 原生 6、7 号球设置保存标志，究极球沿用同一规则。
 	var special := CaptureBall.is_special(item.type, item.index)
+	_pending_capture = {"target": target_index, "caught": caught, "rating": rating, "special": special}
+	return {"ok": true, "caught": caught}
+
+
+## Battle_Capture_Action_mRun：成功入包或失败判逃走时才移除对象，随后选下一位。
+func finish_capture() -> Dictionary:
+	if _pending_capture.is_empty():
+		return {}
+	var attempt := _pending_capture
+	_pending_capture = {}
+	var target_index: int = attempt.target
+	var target: Dictionary = balls[target_index]
+	var caught: bool = attempt.caught
+	var special: bool = attempt.special
 	_capture_save_pending = special and caught
 	var record: Dictionary = {}
-	if caught:
-		record = capture_record(target)
-	var steps: Array[Dictionary] = capture_timeline(target_index, caught)
 	var escaped := false
 	if caught:
+		record = capture_record(target)
 		_captured_enemies[target_index] = target
 		balls[target_index] = {}
 	else:
@@ -1772,8 +1757,8 @@ func capture(item: Dictionary, target_index: int, consume_item: Callable) -> Dic
 	log.append("%d 捕获%s" % [int(balls[actor]["species"]), outcome])
 	turns += 1
 	select_actor()
-	return {"ok": true, "caught": caught, "escaped": escaped, "steps": steps,
-		"record": record, "rating": rating}
+	return {"ok": true, "caught": caught, "escaped": escaped,
+		"record": record, "rating": attempt.rating}
 
 
 ## Battle_Capture_Action_mRun:47–52，成功时入包并更新图鉴后才保存。
@@ -1781,42 +1766,6 @@ func finish_capture_grant() -> void:
 	if _capture_save_pending:
 		_capture_save_pending = false
 		capture_save_requested.emit()
-
-
-## 捕获演出的分镜表：一帧一步，`capture.stage` 是 `CaptureStage`、`capture.frame` 是该分镜内的
-## 帧号。时间线 = 退场 6 + 空跑 6 + 投球 16 + 结果失败 29／成功 32 帧；`RESULT` 第 0 帧带
-## 爆开效果号，成功时结果第 21 帧改成 `OBTAINED`（原生到这一帧才 `Ball_stdAddEx`）。
-func capture_timeline(target_index: int, caught: bool) -> Array[Dictionary]:
-	var steps: Array[Dictionary] = []
-	var hide_end := CAPTURE_HIDE_FRAMES
-	var wait_end := hide_end + CAPTURE_WAIT_FRAMES
-	var throw_end := wait_end + CAPTURE_THROW_FRAMES
-	var total := throw_end + CAPTURE_FAILURE_FRAMES
-	if caught:
-		total = throw_end + CAPTURE_SUCCESS_FRAMES
-	for frame in total:
-		var stage := CaptureStage.RESULT
-		var stage_frame := frame - throw_end
-		if frame < hide_end:
-			stage = CaptureStage.HIDE
-			stage_frame = frame
-		elif frame < wait_end:
-			stage = CaptureStage.WAIT
-			stage_frame = frame - hide_end
-		elif frame < throw_end:
-			stage = CaptureStage.THROW
-			stage_frame = frame - wait_end
-		elif caught and stage_frame == CAPTURE_OBTAINED_FRAME:
-			stage = CaptureStage.OBTAINED
-		var capture := {"stage": stage, "frame": stage_frame, "target": target_index,
-			"caught": caught}
-		if stage == CaptureStage.RESULT and stage_frame == 0:
-			capture["effect"] = CAPTURE_EFFECT_FAIL
-			if caught:
-				capture["effect"] = CAPTURE_EFFECT
-		steps.append({"actor": actor, "action": AniAction.Clip.IDLE, "frame": 0,
-			"hits": [], "capture": capture})
-	return steps
 
 
 func _frame_count(frame_counts: Dictionary, species: int, action_index: int) -> int:

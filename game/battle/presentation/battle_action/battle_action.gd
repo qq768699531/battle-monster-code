@@ -30,8 +30,6 @@ signal return_revival_due
 signal effect_requested(resource_id: int)
 ## 暴击命中要抖屏（原生把 `BattleData + 0x44` 置 6）：整屏偏移由宿主的播放器做。
 signal hit_shake
-## 捕获演出的分镜，交给宿主转发给场地（`$Field.capture_frame`）；`target` 是目标槽。
-signal capture_stage(stage: int, frame: int, target: int)
 ## 一行提示事件：`{"kind": "attribute", "strength": 1|-1}` 或 `{"kind": "passive", "owner": 槽}`。
 var notes: Array[Dictionary] = []
 
@@ -61,8 +59,7 @@ var poses: Array[Dictionary] = []
 var auxiliary: Array[Dictionary] = []
 ## 待画的伤害数字；宿主画完调 `clear_effects()`。
 var popups: Array[Dictionary] = []
-## 本帧要放的效果（`b_effect` 动作号）与道具特效。
-var effect: Dictionary = {}
+## 本次命中及道具特效。
 var flashes: Array[Dictionary] = []
 ## 受击回弹：槽 → 带符号的 knock 像素。
 var recoil: Dictionary = {}
@@ -226,7 +223,6 @@ func finish() -> void:
 ## 宿主画完一帧的特效后清场（伤害数字、道具特效、`b_effect`）。
 func clear_effects() -> void:
 	popups.clear()
-	effect.clear()
 	flashes.clear()
 
 
@@ -328,13 +324,6 @@ func _apply_step(step: Dictionary) -> void:
 	for hit: Dictionary in step.hits:
 		_apply_hit(hit)
 	_refresh_recoil()
-	effect.clear()
-	var capture: Dictionary = step.get("capture", {})
-	if not capture.is_empty():
-		var stage := int(capture.get("stage", BattleModel.CaptureStage.RESULT))
-		capture_stage.emit(stage, int(capture.get("frame", 0)), int(capture.get("target", -1)))
-		if stage == BattleModel.CaptureStage.RESULT and capture.has("effect"):
-			effect = {"target": int(capture.get("target", -1)), "effect": int(capture.effect)}
 	flashes.assign(step.get("flash", []))
 	_append_speed_flashes(step.hits)
 

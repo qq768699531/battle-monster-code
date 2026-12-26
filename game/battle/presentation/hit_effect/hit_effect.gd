@@ -8,9 +8,6 @@ const MISS_ACTION := AniAction.Effect.MISS
 ## 暴击用动作 1，一般用动作 0（`Param_dmgBASIC` 按暴击倍率是否非 0 选择）。
 const CRITICAL_ACTION := AniAction.Effect.CRITICAL
 const DAMAGE_ACTION := AniAction.Effect.HIT
-## 捕获结果的两个动作（`Battle_Capture_Action_mRun` 子状态 3／2 的第 0 帧）：
-## 成功 37、失败 38，都属于 `obj/b_effect`。本工程只播成功那条。
-const CAPTURE_ACTION := 37
 ## 复活：`Battle_Die_mKeyPressed` 子状态 4／8 对每只复活对象补一次
 ## `Param_atkEFFECT(obj.x, obj.y, 1, 29, 0)`，动作 29 同属 `obj/b_effect`。
 const REVIVE_ACTION := AniAction.Effect.REVIVE
