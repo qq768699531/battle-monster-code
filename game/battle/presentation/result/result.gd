@@ -93,6 +93,7 @@ func reset() -> void:
 func open(model: RefCounted, presentation: RefCounted, progress: Dictionary,
 		title_id: int = 13) -> bool:
 	if model == null or presentation == null or model.rows.is_empty():
+		push_error("战斗结果窗口缺少结算记录或显示资源")
 		return false
 	settlement = model
 	_presentation = presentation

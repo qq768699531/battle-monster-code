@@ -237,6 +237,12 @@ class FailedActionBattle extends RefCounted:
 		return {}
 
 
+class RejectedActionBattle extends FailedActionBattle:
+	func act(_action: String, _target: int, _frames: Dictionary, _segments: Dictionary,
+			_deferred := false) -> Dictionary:
+		return {"ok": false, "error": "目标不在有效候选中"}
+
+
 class ItemUseBattle extends RefCounted:
 	func begin_item(_item: Dictionary, _target: int) -> Dictionary:
 		return {"ok": true, "code": 0, "consumed": true}
@@ -445,6 +451,27 @@ func test_defeat_offers_revive_item_first_and_consumes_once_on_acceptance() -> v
 		view.free()
 
 
+func test_revive_payment_failure_stops_before_restoring_party() -> void:
+	var view: Control = preload("res://game/battle/combat/battle.tscn").instantiate()
+	add_child_autofree(view)
+	var hero := Battle.make_ball(AssetCatalog.load_gameplay_catalog(), [49, 10, -1, 0, 0, 0, 0, 0, -1, -1], 0)
+	var battle := Battle.new([hero.duplicate(true), {}, {}], [hero, {}, {}], func(n): return n - 1)
+	battle.balls[3].hp = 0
+	battle.select_actor()
+	var charges := []
+	view.start(battle, null, AssetCatalog, {"inventory": {7023: 1}}, func(id, count):
+		charges.append([id, count])
+		return false)
+	await wait_seconds(0.5)
+	view.press("ArrowLeft")
+	view.press("Enter")
+	view.press("Enter")
+	view.press("Book")
+	assert_eq([charges, view.auto_mode], [[[7023, 1]], false])
+	assert_push_error("复活道具扣除失败")
+	assert_eq([view.phase, battle.result, battle.balls[3].hp], ["error", "lost", 0])
+
+
 func test_wild_defeat_no_preserves_return_confirmation_and_failure_exit() -> void:
 	var view := _wild_defeat_view()
 	view.cheats_enabled = true
@@ -498,10 +525,14 @@ func test_capture_sounds_follow_outcome_frames() -> void:
 		player.advance(0.29)
 		assert_eq(sounds, [])
 		player.advance(1.12)
+		page.press("Enter")
 		player.advance(1.04 if caught else 1.34)
-		assert_eq(sounds, [116])
+		assert_eq([page.phase, page.battle.turns, sounds], ["capture_effect", 0, [116]],
+			"投球后等待结果关键帧，确认键不能提前结算")
 		player.advance(0.02)
-		assert_eq(sounds, [116, 117 if caught else 118])
+		assert_eq([page.phase, page.battle.turns, sounds], ["capture_settled", 1, [116, 117 if caught else 118]])
+		player.advance(0.55)
+		assert_eq([page.phase, page.battle.turns], ["capture_result", 1], "收尾只开窗，不再结算")
 		page.free()
 
 
@@ -557,10 +588,10 @@ func test_invalid_settlement_stops_without_completing_battle() -> void:
 	var exits: Array[Dictionary] = []
 	view.completed.connect(func(outcome: Dictionary) -> void: completions.append(outcome))
 	view.title_requested.connect(func(outcome: Dictionary) -> void: exits.append(outcome))
-	view._open_result()
+	view._begin_victory()
 	assert_push_error("战斗掉落表未配置或类型无效")
 	assert_eq(view.process_mode, Node.PROCESS_MODE_DISABLED)
-	assert_eq(view.phase, "result")
+	assert_eq(view.phase, "error")
 	assert_null(view.settlement)
 	assert_eq(view.failure_message, "")
 	assert_false(view.exit_action.is_valid())
@@ -580,10 +611,25 @@ func test_invalid_action_stops_without_a_title_prompt() -> void:
 	view._run("skill", 0)
 	assert_push_error("动作数据缺失")
 	assert_eq(view.process_mode, Node.PROCESS_MODE_DISABLED)
-	assert_eq(view.phase, "action")
+	assert_eq(view.phase, "error")
 	assert_eq(view.failure_message, "")
 	assert_false(view.exit_action.is_valid())
 	view._action_finished()
+	view.free()
+
+
+func test_rejected_action_does_not_offer_a_title_exit() -> void:
+	var view := FixtureBattleView.new()
+	var actions := Control.new()
+	actions.name = "Actions"
+	view.add_child(actions)
+	view.battle = RejectedActionBattle.new()
+	view.phase = "target_exit"
+	view._run("attack", 0)
+	assert_push_error("目标不在有效候选中")
+	assert_eq(view.process_mode, Node.PROCESS_MODE_DISABLED)
+	assert_eq(view.failure_message, "")
+	assert_false(view.exit_action.is_valid())
 	view.free()
 
 
@@ -597,7 +643,7 @@ func test_item_consumption_failure_stops_without_a_title_prompt() -> void:
 	view._use_item()
 	assert_push_error("战斗道具扣除失败")
 	assert_eq(view.process_mode, Node.PROCESS_MODE_DISABLED)
-	assert_eq(view.phase, "target_exit")
+	assert_eq(view.phase, "error")
 	assert_eq(view.failure_message, "")
 	assert_false(view.exit_action.is_valid())
 	view.free()
@@ -636,13 +682,23 @@ func test_invalid_item_effect_reports_error_without_a_scene_message() -> void:
 	view.free()
 
 
+func test_capture_payment_failure_stops_before_removing_target() -> void:
+	var view := _capture_page(true)
+	view._consume_item = func(_id, _count): return false
+	$CaptureBattle/Field.capture_sequence.player.advance(1.4)
+	assert_push_error("捕获道具扣除失败")
+	assert_eq(view.process_mode, Node.PROCESS_MODE_DISABLED)
+	assert_eq([view.battle.balls[0].species, view.battle.turns, view.failure_message], [49, 0, ""])
+	view.free()
+
+
 func test_capture_technical_failure_stops_without_a_scene_message() -> void:
 	var view := _capture_page(false)
 	view.battle.balls[0].native_arguments = []
 	$CaptureBattle/Field.capture_sequence.player.advance(1.4)
 	assert_push_error("对手没有记录原始参数")
 	assert_eq(view.process_mode, Node.PROCESS_MODE_DISABLED)
-	assert_eq([view.phase, view.failure_message], ["capture", ""])
+	assert_eq([view.phase, view.failure_message], ["error", ""])
 	view.free()
 
 
@@ -673,7 +729,7 @@ func test_clone_capacity_error_stops_callbacks_without_clearing_evidence() -> vo
 	view._content_clone(&"clone")
 	assert_push_error("精灵分身数量超过表现槽位")
 	assert_eq(view.process_mode, Node.PROCESS_MODE_DISABLED)
-	assert_eq(view.phase, "action")
+	assert_eq(view.phase, "error")
 	assert_eq(view._content_monster, content)
 	assert_false(view.exit_action.is_valid())
 	view._action_finished()

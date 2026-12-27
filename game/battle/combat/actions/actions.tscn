@@ -143,24 +143,4 @@ focus_mode = 0
 theme = SubResource("InvisibleButtons")
 flat = true
 
-[node name="ConfirmResult" type="Button" parent="." unique_id=1305066805]
-visible = false
-layout_mode = 0
-offset_left = 172.0
-offset_top = 165.0
-offset_right = 228.0
-offset_bottom = 193.0
-focus_mode = 0
-text = "确认结果"
-
-[node name="ReturnTitle" type="Button" parent="." unique_id=1865704751]
-visible = false
-layout_mode = 0
-offset_left = 172.0
-offset_top = 198.0
-offset_right = 228.0
-offset_bottom = 226.0
-focus_mode = 0
-text = "返回标题"
-
 [connection signal="animation_finished" from="FadePlayer" to="." method="_fade_finished"]

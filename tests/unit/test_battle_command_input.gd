@@ -22,20 +22,13 @@ class NoticeCapture extends Control:
 		messages.append(text)
 
 
-class ResultCapture extends Control:
-	signal finished
-	signal display_finished
-	func open(_model: RefCounted, _presentation: RefCounted, _progress: Dictionary,
-			_title: int) -> bool:
-		return true
-
 class ClockView extends "res://game/battle/presentation/battle_view/battle_view.gd":
 	var poison_completions := 0
 
 	func _refresh_display() -> void:
 		pass
 
-	func _finish_poison() -> void:
+	func _next() -> void:
 		poison_completions += 1
 		phase = "command"
 
@@ -113,20 +106,6 @@ class TouchShortcutView:
 	func _touch_command(key: int) -> void:
 		keys.append(key)
 
-
-class ReturnSelectionView:
-	extends TargetSelectionView
-
-	var return_started := false
-
-	func _begin_poison() -> bool:
-		return false
-
-	func _next() -> void:
-		pass
-
-	func _state_25() -> void:
-		return_started = true
 
 ## 战斗窗框的整屏布局载体（窗口内容区里铺满 400×240 的那个 Body）。
 const CARRIERS := {
@@ -429,6 +408,23 @@ func test_manual_command_waits_for_wheel_intro() -> void:
 	assert_eq(page.phase, "command_exit", "展开完成后允许选择")
 
 
+func test_auto_enabled_in_system_menu_takes_over_on_return() -> void:
+	var model := Battle.new([_ball(0), {}, {}], [_ball(49), {}, {}], func(_limit): return 0)
+	model.actor = 3
+	var page: Control = BattleScene.instantiate()
+	add_child_autofree(page)
+	assert_true(page.start(model, null, AssetCatalog))
+	page.press("Escape")
+	assert_eq(page.phase, "sys")
+	page.press("Book")
+	await wait_until(func():
+		if page.phase == "sys":
+			page.press("Escape")
+		return page.phase == "command_exit", 2.0)
+	assert_eq([page.auto_mode, page.phase, model.turns], [true, "command_exit", 0],
+		"回到轮盘时按当前 AUTO 选招，不能卡在拒绝手操的菜单")
+
+
 func test_book_action_toggles_auto_in_battle() -> void:
 	var model = Battle.new([_ball(0), _ball(13), _ball(49)],
 		[_ball(49), _ball(62), _ball(86)], func(_limit: int) -> int: return 0)
@@ -462,9 +458,6 @@ func test_auto_notice_and_result_follow_purchased_entitlement() -> void:
 		model.actor = 0
 		model.result = "won"
 		var page := _target_selection_page(model, ActionsScene.instantiate())
-		var result := ResultCapture.new()
-		result.name = "Result"
-		page.add_child(result)
 		page._progress = base
 		if scenario == "purchased":
 			page._progress = bought
@@ -484,8 +477,7 @@ func test_auto_notice_and_result_follow_purchased_entitlement() -> void:
 			"未购买提示一次，购买后和手操不提示")
 		if not notices.messages.is_empty():
 			assert_eq(notices.messages[0], AssetCatalog.text_message(Msg.SOURCE, Msg.Id.AUTO_BATTLE))
-		page.phase = "result"
-		page._open_result()
+		assert_true(page._prepare_settlement())
 		if scenario == "manual":
 			manual_gain = page.settlement.rows[0].experience_gain
 		var expected_gain: int = manual_gain
@@ -516,6 +508,8 @@ func test_divine_blessing_heals_and_announces_once_before_first_command() -> voi
 	assert_eq([model.balls[3].hp, page.phase, notices.messages],
 		[95, "command", ["#PFF0#C0[%s] %s" % [skill, activated]]],
 		"首个行动者未中毒也要回血并提示一次，直接进入指令菜单")
+	page._action.return_finished.emit()
+	assert_eq(model.balls[3].hp, 95, "指令阶段的回位结束通知不能再次触发回合开始")
 	page.press("Book")
 	assert_eq(model.balls[3].hp, 95, "同一回合切换 AUTO 重开菜单不重复回血")
 	MessageStack.active = old_stack
@@ -660,7 +654,6 @@ func test_passive_return_revival_uses_scene_event_and_reports_each_side_once() -
 	var page := _target_selection_page(model, ActionsScene.instantiate())
 	page._assets = AssetCatalog
 	page.phase = "position"
-	page._return_revivals_pending = true
 	page._display_balls = model.presentation_balls()
 	page._action.reset_poses(model.balls)
 	page._action.return_revival_due.connect(page._return_revival_due)
@@ -682,41 +675,9 @@ func test_passive_return_revival_uses_scene_event_and_reports_each_side_once() -
 			["#PF00#C0[%s] %s" % [name_text, activated],
 			"#PFF0#C0[%s] %s" % [name_text, activated]], null],
 		"跨过复活事件时按敌我顺序产生特效和提示")
-	page._return_revival_due()
+	page._action._timeline.advance(0.1)
 	assert_eq([page.observed_flashes.size(), notices.messages.size()], [2, 2],
 		"每只精灵只复活一次")
-	MessageStack.active = old_stack
-
-
-func test_return_completion_resolves_revival_when_event_is_skipped() -> void:
-	var old_stack: Node = MessageStack.active
-	var notices := NoticeCapture.new()
-	add_child_autofree(notices)
-	MessageStack.active = notices
-	var model := Battle.new([_ball(0), _ball(13), _ball(49)],
-		[_ball(49), _ball(62), _ball(86)], func(limit: int) -> int: return limit - 1)
-	model.balls[0].hp = 0
-	model.balls[0].passives[Battle.REVIVE_PASSIVE] = 50
-	model.balls[0].passive_slots = [[152, 1], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]
-	model.result = "won"
-	var page: Control = BattleScene.instantiate()
-	page.set_script(ReturnSelectionView)
-	add_child_autofree(page)
-	page.battle = model
-	page._assets = AssetCatalog
-	page.phase = "position"
-	page._return_revivals_pending = true
-	page._display_balls = model.presentation_balls()
-	page._action.reset_poses(model.balls)
-	page._action.return_revival_due.connect(page._return_revival_due)
-	page._action.return_finished.connect(page._finish_return)
-	page._action.begin_return({}, {})
-	page._action._timeline.get_animation(&"return").track_set_enabled(7, false)
-	page._action._timeline.advance(0.6)
-	assert_eq([page.observed_flashes.size(), notices.messages.size(), model.result],
-		[1, 1, null], "结束前补结算一次，再选择下一行动")
-	page._return_revival_due()
-	assert_eq(notices.messages.size(), 1, "结束后的迟到事件不会重复触发")
 	MessageStack.active = old_stack
 
 
@@ -806,31 +767,63 @@ func test_return_selects_next_actor_once_after_revival() -> void:
 		[_ball(49), _ball(62), _ball(86)], func(limit: int) -> int: return limit - 1)
 	for ball: Dictionary in model.balls:
 		ball.speed = 0
-	model.balls[0].speed = 300
+	model.balls[0].speed = 400
 	model.balls[0].statuses[2] = {"stacks": 1, "remaining": 3}
-	model.balls[3].speed = 200
+	model.actor = 3
+	model.balls[3].speed = 500
+	model.balls[4].hp = 0
+	model.balls[4].speed = 350
+	model.balls[4].passives[Battle.REVIVE_PASSIVE] = 50
+	model.balls[4].passive_slots = [[152, 1], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]
 	var page: Control = BattleScene.instantiate()
-	page.set_script(ReturnSelectionView)
 	add_child_autofree(page)
-	page.battle = model
-	page._selection_pending = true
-	page._finish_return()
-	assert_eq(int(model.balls[0].statuses[2].remaining), 2)
-	page._finish_return()
-	assert_eq(int(model.balls[0].statuses[2].remaining), 2, "回位重复通知不得重复选择")
+	assert_true(page.start(model, null, AssetCatalog))
+	await wait_until(func() -> bool:
+		if page.phase == "command":
+			page.press("ArrowUp")
+		return page.phase == "position", 4.0)
+	await wait_until(func() -> bool: return page.phase == "command", 2.0)
+	assert_eq([model.actor, model.turns, model.balls[0].statuses[2].remaining], [4, 1, 2],
+		"防御回位后跳过一次受控敌人，再由刚复活的队友行动")
 
 
 func test_poison_death_enters_return_before_selecting_next_actor() -> void:
-	var model := Battle.new([_ball(0), _ball(13), _ball(49)],
-		[_ball(49), _ball(62), _ball(86)], func(limit: int) -> int: return limit - 1)
+	var model := Battle.new([_ball(0), {}, {}], [_ball(49), _ball(62), {}], func(n): return n - 1)
+	model.actor = 3
+	model.balls[3].hp = 1
+	model.balls[3].statuses[27] = {"remaining": 3, "stacks": 1, "value": 100}
+	model.balls[4].speed = 500
+	model.balls[0].speed = 100
 	var page: Control = BattleScene.instantiate()
-	page.set_script(ReturnSelectionView)
 	add_child_autofree(page)
-	page.battle = model
-	model.balls[model.actor].hp = 0
-	page._finish_poison()
-	assert_true(page.return_started)
-	assert_true(page._selection_pending)
+	assert_true(page.start(model, null, AssetCatalog))
+	assert_eq([page.phase, model.actor, model.balls[3].hp], ["position", 3, 0])
+	await wait_until(func(): return page.phase == "command", 2.0)
+	assert_eq([page.phase, model.actor], ["command", 4])
+
+
+func test_victory_accepts_confirmation_only_after_result_window_opens() -> void:
+	var model := Battle.new([_ball(0), {}, {}], [_ball(49), {}, {}], func(n): return n - 1)
+	model.balls[0].hp = 0
+	model.select_actor()
+	var page: Control = BattleScene.instantiate()
+	add_child_autofree(page)
+	watch_signals(page)
+	assert_true(page.start(model, null, AssetCatalog, Story.initial_progress(0, 2)))
+	var rewards: RefCounted = page.settlement
+	page.press("Enter")
+	page.press("Book")
+	assert_eq([page.phase, page.auto_mode], ["victory_exit", false])
+	await wait_until(func() -> bool: return page.phase == "result_opening", 2.0)
+	page.press("Enter")
+	assert_signal_not_emitted(page, "settlement_ready")
+	await wait_until(func() -> bool: return page.phase == "result", 2.0)
+	page.press("Enter")
+	page.press("Enter")
+	page.press("Enter")
+	assert_signal_emitted_with_parameters(page, "settlement_ready", [rewards])
+	assert_signal_emit_count(page, "settlement_ready", 1)
+	assert_signal_emit_count(page, "completed", 1)
 
 
 func test_low_food_notice_after_win() -> void:
@@ -857,9 +850,7 @@ func test_low_food_notice_after_win() -> void:
 		page.settlement_ready.connect(func(result: RefCounted) -> void:
 			result.apply(progress, Callable(), func(_kind: String, _effect: Dictionary) -> void: pass))
 		assert_true(page._prepare_settlement())
-		page.phase = "result"
-		page._result_opened = true
-		page._result_display_finished()
+		page.phase = "result_opening"
 		page._result_display_finished()
 		var expected: Array = []
 		if food < 25:
@@ -887,9 +878,7 @@ func test_passive_settlement_notices_remain_in_global_stack() -> void:
 	page._progress = Story.initial_progress(0, 2)
 	assert_true(page._prepare_settlement())
 	assert_eq(notices.messages, [], "准备结算不提前显示被动提示")
-	page.phase = "result"
-	page._result_opened = true
-	page._result_display_finished()
+	page.phase = "result_opening"
 	page._result_display_finished()
 	var activated: String = AssetCatalog.text_message(Msg.SOURCE, Msg.Id.PASSIVE_ACTIVATED)
 	var growth: String = AssetCatalog.text_message("common/item_skill.dat", "item_skill.group.70.name")
@@ -941,7 +930,6 @@ func test_player_auto_attacks_live_target_and_manual_skill_survives_toggle() -> 
 	var actions: Control = ActionsScene.instantiate()
 	var page := _target_selection_page(model, actions)
 	page.auto_mode = true
-	page._auto_pending = true
 	actions.add_button(0, "攻击", Callable())
 	actions.add_button(1, "技能", Callable())
 	page._wheel_intro_finished()
@@ -949,9 +937,8 @@ func test_player_auto_attacks_live_target_and_manual_skill_survives_toggle() -> 
 	assert_eq([page.executed_action, page.executed_target], ["attack", 1],
 		"AUTO 即使技能可用也只攻击存活的敌人")
 	page.phase = "command"
-	page._auto_pending = true
 	page.press("Book")
-	assert_false(page.auto_mode or page._auto_pending, "关闭 AUTO 后恢复手动操作")
+	assert_false(page.auto_mode, "关闭 AUTO 后恢复手动操作")
 	page.executed = false
 	var wheel: AnimationPlayer = actions.get_node("Commands/Art/AnimationPlayer")
 	wheel.advance(0.35)
@@ -963,9 +950,9 @@ func test_player_auto_attacks_live_target_and_manual_skill_survives_toggle() -> 
 	model.balls[0].sp = model.balls[0].max_sp
 	page.phase = "command"
 	page.auto_mode = true
-	page._auto_pending = true
 	page._wheel_intro_finished()
-	assert_eq(page._auto_choice.action, "skill", "敌方 AI 不受玩家 AUTO 开关影响")
+	page._command_finished()
+	assert_eq(page.executed_action, "skill", "敌方 AI 不受玩家 AUTO 开关影响")
 
 
 func test_forced_status_remains_automatic_when_auto_is_off() -> void:
@@ -978,14 +965,11 @@ func test_forced_status_remains_automatic_when_auto_is_off() -> void:
 	var actions: Control = ActionsScene.instantiate()
 	var page := _target_selection_page(model, actions)
 	page.auto_mode = true
-	page._auto_pending = true
 	page.press("Book")
-	assert_true(page._auto_pending and not page._manual_command(),
-		"关闭 AUTO 不取消诱惑的强制自动回合")
 	page._wheel_intro_finished()
-	var choice: Dictionary = page._auto_choice
-	assert_eq(choice.action, "skill", "诱惑优先于混乱，满足条件时随机释放技能")
-	assert_true(model.action_targets("skill").has(choice.target), "诱惑时技能目标仍须有效")
+	page._command_finished()
+	assert_eq(page.executed_action, "skill", "诱惑优先于混乱，满足条件时随机释放技能")
+	assert_true(model.action_targets("skill").has(page.executed_target), "诱惑时技能目标仍须有效")
 	model.balls[5].statuses.erase(StatusEffect.Code.CHARM)
 	assert_true(not page._manual_command() and model.auto_action(true).action == "guard",
 		"混乱在 AUTO 关闭时仍强制选择普攻或防御")

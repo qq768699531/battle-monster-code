@@ -304,7 +304,7 @@ func _update_gamepad_hints() -> void:
 			var battle: Control = _field.battle_view
 			if battle.phase == "command" and battle._manual_command():
 				text = "方向:选择  A:确认  B:返回  Y:自动  LB:信息  RB:捕获"
-			elif battle.phase not in ["loading", "result", "defeat", "settlement_error"]:
+			elif battle.can_toggle_auto():
 				text = "方向:选择  A:确认  B:返回  Y:自动"
 		elif not _field.dialogue.is_empty() and _field._chat_view != null and \
 				_field._chat_view.is_visible_in_tree():

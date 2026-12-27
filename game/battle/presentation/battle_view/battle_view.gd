@@ -43,6 +43,13 @@ const Box2Prompt = preload("res://game/field/runtime/box2_prompt/box2_prompt.gd"
 const BattleAction = preload("res://game/battle/presentation/battle_action/battle_action.gd")
 const BattleActionProfile = preload("res://game/battle/combat/battle_action_profile/battle_action_profile.gd")
 const STEP_SECONDS := FramePacing.NATIVE_FRAME_SECONDS
+## 投球 → 结果特效关键帧 → 结算后收尾 → 结果窗。四段共用捕捉镜头。
+const CAPTURE_EFFECT := "capture_effect"
+const CAPTURE_SETTLED := "capture_settled"
+const CAPTURE_PHASES := ["capture", CAPTURE_EFFECT, CAPTURE_SETTLED, "capture_result"]
+const VICTORY_EXIT := "victory_exit"
+const RESULT_OPENING := "result_opening"
+const ERROR := "error"
 ## 原生 Battle_Defence_init、Battle_Capture_Action_*、Battle_Win_init。
 enum Sound {
 	VICTORY = 115,
@@ -128,10 +135,8 @@ var _action_target := -1
 ## 下一位，`selected_action` 又只记玩家的选择，所以镜头要按这份记录区分 DEFENCE 与 ATTACK／SKILL。
 var _action_kind := "attack"
 var _selection_pending := false
-var _return_revivals_pending := false
 var _content_monster: MonsterContent
 var _content_candidates: Array[int] = []
-var _buttons: Array[Button] = []
 ## 本次回合的 `Battle_Character_mRun` 的 `run_counter`（0..5）；状态 25 POSITION 收完后归 0。
 var _turn_steps := 0.0
 ## 状态 12 POISON 的 16 帧等待由战斗场景播放器持有，结束事件切 MENU。
@@ -159,17 +164,13 @@ var auto_mode := false
 var continue_after_defeat := false
 ## 原生 `BattleData + 25`：本场是否启用过 AUTO，提示最多一次，结算也读取此标志。
 var _auto_announced := false
-## AUTO／敌方 AI 的轮盘时序：原生 `Battle_Menu_mPaint` 的子状态 0 先把轮盘入场动画完整播完，
-## 末尾才调 `Battle_Menu_Auto`；`_auto_pending` 标记「等入场动画结束再选招」，
-## `_auto_choice` 暂存选出来的动作与目标。
-var _auto_pending := false
-var _auto_choice: Dictionary = {}
+## 退出动画期间保留轮盘指令。自动选招已选定目标，手操在退场后进入对应的选择页。
+var _pending_command: Dictionary = {}
 ## 逃跑窗（原生状态 18 RUN）的两段：`_flee_escaped` = 本次判定结果，`_flee_after_close`
 ## 是关窗后要做的事（`command` 取消回指令窗、`result` 重开窗显示结果、`finish` 成功回地图、
 ## `position` 失败进回位）。
 var _flee_escaped := false
 var _flee_after_close := ""
-var _pending_command := ""
 var selected_item: Dictionary = {}
 var _progress: Dictionary = {}
 var _consume_item: Callable
@@ -178,8 +179,6 @@ var _presentation: RefCounted
 ## 胜利结算（原生状态 26）：`Battle_Win_SetResult` 一次算好的经验／金币／掉落，
 ## 由 `Result` 窗口展示，窗口打开后由调用方发放奖励。
 var settlement: RefCounted
-var _result_opened: bool = false
-var _settlement_announced := false
 ## `Evt_stdSET(3, 物种)` 的事件掉落查询（由 `field_runtime` 接到 `story.event_drop_for`）。
 var event_drop: Callable = Callable()
 var _capture_caught := false
@@ -267,15 +266,11 @@ func start(model: RefCounted, resources: RefCounted = null, assets: Node = null,
 	$Actions.show()
 	$Field.reset_hud()
 	settlement = null
-	_result_opened = false
-	_settlement_announced = false
 	_field.capture_sequence.reset()
-	_capture_caught = false
 	_action.clear_effects()
 	_closed = false
 	_auto_announced = false
-	_auto_pending = false
-	_auto_choice = {}
+	_pending_command = {}
 	# 原生 `Battle_Win_SetResult:373` 把 `BattleData + 24` 起 0x60 字节清零，
 	# 所以新一场从手操开始。
 	auto_mode = false
@@ -331,7 +326,7 @@ func start(model: RefCounted, resources: RefCounted = null, assets: Node = null,
 	_display_balls = battle.presentation_balls()
 	_announce_opening_passive()
 	_begin_turn()
-	return not _closed
+	return not _closed and phase != ERROR
 
 
 func _load_monster_actions(species: int) -> bool:
@@ -367,7 +362,7 @@ func _load_action(identity: String, action: int) -> bool:
 
 ## 一步已应用：把模块算好的状态落成提示，再重画。本页不再逐帧算姿态／位移。
 func _action_stepped() -> void:
-	if phase != "action" or _closed or process_mode == Node.PROCESS_MODE_DISABLED:
+	if phase != "action" or _closed:
 		return
 	var pending: Array = _action.notes.duplicate()
 	_action.notes.clear()
@@ -383,7 +378,7 @@ func _action_stepped() -> void:
 
 
 func _action_finished() -> void:
-	if phase == "action" and not _closed and process_mode != Node.PROCESS_MODE_DISABLED:
+	if phase == "action" and not _closed:
 		_content_monster = null
 		_applied_steps = -1
 		_state_25()
@@ -401,7 +396,7 @@ func _action_finished() -> void:
 ## 工程回槽曲线由 `battle_action.tscn` 的半程关键帧定义。
 func _state_25() -> void:
 	# ITEM2 与攻击、技能、防御一样，在进入 POSITION 时结算，回位复活检查后再选人。
-	if phase == "action" and _action_kind in ["attack", "skill", "guard", "item"]:
+	if phase == "action":
 		battle.finish_deferred_action()
 		_selection_pending = true
 	else:
@@ -420,17 +415,15 @@ func _state_25() -> void:
 			from[index] = $Field.actor_idle_return_shift(index, _display_balls[index])
 		_action.set_idle_pose(index)
 	phase = "position"
-	_return_revivals_pending = true
 	$Field.set_scene_motion_targets(targets)
 	_action.begin_return(from, targets)
 	_refresh_display()
 
 
-## 场景事件与结束信号共用一次性检查，确保跳过方法轨时仍在胜败判断前结算。
+## 回位第 10 帧的场景事件负责复活，动画结束仅推进下一回合。
 func _return_revival_due() -> void:
-	if phase != "position" or _closed or not _return_revivals_pending:
+	if phase != "position" or _closed:
 		return
-	_return_revivals_pending = false
 	var revived: Array[int] = battle.revive_by_passive()
 	if not revived.is_empty():
 		_display_balls = battle.presentation_balls()
@@ -441,7 +434,8 @@ func _return_revival_due() -> void:
 
 
 func _finish_return() -> void:
-	_return_revival_due()
+	if phase != "position" or _closed:
+		return
 	# 全部对象已经回到编队槽，下一回合的后移从 0 重新数。
 	$Field.set_scene_motion_targets({})
 	_turn_steps = 0
@@ -480,24 +474,13 @@ func _begin_poison() -> bool:
 	# 毒发的这一跳在原生是场上数字（`Battle_Poison_init` → `Param_dmgPOISON` → `Param_dmgNUMBER`
 	# 的 kind 14 对象），不进提示栈，也没有对应的文字提示；数字由 `popups` 画。
 	_refresh_display()
-	if response.get("died", false):
-		_finish_poison()
+	if response.died:
+		# 致死毒伤直接进入 POSITION，存活者才会收到毒发动画结束信号。
+		_selection_pending = true
+		_state_25()
 	else:
 		_poison_player.play(&"poison")
 	return true
-
-
-func _finish_poison() -> void:
-	if _closed:
-		return
-	if battle.result == null:
-		var index := int(battle.actor)
-		if index >= 0 and not battle.balls[index].is_empty() and int(MemberState.value(battle.balls[index], "hp")) <= 0:
-			# 被毒打倒：原生走 `BattleCanvas_SetNext(POSITION)` 让状态 25 处理阵亡并换下一位。
-			_selection_pending = true
-			_state_25()
-			return
-	_next()
 
 
 func _restore_message_position() -> void:
@@ -519,7 +502,7 @@ func _process(_delta: float) -> void:
 	if not _started or _closed or battle == null:
 		return
 	# 捕捉期间相机和演员由各自的场景轨道驱动，只在结算事件刷新战场。
-	if phase in ["capture", "capture_result"]:
+	if phase in CAPTURE_PHASES:
 		return
 	if phase == "command":
 		var steps := _run_counter()
@@ -534,7 +517,7 @@ func _process(_delta: float) -> void:
 		if changed:
 			return
 	# 状态 26 的进场：等待场景动画按平方序列滑出底部信息，再开窗口。
-	if phase == "result" and not $Field.hud_exited():
+	if phase in [VICTORY_EXIT, RESULT_OPENING]:
 		return
 	# POISON 的 16 帧等待由场景片段结束事件推进，不按渲染帧累计或丢弃时间余量。
 	if phase == "poison":
@@ -567,8 +550,8 @@ func _poison_reaction_finished() -> void:
 
 
 func _poison_finished(_animation: StringName) -> void:
-	if phase == "poison":
-		_finish_poison()
+	if phase == "poison" and not _closed:
+		_next()
 
 
 func _object_fade_finished(_animation: StringName) -> void:
@@ -576,10 +559,23 @@ func _object_fade_finished(_animation: StringName) -> void:
 	_refresh_display()
 
 
+## 节点停播后宿主仍可直接转发按键。错误态没有指令或结算出口，保留现场供排查。
+func _stop_on_error() -> void:
+	phase = ERROR
+	process_mode = Node.PROCESS_MODE_DISABLED
+
+
+## 已提交的行动失败时，空响应表示模型已报告具体原因。
+func _action_succeeded(response: Dictionary) -> bool:
+	if not response.is_empty():
+		if response.ok:
+			return true
+		push_error(response.error)
+	_stop_on_error()
+	return false
+
+
 func _next() -> void:
-	phase = "command"
-	_auto_pending = false
-	_auto_choice = {}
 	for index in range(battle.balls.size()):
 		if battle.balls[index].is_empty():
 			continue
@@ -621,18 +617,11 @@ func _next() -> void:
 			$Flee.open_window()
 			_refresh_display()
 			return
-		else:
-			_set_note("战斗结束 · 确认结果")
-			_button(200, "确认结果", _finish)
-	elif not _manual_command():
-		# 原生 `Battle_Menu_mPaint` 子状态 0：轮盘先完整播入场（7 帧），末尾才 `Battle_Menu_Auto`。
-		# 所以 AUTO／敌方 AI／强制自动回合也先摆出轮盘，等入场动画结束后再选招，之后同样走
-		# 接受（1–5）／退出（6–10）动画与淡出。
-		_auto_pending = true
-		_command_buttons()
-	else:
-		phase = "command"
-		_command_buttons()
+		push_error("未知战斗结果：%s" % battle.result)
+		_stop_on_error()
+		return
+	phase = "command"
+	_command_buttons()
 	_refresh_display()
 
 
@@ -640,6 +629,7 @@ func _next() -> void:
 ## 底部友方怪物信息按 `BattleCanvas_mon_DrawUI` 的平方序列滑出并隐藏，右侧常驻触控键
 ## （OK／MON INFO／AUTO／CAPTURE／CLR）由 `EFC_mainTouchINIT` 全部撤掉，滑完才开 228×240 窗口。
 func _begin_victory() -> void:
+	phase = VICTORY_EXIT
 	if not _prepare_settlement():
 		return
 	audio_stop_requested.emit()
@@ -647,8 +637,6 @@ func _begin_victory() -> void:
 	_clear_buttons()
 	$Actions.hide()
 	$Field.start_hud_exit()
-	if $Field.hud_exited():
-		_open_result()
 
 
 ## 原生状态 26 WIN：`Battle_Win_init` 先 `Battle_Win_SetResult` 算好经验／金币／掉落，
@@ -656,32 +644,29 @@ func _begin_victory() -> void:
 ## `JC_fxt2Return(13)`（一般战斗）或 `(14)`（`GameState == GAME_STATE_FIELD`，即剧情事件战）。
 ## 窗口打开完成后先恢复栈位置，再依次显示被动提示并发放奖励；数字展示不决定发放时机。
 func _open_result() -> void:
-	if phase != "result" or battle == null or battle.result != "won" or _result_opened:
+	if phase != VICTORY_EXIT or _closed:
 		return
-	if not _prepare_settlement():
-		return
-	_result_opened = true
+	phase = RESULT_OPENING
 	var title_id: int = 14
 	if battle.allow_flee:
 		title_id = 13
-	$Result.open(settlement, _presentation, _progress, title_id)
+	if not $Result.open(settlement, _presentation, _progress, title_id):
+		_stop_on_error()
 
 
 func _prepare_settlement() -> bool:
-	if settlement != null:
-		return true
 	settlement = Settlement.create(battle, _progress, _presentation.catalog,
 		battle._random, _auto_announced, event_drop)
 	if settlement == null:
-		process_mode = Node.PROCESS_MODE_DISABLED
+		_stop_on_error()
 		return false
 	return true
 
 
 func _result_display_finished() -> void:
-	if _closed or phase != "result" or not _result_opened or settlement == null or _settlement_announced:
+	if phase != RESULT_OPENING or _closed:
 		return
-	_settlement_announced = true
+	phase = "result"
 	_restore_message_position()
 	for notice: Dictionary in settlement.passive_notices:
 		_say_effect_activated(int(notice.owner), int(notice.effect))
@@ -701,33 +686,39 @@ func _request_command(action: String) -> void:
 		return
 	# 原生 `Battle_Menu_mKeyPressed` 只在子状态 1（入场动画已播完）接受按键；AUTO／敌方 AI
 	# 的入场动画期间由 `_wheel_intro_finished` 选招，这里不再让手动输入插队。
-	if _auto_pending or not _manual_command() or $Actions.is_intro_playing():
+	if not _manual_command() or $Actions.is_intro_playing():
 		return
-	if action == "skill" and not Battle.skill_available(battle.balls[battle.actor]):
-		_choose(action)
+	var ball: Dictionary = battle.balls[battle.actor]
+	if action == "skill" and not Battle.skill_available(ball):
+		var wait_turns := Battle.skill_wait_turns(ball)
+		if wait_turns > 0:
+			MessageStack.say_record(Msg.Id.SKILL_WAIT, [wait_turns])
+		else:
+			MessageStack.say_record(Msg.Id.SKILL_SP_SHORTAGE)
+		_refresh_display()
 		return
 	if action == "flee" and not battle.allow_flee:
 		return
-	_pending_command = action
-	_auto_pending = false
-	_auto_choice = {}
+	_exit_wheel({"action": action})
+
+
+func _exit_wheel(command: Dictionary) -> void:
+	_pending_command = command
 	phase = "command_exit"
-	$Actions.select_command(action)
+	$Actions.select_command(command.action)
 	_refresh_display()
 
 
 func _command_finished() -> void:
 	if phase != "command_exit" or _closed:
 		return
-	var action := _pending_command
-	_pending_command = ""
-	phase = "command"
+	var command := _pending_command
+	_pending_command = {}
+	var action: String = command.action
 	# AUTO／敌方 AI 的选招在入场结束时就已经定了目标（原生随后照常进 TARGET 并由 AUTO 确认），
 	# 这里直接把那份目标交给行动解析；轮盘的接受／退出／淡出已经播完。
-	if not _auto_choice.is_empty():
-		var choice := _auto_choice
-		_auto_choice = {}
-		_run(String(choice.action), int(choice.target))
+	if command.has("target"):
+		_run(action, command.target)
 		return
 	if action == "item":
 		_open_items("item")
@@ -740,36 +731,21 @@ func _command_finished() -> void:
 ## 轮盘入场动画（`obj/b_icon2` 动作 0）播完：原生 `Battle_Menu_mPaint` 的子状态 0 在这一刻
 ## 调 `Battle_Menu_Auto`，所以 AUTO／敌方 AI 与玩家看到的是同一套轮盘与退场动画。
 func _wheel_intro_finished() -> void:
+	if phase != "command" or _closed:
+		return
 	$Field.set_scene_motion_targets({})
-	if not _auto_pending or phase != "command" or _closed:
+	if _manual_command():
 		return
-	if battle == null or battle.result != null:
-		return
-	_auto_pending = false
-	_auto_choice = battle.auto_action(battle.get_manual())
-	if _auto_choice.is_empty():
+	var choice: Dictionary = battle.auto_action(battle.get_manual())
+	if choice.is_empty():
 		battle.select_actor()
 		_begin_turn()
 		return
-	var action := String(_auto_choice.action)
-	_pending_command = action
-	phase = "command_exit"
-	$Actions.select_command(action)
-	_refresh_display()
+	_exit_wheel(choice)
 
 
 func _choose(action: String) -> void:
-	if phase != "command":
-		return
 	var ball: Dictionary = battle.balls[battle.actor]
-	if action == "skill" and not Battle.skill_available(ball):
-		var wait_turns := Battle.skill_wait_turns(ball)
-		if wait_turns > 0:
-			MessageStack.say_record(Msg.Id.SKILL_WAIT, [wait_turns])
-		else:
-			MessageStack.say_record(Msg.Id.SKILL_SP_SHORTAGE)
-		_refresh_display()
-		return
 	selected_action = action
 	var candidates: Array[int] = battle.action_targets(action)
 	if candidates.is_empty():
@@ -788,8 +764,6 @@ func _choose(action: String) -> void:
 
 
 func _open_sys_menu() -> void:
-	if phase != "command" or _closed:
-		return
 	if not _sys_ready:
 		return
 	phase = "sys"
@@ -802,7 +776,7 @@ func _open_sys_menu() -> void:
 ## 覆盖层关窗动画结束后交回控制权：原生 `Battle_Clear_mRun` 的返回码 0
 ## （`SetNext(BATTLE_STATE_MENU, 0)`）回到的是指令菜单，`Battle_Menu_init` 重新摆好图标。
 func _sys_menu_closed() -> void:
-	if _closed:
+	if phase != "sys" or _closed:
 		return
 	phase = "command"
 	$Actions.show()
@@ -824,13 +798,17 @@ func _announce_auto_mode() -> void:
 		MessageStack.say_record(Msg.Id.AUTO_BATTLE)
 
 
+func can_toggle_auto() -> bool:
+	return phase not in ["loading", VICTORY_EXIT, RESULT_OPENING, "result", "defeat", ERROR]
+
+
 func _touch_command(key: int) -> void:
 	var keys := {TouchCode.Key.OK: "Enter", TouchCode.Key.BACK: "Escape",
 		TouchCode.Pad.UP: "ArrowUp", TouchCode.Pad.DOWN: "ArrowDown",
 		TouchCode.Pad.LEFT: "ArrowLeft", TouchCode.Pad.RIGHT: "ArrowRight"}
 	if keys.has(key):
 		press(keys[key])
-	elif key == TouchKey.AUTO and not phase in ["loading", "result", "defeat", "settlement_error"]:
+	elif key == TouchKey.AUTO and can_toggle_auto():
 		# 原生 `BattleCanvas_mKeyPressed:14-59`：AUTO 键在 WIN／DIE 以外的**所有**战斗状态都
 		# 翻转 `BattleData + 24`（`:19` 的 `0x34000000` 掩掉 26／28／29）；MENU／TARGET 那两支
 		# 还要 `SetNext(state, 0)` 让这一手按新状态重来（这里对应 `_next()`）。
@@ -838,13 +816,11 @@ func _touch_command(key: int) -> void:
 		if auto_mode:
 			_announce_auto_mode()
 			# 手操的这一手立刻交给 AUTO；敌方回合与已经在自动选招时不必重开轮盘。
-			if phase in ["command", "target"] and battle.get_manual() and not _auto_pending:
+			if phase in ["command", "target"] and battle.get_manual() and not battle.forced_auto():
 				_next()
 			else:
 				_refresh_display()
 		else:
-			# 强制自动回合不受开关影响，不能清掉待定选招。
-			if _manual_command(): _auto_pending = false
 			_refresh_display()
 	elif phase == "command" and _manual_command():
 		if key == TouchKey.MON_INFO:
@@ -896,8 +872,6 @@ func press(key: String) -> void:
 		elif confirm:
 			$Defeat.accept()
 	elif phase == "flee":
-		if $Flee.is_transitioning():
-			return
 		if key == "Escape":
 			$Flee.cancel()
 		elif key in ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]:
@@ -908,15 +882,9 @@ func press(key: String) -> void:
 		# 原生 `Battle_Capture_Action_mKeyPressed`：只有结果窗稳态时 OK 才关窗（相位 4 → -1）。
 		if confirm and not $CaptureBox.is_transitioning():
 			$CaptureBox.close_window()
-	elif phase == "settlement_error":
-		if confirm:
-			_exit_to_title()
 	elif phase == "result":
 		if settlement != null:
 			$Result.handle_key(key)
-		elif not $Field.hud_exited():
-			# 原生状态 26 子状态 0（开窗前）不响应确认：滑出动画期间按确认不能直接回地图。
-			pass
 	elif phase == "command":
 		if key == "Escape":
 			_open_sys_menu()
@@ -1027,7 +995,7 @@ func _use_item() -> void:
 	var item_id: int = int(selected_item.get("id", -1))
 	if item_id < 0 or not _consume_item.is_valid():
 		push_error("战斗道具记录或扣除入口不可用")
-		process_mode = Node.PROCESS_MODE_DISABLED
+		_stop_on_error()
 		return
 	if _inventory_count(item_id) <= 0:
 		phase = "target"
@@ -1037,7 +1005,7 @@ func _use_item() -> void:
 	var response: Dictionary = battle.begin_item(selected_item, target)
 	if not response.get("ok", false):
 		push_error("战斗道具使用失败：%s" % str(response.get("error", "")))
-		process_mode = Node.PROCESS_MODE_DISABLED
+		_stop_on_error()
 		return
 	var code: int = int(response.get("code", 0))
 	if response.has("passive_slots_before"):
@@ -1045,7 +1013,7 @@ func _use_item() -> void:
 	# 扣道具只看 `Ball_stdUse` 的 `v6`：经验窗口、随机生成等分支也要扣，并不止会播特效的那几种。
 	if bool(response.get("consumed", false)) and not _consume_item.call(item_id, 1):
 		push_error("战斗道具扣除失败：%d" % item_id)
-		process_mode = Node.PROCESS_MODE_DISABLED
+		_stop_on_error()
 		return
 	# 原生 `Battle_Target_mKeyPressed` 是 `Game_infoInit` 的调用点之一。
 	_set_note(_item_message(code))
@@ -1091,7 +1059,7 @@ func _run_capture() -> void:
 	var item_id: int = int(selected_item.get("id", -1))
 	if item_id < 0 or not _consume_item.is_valid():
 		push_error("捕获道具记录或扣除入口不可用")
-		process_mode = Node.PROCESS_MODE_DISABLED
+		_stop_on_error()
 		return
 	if _inventory_count(item_id) <= 0:
 		phase = "target"
@@ -1103,7 +1071,6 @@ func _run_capture() -> void:
 	_acting_actor = battle.actor
 	_action_target = target
 	_action_kind = "capture"
-	_capture_caught = false
 	_action.stop()
 	_turn_steps = 0
 	_display_balls[target].direction = BattleSide.Code.ENEMY
@@ -1119,22 +1086,12 @@ func _capture_thrown() -> void:
 	if phase != "capture" or _closed:
 		return
 	var response: Dictionary = battle.throw_capture(selected_item, _action_target, _consume_item)
-	if response.is_empty():
-		process_mode = Node.PROCESS_MODE_DISABLED
-		return
-	if not response.get("ok", false):
-		_field.capture_sequence.reset()
-		_field.set_scene_motion_targets({})
-		battle_music_requested.emit()
-		phase = "target"
-		if response.has("block"):
-			_capture_notice(response.block)
-		else:
-			_set_note("无法捕获：%s" % str(response.get("error", "未知错误")))
-		_refresh_display()
+	# 目标确认时已检查捕获条件和库存，投球后不能把扣除失败当作玩家取消。
+	if not _action_succeeded(response):
 		return
 	_capture_caught = response.caught
 	selected_item = {}
+	phase = CAPTURE_EFFECT
 	_field.capture_sequence.play_result(_capture_caught)
 
 
@@ -1195,7 +1152,7 @@ func _run(action: String, chosen_target: int) -> void:
 		var sequence_error: String = _content_sequence_error(clips)
 		if not sequence_error.is_empty():
 			push_error(sequence_error)
-			process_mode = Node.PROCESS_MODE_DISABLED
+			_stop_on_error()
 			return
 		content_hits = []
 		var events: Dictionary = $Field.content_events(_acting_actor, clips, _content_monster.clone_clips)
@@ -1212,15 +1169,7 @@ func _run(action: String, chosen_target: int) -> void:
 	else:
 		response = battle.act(action, chosen_target, frame_counts, segment_frames,
 			true, content_hits, content_clones_all)
-	if response.is_empty():
-		process_mode = Node.PROCESS_MODE_DISABLED
-		return
-	if not response.get("ok", false):
-		phase = "settlement_error"
-		_set_note("无法执行战斗：%s；返回标题后请读取存档。" % str(response.get("error", "未知错误")))
-		$Actions.show()
-		_button(200, "返回标题", _exit_to_title)
-		_refresh_display()
+	if not _action_succeeded(response):
 		return
 	_action_target = int(response.target)
 	if _content_monster != null:
@@ -1244,14 +1193,13 @@ func _run(action: String, chosen_target: int) -> void:
 		_action.begin_content(_display_balls, battle.balls, _acting_actor, action == "skill")
 		_refresh_display()
 		if not $Field.play_content_sequence(_acting_actor, clips):
-			process_mode = Node.PROCESS_MODE_DISABLED
+			_stop_on_error()
 	else:
 		_action.play(response.steps, _display_balls, battle.balls, battle.resolve_action_step)
 
 
 func _content_hit(hit_id: StringName, target: int) -> void:
-	if phase != "action" or _content_monster == null or \
-			process_mode == Node.PROCESS_MODE_DISABLED:
+	if phase != "action" or _content_monster == null:
 		return
 	var sounds: Array[int] = []
 	var hits: Array[Dictionary] = battle.resolve_content_hit(
@@ -1260,8 +1208,7 @@ func _content_hit(hit_id: StringName, target: int) -> void:
 
 
 func _content_clone(clone_id: StringName) -> void:
-	if phase != "action" or _content_monster == null or \
-			process_mode == Node.PROCESS_MODE_DISABLED:
+	if phase != "action" or _content_monster == null:
 		return
 	var key := String(clone_id)
 	var config: Dictionary = _content_monster.clone_events.get(key, {})
@@ -1280,25 +1227,23 @@ func _content_clone(clone_id: StringName) -> void:
 		var slot: int = _action.add_content_clone(entry, $Field.content_clone_capacity())
 		if slot < 0:
 			push_error("精灵分身数量超过表现槽位")
-			process_mode = Node.PROCESS_MODE_DISABLED
+			_stop_on_error()
 			return
 		$Field.register_content_clone(slot, clone_target)
 		_refresh_display()
 		if not $Field.play_content_clone(slot, _content_monster.clone_clips[key]):
-			process_mode = Node.PROCESS_MODE_DISABLED
+			_stop_on_error()
 			return
 
 
 func _content_clone_finished(slot: int) -> void:
-	if phase == "action" and _content_monster != null and \
-			process_mode != Node.PROCESS_MODE_DISABLED:
+	if phase == "action" and _content_monster != null:
 		_action.remove_content_clone(slot)
 		_refresh_display()
 
 
 func _content_reaction_finished(actor: int) -> void:
-	if phase == "action" and _content_monster != null and \
-			process_mode != Node.PROCESS_MODE_DISABLED:
+	if phase == "action" and _content_monster != null:
 		_action.content_reaction_finished(actor)
 
 
@@ -1341,17 +1286,16 @@ func _say_passive_record(owner: int, passive_id: int) -> void:
 		_assets.text_message(Msg.SOURCE, Msg.Id.PASSIVE_ACTIVATED)])
 
 
-## 两条结果片段各有一个结算事件。重复通知不会再扣球、入包或选择行动者。
+## 成功与失败片段各有一个结算事件，入包和音效通知发生在退出判定阶段之后。
 func _settle_capture() -> void:
-	if phase != "capture" or _closed or process_mode == Node.PROCESS_MODE_DISABLED:
+	if phase != CAPTURE_EFFECT or _closed:
 		return
 	if _capture_caught and not _capture_monster.is_valid():
 		push_error("捕获入口不可用")
-		process_mode = Node.PROCESS_MODE_DISABLED
+		_stop_on_error()
 		return
+	phase = CAPTURE_SETTLED
 	var outcome: Dictionary = battle.finish_capture()
-	if outcome.is_empty():
-		return
 	if outcome.caught or outcome.escaped:
 		_display_balls[_action_target] = {}
 	if outcome.caught:
@@ -1360,7 +1304,7 @@ func _settle_capture() -> void:
 		if grant == MonsterAcquisition.Outcome.BAG_FULL:
 			_set_note("怪物背包已满，捕获到的精灵没有入包")
 		elif grant == MonsterAcquisition.Outcome.INVALID_DATA:
-			process_mode = Node.PROCESS_MODE_DISABLED
+			_stop_on_error()
 			return
 	else:
 		effect_requested.emit(Sound.CAPTURE_FAILURE)
@@ -1372,7 +1316,7 @@ func _settle_capture() -> void:
 ## 原生 `Battle_Capture_Action_mPaint`：演出收尾后开 Box2 结果窗（`Menu_win_Box2_DrawOk`），
 ## 正文是 msg.fxt 12「抓捕成功」／11「抓捕失败」；按下 OK 收窗后才切 POSITION。
 func _open_capture_result() -> void:
-	if phase != "capture" or _closed or process_mode == Node.PROCESS_MODE_DISABLED:
+	if phase != CAPTURE_SETTLED or _closed:
 		return
 	phase = "capture_result"
 	var message := Msg.Id.CAPTURE_FAILED
@@ -1466,10 +1410,6 @@ func _shake_hit() -> void:
 
 
 func _choose_flee() -> void:
-	if phase != "command":
-		return
-	if not battle.allow_flee:
-		return
 	phase = "flee"
 	_flee_escaped = false
 	_flee_after_close = ""
@@ -1490,8 +1430,6 @@ func _free_revive_enabled() -> bool:
 ## 整屏先 `Battle_info_Capture()` 拍成模糊半透明底
 ## （`$Defeat` 是 WindowTransition，背景层由 `UiWindows` 的窗口栈统一挂），每条消息均完整收窗后再开窗。
 func _open_defeat() -> void:
-	if phase == "defeat" or _closed:
-		return
 	phase = "defeat"
 	_clear_buttons()
 	$Defeat.show()
@@ -1566,19 +1504,16 @@ func _defeat_confirmed() -> void:
 ## 原生子状态 3 的「是」：扣 1 个复活道具（`Item_stdDels(7, 23, 1, 1)`）→ 全队
 ## `Battle_Die_Revival` 回满 → 子状态 4「全部复活了」；确定后 `SetNext(POSITION)` 继续战斗。
 func _defeat_revive() -> void:
-	if battle.result != "lost":
-		return
 	if _defeat_page == DefeatPage.ITEM:
 		var item_id: int = Battle.revive_item_id()
 		if not _consume_item.is_valid():
 			push_error("复活道具扣除入口不可用")
-			process_mode = Node.PROCESS_MODE_DISABLED
+			_stop_on_error()
 			return
 		if not _consume_item.call(item_id, 1):
-			_set_note("复活道具数量不足。")
+			push_error("复活道具扣除失败：%d" % item_id)
+			_stop_on_error()
 			return
-	elif _defeat_page != DefeatPage.FREE_REVIVE or not _free_revive_enabled():
-		return
 	battle.revive()
 	_display_balls = battle.presentation_balls()
 	_action.stop()
@@ -1652,10 +1587,7 @@ func _flee_chosen(accepted: bool) -> void:
 	# 原生 `Battle_Run_mKeyPressed` 在关窗之前就掷 `Param_atkIsRUNAWAY()`，把结果写进
 	# 答案字段；关窗（相位 −4）后 `Battle_Run_mRun` 才重开窗显示 msg 8／9。
 	var response: Dictionary = battle.flee()
-	if not response.ok:
-		# 逃跑被拒（事件战／演示模式）：关窗回指令。
-		_flee_after_close = "command"
-		$Flee.close_window()
+	if not _action_succeeded(response):
 		return
 	_flee_escaped = bool(response.escaped)
 	_flee_after_close = "result"
@@ -1748,12 +1680,10 @@ func _clear_buttons() -> void:
 		_turn_steps = maxf(_turn_steps, player.current_animation_position / STEP_SECONDS)
 	$Actions.clear()
 	$Field.set_scene_motion_targets({})
-	_buttons.clear()
 
 
 func _button(x: float, text: String, callback: Callable, enabled := true) -> void:
 	$Actions.add_button(x, text, callback, enabled)
-	_buttons.assign($Actions.buttons)
 
 
 func _position(index: int) -> Vector2:
@@ -1769,7 +1699,7 @@ func _camera_focus(seat_actor: int) -> Vector2:
 	# 状态 25 走 `Battle_Position_mRun` 的 `0x36E3A` → `Battle_mapFOCUS`，而那份焦点
 	# 全库只在 `BattleCanvas_load:39-40` 写过一次，所以要插回的是**加载时的焦点**，不是下一位
 	# 行动者的槽位——跟着下一位走会让滑回期间整幅画面（背景与所有战斗对象）多偏 18 像素。
-	if phase in ["position", "capture", "capture_result"]:
+	if phase == "position" or phase in CAPTURE_PHASES:
 		return $Field.load_focus()
 	if phase in ["action", "result"]:
 		# 防御：原生 `Battle_Defence_mRun` 每帧 `Battle_objGetPosition2(行动者, …, a4: 70)` 后
@@ -1816,7 +1746,7 @@ func _refresh_display() -> void:
 	$Flee.visible = phase == "flee"
 	# 行动期间 `battle.actor` 已经指向下一个行动者，站位要按本回合记下的行动者算。
 	var seat_actor := -1
-	if phase in ["action", "result", "capture", "capture_result"]:
+	if phase in ["action", "result"] or phase in CAPTURE_PHASES:
 		seat_actor = _acting_actor
 	elif battle != null:
 		seat_actor = int(battle.actor)

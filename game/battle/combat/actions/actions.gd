@@ -64,13 +64,10 @@ func bind_retreat(targets: Dictionary, actor: int) -> void:
 
 
 func add_button(_x: float, text: String, callback: Callable, enabled := true) -> void:
-	var names := {"攻击": "Commands/Attack", "技能": "Commands/Skill",
-		"防御 ↑": "Commands/Guard", "逃跑": "Commands/Flee", "道具": "Commands/Item",
-		"确认结果": "ConfirmResult", "返回标题": "ReturnTitle"}
-	var button: Button = get_node(names[text])
-	if button == $ReturnTitle:
-		button.text = text
-	if button.get_parent() == $Commands and not $Commands.visible:
+	var commands := {"攻击": $Commands/Attack, "技能": $Commands/Skill,
+		"防御 ↑": $Commands/Guard, "逃跑": $Commands/Flee, "道具": $Commands/Item}
+	var button: Button = commands[text]
+	if not $Commands.visible:
 		$Commands.show()
 		var animation: AnimationPlayer = $Commands/Art/AnimationPlayer
 		animation.stop()

@@ -234,7 +234,6 @@ func test_battle_warning_tracks_live_inventory_and_hud_transitions() -> void:
 		"野外和当前战斗各连接一次")
 	view.set_process(false)
 	view._action.stop()
-	view._auto_pending = false
 	view.phase = "action"
 	view._clear_buttons()
 	view._refresh_display()
@@ -261,7 +260,8 @@ func test_battle_warning_tracks_live_inventory_and_hud_transitions() -> void:
 	view._refresh_display()
 	await wait_seconds(0.65)
 	assert_true(indicator.is_visible_in_tree(), "队伍收起后恢复当前满袋图标")
-	view._begin_victory()
+	# 这里只验证 HUD 退场，当前战斗仍在进行，不能触发胜利结算。
+	view._field.start_hud_exit()
 	await wait_seconds(0.55)
 	assert_false(indicator.is_visible_in_tree(), "结果阶段跟随队伍 HUD 退场")
 	field._close_battle()

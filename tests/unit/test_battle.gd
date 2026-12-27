@@ -1004,7 +1004,8 @@ func test_legacy_suite() -> void:
 	for index in range(3, down.balls.size()):
 		down.balls[index].hp = 0
 	down.result = "lost"
-	assert_true(down.revive() and down.result == null, "revival resumes the battle")
+	down.revive()
+	assert_null(down.result, "revival resumes the battle")
 	assert_eq([int(down.balls[3].hp), int(down.balls[5].sp), int(down.balls[4].speed)],
 		[int(down.balls[3].max_hp), int(down.balls[5].max_sp), int(down.balls[4].stats[5])],
 		"revival refills speed, HP and SP")
@@ -2551,7 +2552,8 @@ func test_native_defeat_full_revival() -> void:
 		ball.ai_target_group = 1
 	battle.select_actor()
 	assert_eq(battle.result, "lost")
-	assert_true(battle.revive())
+	battle.revive()
+	assert_null(battle.result)
 	for ball in battle.balls.slice(3):
 		assert_eq([ball.hp, ball.sp, ball.speed, ball.ai_target_group], [100, 100, 100, 0])
 

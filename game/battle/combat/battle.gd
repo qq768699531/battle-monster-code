@@ -454,9 +454,7 @@ static func revive_item_id() -> int:
 ## 回待机；`Battle_Die_mRun` 的 4／8 段随后 `BattleCanvas_SetNext(BATTLE_STATE_POSITION)`，
 ## 也就是「复活后这场战斗继续」，而不是回标题。`Ball_stdInit` 不碰 `Param` 效果槽，所以这里
 ## 也不清 `guard`。
-func revive() -> bool:
-	if result != "lost":
-		return false
+func revive() -> void:
 	for index in range(3, balls.size()):
 		var ball: Dictionary = balls[index]
 		if ball.is_empty():
@@ -468,7 +466,6 @@ func revive() -> bool:
 		ball["ai_target_group"] = AiTargetGroup.NONE
 	result = null
 	select_actor()
-	return true
 
 
 static func drop_table_error() -> String:
@@ -1626,8 +1623,6 @@ func capture(item: Dictionary, target_index: int, consume_item: Callable) -> Dic
 
 ## Battle_Hero_procNext：投球动作结束才扣球并确定结果，目标仍留在场上。
 func throw_capture(item: Dictionary, target_index: int, consume_item: Callable) -> Dictionary:
-	if not _pending_capture.is_empty():
-		return {"ok": false, "error": "抓捕结果尚未结算"}
 	if result != null:
 		return {"ok": false, "error": "战斗已结束"}
 	if not unavailable.is_empty():
@@ -1650,11 +1645,11 @@ func throw_capture(item: Dictionary, target_index: int, consume_item: Callable) 
 		return {}
 	var block := capture_block(target)
 	if block != CaptureBlock.NONE:
-		return {"ok": false, "block": block}
+		return {"ok": false, "block": block, "error": "不符合捕获条件：%s" % CaptureBlock.keys()[block]}
 	var rating: int = capture_rating(target, item, _roll(100),
 		hero_ability, preferred_mastery, standard_level)
 	if not consume_item.call(int(item.id), 1):
-		return {"ok": false, "error": "捕获道具数量不足或背包不可用"}
+		return {"ok": false, "error": "捕获道具扣除失败：%d" % item.id}
 	_delay(actor, ActionType.CAPTURE)
 	var caught: bool = _roll(1000) < 10 * rating
 	# Battle_Capture_Action_IsCapture:99–124 原生 6、7 号球设置保存标志，究极球沿用同一规则。
@@ -1665,8 +1660,6 @@ func throw_capture(item: Dictionary, target_index: int, consume_item: Callable) 
 
 ## Battle_Capture_Action_mRun：成功入包或失败判逃走时才移除对象，随后选下一位。
 func finish_capture() -> Dictionary:
-	if _pending_capture.is_empty():
-		return {}
 	var attempt := _pending_capture
 	_pending_capture = {}
 	var target_index: int = attempt.target

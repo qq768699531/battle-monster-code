@@ -635,6 +635,24 @@ func _id_add_events(gamepad: bool) -> Array[InputEvent]:
 	return events
 
 
+func test_gamepad_auto_hint_follows_battle_until_victory() -> void:
+	var entry := Entry.new()
+	var field := FieldRuntime.new()
+	var battle := preload("res://game/battle/presentation/battle_view/battle_view.gd").new()
+	entry._gamepad_hints = GamepadHints
+	entry._field = field
+	field.battle_view = battle
+	var hints := []
+	for phase in ["action", "victory_exit", "result_opening", "result"]:
+		battle.phase = phase
+		entry._update_gamepad_hints()
+		hints.append(GamepadHints._label.text.contains("Y:自动"))
+	assert_eq(hints, [true, false, false, false])
+	battle.free()
+	field.free()
+	entry.free()
+
+
 func test_gamepad_hints_are_global_and_show_id_add_action() -> void:
 	await get_tree().process_frame
 	var button := InputEventJoypadButton.new()
