@@ -2399,6 +2399,30 @@ class NativeQuestField extends BoxField:
 		return true
 
 
+func test_native_quest_completion_hands_over_only_requested_reserve_monsters() -> void:
+	var page := FieldRuntime.QuestCompleteScene.instantiate()
+	add_child_autofree(page)
+	var table := QuestSet.load_table()
+	var provider := _provider([])
+	provider.gameplay = AssetCatalog.load_gameplay_catalog()
+	var story := _story(provider)
+	var progress := story.progress
+	# NPC 25 的任务 38 要一只 46。首只在队，第二只交出，第三只留在袋中。
+	for species in [46, 46, 46, 49]:
+		progress.monsters.append({"species": species, "level": 10,
+			"nativeArguments": [species, 10, 0, -1, 0], "nickname": 0, "experience": 0,
+			"hp": 40, "sp": 8})
+	progress.partyOrder = [0, 3]
+	var retained := [progress.monsters[0], progress.monsters[2], progress.monsters[3]]
+	var log := story.quest_log()
+	log.accept(table, 38)
+	page.view.rewarded.connect(func(_id: int, model: RefCounted): story.grant_quest_reward(model))
+	assert_true(page.view.present_quest(AssetCatalog, table, log, log.active_for(25), progress))
+	assert_true(log.is_completed(38) and not log.is_active(38))
+	assert_eq([progress.partyOrder, progress.monsters], [[0, 2], retained])
+	story.dispose()
+
+
 func test_native_quest_completion_requires_an_active_slot() -> void:
 	var notices := NoticeStack.new()
 	add_child_autofree(notices)

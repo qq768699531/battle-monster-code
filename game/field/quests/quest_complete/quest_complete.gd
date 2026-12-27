@@ -44,11 +44,21 @@ func present_quest(assets: Node, table: QuestTable, log: QuestLog, id: int,
 	var record := table.record(id)
 	if record.is_empty():
 		return false
+	var goal := log.goal_of(id)
+	if goal.kind == QuestTable.GOAL_MONSTER and \
+			QuestGoals.bag_monster_count(progress, goal.target) < goal.count:
+		return false
 	var model: RefCounted = QuestReward.new(record, progress)
 	if not open(model, Presentation.new(assets), progress, title_id):
 		return false
 	quest_id = id
 	# `Field_Quest_Complete_SetResult` 末尾的 `Qst_stdComplete(quest_id)`：置完成位并清槽。
-	log.complete(id)
+	if not log.complete(id):
+		return false
 	rewarded.emit(id, model)
+	# Qst_stdRemove(id, 1) 逐只调用 Ball_stdDels(target, 0, 1)，跳过上阵成员。
+	# 奖励行持有原袋下标，须等同步发奖写回队员后再压实精灵袋。
+	if goal.kind == QuestTable.GOAL_MONSTER:
+		for _index in goal.count:
+			StoryRuntime.remove_monster_by_species(progress, goal.target)
 	return true
