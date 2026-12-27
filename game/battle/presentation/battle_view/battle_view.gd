@@ -1034,7 +1034,9 @@ func _use_item() -> void:
 		_set_note("道具数量不足。")
 		_refresh_display()
 		return
-	var response: Dictionary = battle.use_item(selected_item, target, true)
+	var response: Dictionary = battle.begin_item(selected_item, target)
+	if response.is_empty():
+		return
 	if not response.get("ok", false):
 		push_error("战斗道具使用失败：%s" % str(response.get("error", "")))
 		process_mode = Node.PROCESS_MODE_DISABLED

@@ -731,7 +731,7 @@ func test_antidote_removes_poison_on_target_confirmation_and_keeps_other_icons()
 		7: {"remaining": -2, "stacks": 1}}
 	var page: Control = BattleScene.instantiate()
 	add_child_autofree(page)
-	var progress := {"inventory": {"1008": 1}}
+	var progress := {"inventory": {"1008": 2}}
 	assert_true(page.start(model, null, AssetCatalog, progress,
 		func(id: int, count: int) -> bool:
 			progress.inventory[str(id)] -= count
@@ -750,15 +750,19 @@ func test_antidote_removes_poison_on_target_confirmation_and_keeps_other_icons()
 	var poison: Node2D = patient.status_icons.get_child(1)
 	assert_true(poison.is_visible_in_tree())
 	page.press("Enter")
+	page.press("Enter")
 	await wait_until(func() -> bool: return page.phase == "action", 2.0)
-	assert_eq([progress.inventory["1008"], model.balls[4].statuses.keys()], [0, [7]])
+	page.press("ArrowDown")
+	page.press("Enter")
+	assert_eq([progress.inventory["1008"], model.balls[4].statuses.keys()], [1, [7]])
 	assert_eq([patient.status_icons.get_child_count(), patient.status_icons.get_child(0).is_visible_in_tree()],
 		[1, true], "解除中毒当帧仍保留沉默图标")
 	assert_eq([model.turns, model.actor], [0, 3], "道具效果播放期间仍由使用者行动")
 	await wait_until(func() -> bool: return page.phase == "position", 2.0)
 	assert_eq([model.turns, model.actor], [1, 3], "道具演出结束时结算一回合，回位后再选人")
 	await wait_until(func() -> bool: return page.phase == "command", 2.0)
-	assert_eq([model.turns, model.actor, model.balls[3].speed], [1, 4, 50], "回位后由速度最高的队友行动")
+	assert_eq([progress.inventory["1008"], model.turns, model.actor, model.balls[3].speed],
+		[1, 1, 4, 50], "连按只扣一件、结算一次，回位后由速度最高的队友行动")
 
 
 func test_item_effects_and_completion_are_driven_by_scene() -> void:

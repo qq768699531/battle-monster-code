@@ -495,13 +495,22 @@ func support_error() -> String:
 	return ""
 
 
+## 无演出时直接走完 ITEM2 和回位。战斗页由动画结束、回位结束分别推进这两步。
+func use_item(item: Dictionary, target: int) -> Dictionary:
+	var response := begin_item(item, target)
+	if item_starts_action(int(response.get("code", -1))):
+		finish_deferred_action()
+		select_actor()
+	return response
+
+
 ## 战斗内用道具：原生 `Battle_Target_mKeyPressed` 确认目标后调 `Ball_stdUseEx`，
 ## 效果与扣道具都在 `Ball_stdUse` 里——分派只有 `ItemEffect.apply` 一份，菜单侧
 ## （`MenuModel.use_item`）走同一个入口。只有进入 ITEM2 的返回码才占用行动。
 ## 返回的 `code` 是原生返回码，视图据此选 `msg.fxt` 480–508 与 `b_effect` 的动作号。
-func use_item(item: Dictionary, target: int, defer_resolution := false) -> Dictionary:
+func begin_item(item: Dictionary, target: int) -> Dictionary:
 	if not _deferred_action.is_empty():
-		return {"ok": false, "error": "上一手行动尚未结束"}
+		return {}
 	if target < 3 or target >= balls.size() or balls[target].is_empty():
 		return {"ok": false, "error": "道具目标不是场上的我方对象"}
 	var ball: Dictionary = balls[target]
@@ -514,10 +523,7 @@ func use_item(item: Dictionary, target: int, defer_resolution := false) -> Dicti
 			ball.ai_target_group = AiTargetGroup.NONE
 		# Battle_Target_Next → Battle_Delay_init：道具只递减已有技能间隔，不设置新间隔或扣 SP。
 		_delay(actor, ActionType.ITEM)
-		if defer_resolution:
-			_deferred_action = {"actor": actor, "action": "item"}
-		else:
-			_finish_action(actor, "item")
+		_deferred_action = {"actor": actor, "action": "item"}
 	if bool(response.get("ok", false)) and feel_passive and \
 			int(response.get("code", -1)) in [ItemEffect.Code.FEEL_GOOD, ItemEffect.Code.FEEL_BAD]:
 		response["passive_slots_before"] = slots
@@ -1870,7 +1876,6 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 		push_error("战斗已结束")
 		return {}
 	if not _deferred_action.is_empty():
-		push_error("上一手行动尚未结束")
 		return {}
 	if not unavailable.is_empty():
 		push_error(unavailable)
