@@ -63,7 +63,8 @@ func update(dimensions: Vector2, idle: bool, fixed_position: Variant,
 		center = center.lerp(target, 1.0 - pow(0.75, delta / FRAME_SECONDS))
 
 
-## 剧情跟随的平滑由场景 Camera2D 推进。小地图居中，首次启用时从上一镜位接续。
+## 剧情跟随与演员移动共用物理步。若 Camera2D 按渲染帧平滑，Web 长帧会让镜头越过目标再回跳，
+## 违反原版 Map_posMOVE 到达目标即停的约束。小地图居中，首次启用时从上一镜位接续。
 func update_story_follow(camera: Camera2D, dimensions: Vector2, actor: Dictionary) -> void:
 	var target := clamp_target(_point(actor), dimensions)
 	if not camera.enabled:

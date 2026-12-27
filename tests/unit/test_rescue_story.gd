@@ -611,6 +611,39 @@ func test_rein_approach_after_battle() -> void:
 	assert_gte(int(field.story.progress.cursor), 29, "战后剧情应继续")
 
 
+## evt0009 第 6–11 条：定在 (16,2)，跟随主角走到 (16,8)，等待后开口。
+## 原版 Map_posFOCUS 的模式 2 只向目标推进，地图上沿把可见原点限制在 y=0..16。
+func test_rein_city_walk_keeps_the_town_in_frame_until_first_dialogue() -> void:
+	var field := _field(9, 5, Vector2i(10, 28))
+	field.story.progress.warpEnabled["6"] = true
+	field.press(KEY_DOWN)
+	var origins: Array[Vector2] = []
+	var fps := Engine.max_fps
+	var steps := Engine.max_physics_steps_per_frame
+	for _frame in range(900):
+		field.advance(get_process_delta_time())
+		if int(field.story.progress.mapId) == 6 and int(field.story.progress.cursor) >= 8:
+			# 模拟 Web 长帧，允许物理步追上 250 ms 内的角色移动。
+			Engine.max_fps = 4
+			Engine.max_physics_steps_per_frame = 16
+			var origin := -field._world_viewport.canvas_transform.origin
+			if origins.is_empty() or origins.back() != origin:
+				origins.append(origin)
+		if not field.dialogue.is_empty():
+			break
+		await get_tree().process_frame
+	Engine.max_fps = fps
+	Engine.max_physics_steps_per_frame = steps
+	assert_eq(int(field.dialogue.get("group", -1)), 0)
+	var previous := Vector2(64, 0)
+	for origin in origins:
+		if origin.x != 64 or origin.y < previous.y or origin.y > 16:
+			fail_test("进城镜头偏离主角路线：%s" % [origins])
+			return
+		previous = origin
+	assert_eq(previous, Vector2(64, 16), "首段对话前镜头应停在主角所在格：%s" % [origins])
+
+
 func test_rein_city_bella_walks_south() -> void:
 	var field := _field(9, 6, Vector2i(16, 2))
 	var first_y := -1.0
