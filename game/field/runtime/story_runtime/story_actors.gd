@@ -106,11 +106,13 @@ func _prepare_population(target_map: Dictionary) -> Dictionary:
 	var encounter: EncounterDefinition = catalog.encounter(int(target_map["id"]))
 	var encounter_pool: Array = []
 	var encounter_level := 0
+	var awakening_percent := EncounterRules.DEFAULT_AWAKENING_PERCENT
 	if encounter != null:
 		encounter_level = EncounterRules.resolved_world_level(encounter, _player_level())
 		if EncounterRules.is_dynamic(encounter):
-			# Map_mifLOAD:196–217 按地图标准等级选稀有度，Map_worldLEVEL 仍取主角等级。
+			# Map_mifLOAD 按地图标准等级选稀有度和觉醒率，Map_worldLEVEL 仍取主角等级。
 			var standard: int = _story.map_standard_progress().level
+			awakening_percent = EncounterRules.island_awakening_percent(standard)
 			encounter_pool = EncounterRules.dynamic_pool(
 				catalog, encounter, standard, _story._roll)
 			if encounter_pool.is_empty():
@@ -144,7 +146,8 @@ func _prepare_population(target_map: Dictionary) -> Dictionary:
 		var actor := _make_wild_actor(spawns[index], index, encounter_pool, actors)
 		if not actor.is_empty():
 			actors.append(actor)
-	return {"actors": actors, "encounter_pool": encounter_pool, "encounter_level": encounter_level}
+	return {"actors": actors, "encounter_pool": encounter_pool, "encounter_level": encounter_level,
+		"awakening_percent": awakening_percent}
 
 
 ## Map_monMAKE 在初次进图与倒计时结束时共用地图遇敌权重。
@@ -189,6 +192,7 @@ func _apply_population(population: Dictionary) -> void:
 	cancel_non_player_motions()
 	_story.encounter_pool = population["encounter_pool"]
 	_story.encounter_level = population["encounter_level"]
+	_story.encounter_awakening_percent = population["awakening_percent"]
 	_story.progress["actors"] = population["actors"]
 	_actors()
 	# 原生 `Map_summonLOAD` + `Map_summonCREATE` 与地图资源在同一处（`FieldCanvas_load`、

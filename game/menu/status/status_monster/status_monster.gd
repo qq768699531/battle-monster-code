@@ -232,7 +232,8 @@ func present_record(_species_id: int, level: int, details: Dictionary, presentat
 		$Name.text = "--"
 	var name_color := Color.WHITE
 	if presentation.get("awakened", false):
-		name_color = PartyPresentation.AWAKENED_NAME_COLOR
+		# Battle_Info_mPaint 复用 Menu_Monster_DrawDetail，详情标题的性格和名称都用 0xFFFF00。
+		name_color = Color.YELLOW if detail_view else PartyPresentation.AWAKENED_NAME_COLOR
 	nickname_label.color = name_color
 	name_label.color = name_color
 	var rarity: Variant = null

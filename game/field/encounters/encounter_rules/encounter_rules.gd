@@ -5,6 +5,8 @@ class_name EncounterRules
 
 const EncounterWeights = preload("res://game/field/encounters/encounter_weights/encounter_weights.gd")
 const DYNAMIC_MODE := "native-dynamic-unimplemented"
+## Map_mifLOAD 初始化遭遇参数时写入的普通地图觉醒率。
+const DEFAULT_AWAKENING_PERCENT := 5
 
 
 static func is_dynamic(encounter: EncounterDefinition) -> bool:
@@ -25,10 +27,19 @@ static func resolved_world_level(encounter: EncounterDefinition, player_level: i
 	return encounter.world_level
 
 
+## Map_mifLOAD：未知岛的稀有度和觉醒率共用进图时的标准等级档。
+static func _island_row(standard_level: int) -> int:
+	return clampi(standard_level / 10, 0, EncounterWeights.LEVEL_ROWS - 1)
+
+
+static func island_awakening_percent(standard_level: int) -> int:
+	return 2 * _island_row(standard_level) + 1
+
+
 ## 原生 `Map_mifLOAD` 的动态分支：每个稀有度按对应权重行抽一只物种。
 ## 权重对应原生 `.rodata` 0x9AF7C（10 行 × 6 列）；没有候选物种的档位丢弃。
 static func dynamic_pool(catalog: GameplayData, encounter: EncounterDefinition,
-		player_level: int, roll: Callable) -> Array[EncounterEntry]:
+		standard_level: int, roll: Callable) -> Array[EncounterEntry]:
 	var entries: Array[EncounterEntry] = []
 	if catalog == null:
 		return entries
@@ -37,8 +48,7 @@ static func dynamic_pool(catalog: GameplayData, encounter: EncounterDefinition,
 		push_error(error)
 		return entries
 	var table: EncounterWeights = AssetCatalog.encounter_weights as EncounterWeights
-	var row := clampi(resolved_world_level(encounter, player_level) / 10,
-		0, EncounterWeights.LEVEL_ROWS - 1)
+	var row := _island_row(resolved_world_level(encounter, standard_level))
 	var weights: Array = table.rows[row]
 	# Map_monGET:9–61 按编号查到 199，首个缺号即停止，资源的排列顺序不影响抽取。
 	var by_id := {}

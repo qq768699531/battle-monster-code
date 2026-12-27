@@ -138,6 +138,7 @@ var quest_progress: int:
 var encounter_pool: Array = []
 
 var encounter_level := 0
+var encounter_awakening_percent := EncounterRules.DEFAULT_AWAKENING_PERCENT
 ## 仅本次访问使用，绝不写入角色存档或捕获率。
 var host_progress: Dictionary = {}
 

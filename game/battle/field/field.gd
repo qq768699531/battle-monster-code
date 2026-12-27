@@ -685,10 +685,8 @@ func present(balls: Array, poses: Array[Dictionary],
 			level_color = Color.RED
 		elif int(ball.level) < int(balls[actor].level):
 			level_color = Color.GREEN
-		var arguments: Array = ball.get("native_arguments", [])
-		var name_color := Color.WHITE
-		if arguments.size() == 10 and arguments[5] == 1:
-			name_color = Color.YELLOW
+		# Battle_Target_mPaint 按当前觉醒状态给名称着色，等级仍单独比较。
+		var name_color := Color.YELLOW if BattleModel.is_awakened(ball) else Color.WHITE
 		var markup := "[color=#%s]%s[/color][color=#%s]%s[/color]" % [level_color.to_html(false),
 			level, name_color.to_html(false), label.text.substr(level.length())]
 		var layout := TextLayout.layout(markup, label.theme.default_font,

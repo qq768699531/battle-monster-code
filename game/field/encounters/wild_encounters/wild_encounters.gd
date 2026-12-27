@@ -211,6 +211,7 @@ static func battle_entry(story: RefCounted, contacted: Dictionary, visiting_isla
 	var catalog: GameplayData = story._gameplay()
 	# 进图时 `Map_mifLOAD` 已经定好物种池与怪物等级（动态图按入口等级生成）。
 	var level: int = story.encounter_level
+	var awakening_percent: int = story.encounter_awakening_percent
 	var pool: Array = story.encounter_pool
 	var encounter: EncounterDefinition = null
 	if pool.is_empty():
@@ -223,8 +224,9 @@ static func battle_entry(story: RefCounted, contacted: Dictionary, visiting_isla
 				return null
 		level = EncounterRules.resolved_world_level(encounter, int(story._player_level()))
 		if EncounterRules.is_dynamic(encounter):
-			pool = EncounterRules.dynamic_pool(catalog, encounter,
-				int(story.map_standard_progress().level), story._roll)
+			var standard: int = story.map_standard_progress().level
+			awakening_percent = EncounterRules.island_awakening_percent(standard)
+			pool = EncounterRules.dynamic_pool(catalog, encounter, standard, story._roll)
 		else:
 			pool = encounter.pool
 	var count := int(story._roll(2)) + 1
@@ -254,7 +256,8 @@ static func battle_entry(story: RefCounted, contacted: Dictionary, visiting_isla
 		var id: int = candidates[slot]
 		var species: MonsterDefinition = _species(catalog, id)
 		var enemy_level := maxi(1, level - 2 + int(story._roll(4)))
-		var awakened := int(story._roll(100)) < 5
+		# Game_Ready_monSetData 在等级浮动后对每只敌人独立判定一次。
+		var awakened := int(story._roll(100)) < awakening_percent
 		var grade := species.attribute_entry
 		if int(story._roll(100)) < 30 and grade in range(books.books.size()):
 			passive_id = _roll_skill(books, grade, story._roll)

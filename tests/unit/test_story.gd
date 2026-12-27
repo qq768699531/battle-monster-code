@@ -14,6 +14,7 @@ const FieldRuntime = preload("res://game/field/runtime/field_runtime/field_runti
 const SaveStore = preload("res://engine/data/save_store/save_store.gd")
 const FieldCamera = preload("res://game/field/runtime/field_camera/field_camera.gd")
 const Battle = preload("res://game/battle/combat/battle.gd")
+const Wild = preload("res://game/field/encounters/wild_encounters/wild_encounters.gd")
 const BattleView = preload("res://game/battle/presentation/battle_view/battle_view.gd")
 const BattleScene = preload("res://game/battle/combat/battle.tscn")
 const Settlement = preload("res://game/battle/combat/battle_settlement/battle_settlement.gd")
@@ -2847,7 +2848,7 @@ func test_wait_animations_gate() -> void:
 ## 初始精灵选择（`Evt_stdPROC` case 0x20）：`Game_Character_Select_init` 的六个
 ## 流派候选 → `Game_Book_Monster_init:18-26` 的五只候选 → `:38-94` 入队。
 ## 见 wiki\growth\starter-select.md。
-func test_native_island_map_uses_standard_level_for_rarity_only() -> void:
+func test_native_island_map_uses_standard_level_for_rarity_and_player_level_for_enemies() -> void:
 	var provider := _provider([])
 	provider.maps[97] = {"id": 97, "info": {"name_text": "岛", "npcs": [], "monster_spawns": []}}
 	provider.gameplay = Fixtures.data({
@@ -2871,6 +2872,31 @@ func test_native_island_map_uses_standard_level_for_rarity_only() -> void:
 	assert_eq(visitor.encounter_level, 25)
 	assert_eq(visitor.save_snapshot().parameter.standardProgressPoints, 24)
 	visitor.dispose()
+
+
+func test_wild_awakening_uses_map_entry_standard_level() -> void:
+	var provider := _provider([])
+	provider.gameplay = AssetCatalog.load_gameplay_catalog()
+	# 普通图 5%，自己的低等级岛 1%，访问 30 级和 99 级岛分别为 7% 和 19%。
+	for sample in [[1, 0, 5], [97, 0, 1], [97, 30, 7], [121, 99, 19]]:
+		var map_id: int = sample[0]
+		provider.maps[map_id] = {"id": map_id, "info": {"name_text": "野外", "npcs": [], "monster_spawns": []}}
+		var state := Story.initial_progress(0, 0)
+		Story.place_hero(state, map_id, Vector2i(15, 13))
+		state.parameter.level = 25
+		var rolls := [sample[2] - 1, sample[2]]
+		var story := Story.new(provider, state, StoryBattle,
+			func(limit: int) -> int: return rolls[0] if limit == 100 else 0)
+		if sample[1] > 0:
+			story.host_progress = {"level": sample[1]}
+		story.initialize()
+		story.progress.parameter.standardProgressPoints = 99000
+		var first := Wild.battle_entry(story, {"species": 49}, sample[1] > 0)
+		rolls.pop_front()
+		var second := Wild.battle_entry(story, {"species": 49}, sample[1] > 0)
+		assert_eq([Battle.is_awakened(first.balls[0]), Battle.is_awakened(second.balls[0])],
+			[true, false], "地图 %d，岛主等级 %d，觉醒率 %d%%" % sample)
+		story.dispose()
 
 
 class ChestStore extends CaptureStore:

@@ -15,6 +15,7 @@ const ItemEffect = preload("res://game/battle/combat/item_effect/item_effect.gd"
 class DynamicStory extends RefCounted:
 	var catalog: GameplayData
 	var encounter_level := 0
+	var encounter_awakening_percent := 5
 	var encounter_pool: Array = []
 	var map := {"id": 97}
 	var progress := {"parameter": {"level": 1, "development": {"growth": [1, 1, 1, 1, 1, 1]}},
@@ -173,7 +174,7 @@ func test_wild_skill_tables_are_configurable_and_invalid_tables_stop_battle() ->
 	AssetCatalog.wild_skill_tables = original
 
 
-func test_awakened_capture_uses_encounter_map_even_on_own_island() -> void:
+func _wild_story() -> DynamicStory:
 	var story := DynamicStory.new(AssetCatalog.load_gameplay_catalog())
 	var entry := EncounterEntry.new()
 	entry.species = 49
@@ -182,6 +183,44 @@ func test_awakened_capture_uses_encounter_map_even_on_own_island() -> void:
 	story.progress.monsters = [{"species": 49, "nativeArguments": [49, 1, 0, -1, 0],
 		"nickname": 0, "hp": 10, "sp": 1, "experience": 0}]
 	story.progress.partyOrder = [0]
+	return story
+
+
+func test_awakened_wild_target_shows_awakened_body_and_yellow_name() -> void:
+	var story := _wild_story()
+	story.map.id = 1
+	var battle := Wild.battle_entry(story, {"species": 49})
+	var shown: Array[Dictionary] = battle.presentation_balls()
+	# 战斗快照以当前觉醒状态为准，显示目标无需建球参数。
+	shown[0].erase("native_arguments")
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(400, 240)
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child_autofree(viewport)
+	var scene: Control = preload("res://game/battle/field/field.tscn").instantiate()
+	viewport.add_child(scene)
+	scene.configure(AssetCatalog)
+	var poses: Array[Dictionary] = []
+	for ball in shown:
+		poses.append({"action": AniAction.Clip.IDLE})
+	var auxiliary: Array[Dictionary] = []
+	scene.present(shown, poses, auxiliary, -1, "target", 3, 0, [0])
+	var enemy: Control = scene.scene_motion_targets(shown)[0]
+	assert_eq(enemy.battle_pose.monster.playback_state().identity, "mon2/m_b_049_2")
+	await wait_seconds(0.2)
+	RenderingServer.force_draw(false)
+	# 目标条在 Hud/TargetInfo 的 26–49 行，等级与名字分别着色。
+	var banner := viewport.get_texture().get_image().get_region(Rect2i(0, 26, 400, 24))
+	var yellow := 0
+	for y in banner.get_height():
+		for x in banner.get_width():
+			if banner.get_pixel(x, y) == Color.YELLOW:
+				yellow += 1
+	assert_gt(yellow, 0, "觉醒目标的名称为黄色")
+
+
+func test_awakened_capture_uses_encounter_map_even_on_own_island() -> void:
+	var story := _wild_story()
 	var spent := []
 	var consume := func(id, _amount):
 		spent.append(id)
@@ -192,7 +231,8 @@ func test_awakened_capture_uses_encounter_map_even_on_own_island() -> void:
 	var field := Wild.battle_entry(story, {"species": 49})
 	field.actor = 3
 	var refused: Dictionary = field.capture(ultimate, 0, consume)
-	assert_eq([refused.ok, spent.size(), field.turns], [false, 0, 0])
+	assert_eq([refused.ok, refused.block, spent.size(), field.turns],
+		[false, Battle.CaptureBlock.ISLAND_ONLY, 0, 0])
 	story.map.id = 97
 	var island := Wild.battle_entry(story, {"species": 49})
 	island.actor = 3
