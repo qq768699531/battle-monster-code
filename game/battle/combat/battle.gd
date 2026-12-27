@@ -509,8 +509,6 @@ func use_item(item: Dictionary, target: int) -> Dictionary:
 ## （`MenuModel.use_item`）走同一个入口。只有进入 ITEM2 的返回码才占用行动。
 ## 返回的 `code` 是原生返回码，视图据此选 `msg.fxt` 480–508 与 `b_effect` 的动作号。
 func begin_item(item: Dictionary, target: int) -> Dictionary:
-	if not _deferred_action.is_empty():
-		return {}
 	if target < 3 or target >= balls.size() or balls[target].is_empty():
 		return {"ok": false, "error": "道具目标不是场上的我方对象"}
 	var ball: Dictionary = balls[target]
@@ -1874,8 +1872,6 @@ func act(action: String, target: int, frame_counts: Dictionary = {},
 		content_hits: Variant = null, content_clones_all := false) -> Dictionary:
 	if result != null:
 		push_error("战斗已结束")
-		return {}
-	if not _deferred_action.is_empty():
 		return {}
 	if not unavailable.is_empty():
 		push_error(unavailable)

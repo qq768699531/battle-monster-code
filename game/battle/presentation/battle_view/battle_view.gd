@@ -1006,7 +1006,7 @@ func _confirm_target() -> void:
 func _target_accepted(index: int) -> void:
 	if phase != "target_exit" or _closed or index != target:
 		return
-	phase = "target"
+	# 确认后保持 target_exit，直到进入下一状态。扣道具期间不能重新选择目标。
 	if selected_action == "info":
 		phase = "info"
 		$Info.open_monster(battle.balls[target], _presentation)
@@ -1024,19 +1024,17 @@ func _target_accepted(index: int) -> void:
 ## 7 → 29，9 → 先 `Battle_Die_Revival(obj, 1, 0)` 再 29。返回 0／2／4／6／… 的那几支不推进状态，
 ## 所以「HP 已满」这类结果只是显示 msg.fxt 482／483／484，道具不消耗、仍停在选目标。
 func _use_item() -> void:
-	phase = "target"
 	var item_id: int = int(selected_item.get("id", -1))
 	if item_id < 0 or not _consume_item.is_valid():
 		push_error("战斗道具记录或扣除入口不可用")
 		process_mode = Node.PROCESS_MODE_DISABLED
 		return
 	if _inventory_count(item_id) <= 0:
+		phase = "target"
 		_set_note("道具数量不足。")
 		_refresh_display()
 		return
 	var response: Dictionary = battle.begin_item(selected_item, target)
-	if response.is_empty():
-		return
 	if not response.get("ok", false):
 		push_error("战斗道具使用失败：%s" % str(response.get("error", "")))
 		process_mode = Node.PROCESS_MODE_DISABLED
@@ -1053,6 +1051,7 @@ func _use_item() -> void:
 	_set_note(_item_message(code))
 	# 原生 switch 只处理 0..17；18（吃不下了）不推进状态，只弹 495，仍停在选目标。
 	if not Battle.item_starts_action(code):
+		phase = "target"
 		_refresh_display()
 		return
 	_begin_item_action(code)
@@ -1089,8 +1088,6 @@ func _item_message(code: int) -> String:
 
 ## 目标确认后把演出交给场景，投球结束前不扣球、不预判成败。
 func _run_capture() -> void:
-	if phase != "target" or _closed:
-		return
 	var item_id: int = int(selected_item.get("id", -1))
 	if item_id < 0 or not _consume_item.is_valid():
 		push_error("捕获道具记录或扣除入口不可用")
@@ -1169,8 +1166,6 @@ func _content_sequence_error(clips: Array[StringName]) -> String:
 
 
 func _run(action: String, chosen_target: int) -> void:
-	if phase in ["action", "result"] or _closed:
-		return
 	phase = "action"
 	_clear_buttons()
 	_acting_actor = battle.actor

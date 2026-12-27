@@ -734,6 +734,8 @@ func test_antidote_removes_poison_on_target_confirmation_and_keeps_other_icons()
 	var progress := {"inventory": {"1008": 2}}
 	assert_true(page.start(model, null, AssetCatalog, progress,
 		func(id: int, count: int) -> bool:
+			# 目标已经确认，扣药时的方向键不能把效果移到另一名队员。
+			page.press("ArrowLeft")
 			progress.inventory[str(id)] -= count
 			return true))
 	var patient: Control
@@ -746,6 +748,10 @@ func test_antidote_removes_poison_on_target_confirmation_and_keeps_other_icons()
 		elif page.phase == "items":
 			page.press("Enter")
 		return page.phase == "target", 3.0)
+	# 当前队员没有中毒，确认无效时才重新开放选人。
+	page.press("Enter")
+	await wait_until(func() -> bool: return page.phase == "target", 2.0)
+	assert_eq([page.target, progress.inventory["1008"], model.turns], [3, 2, 0])
 	page.press("ArrowRight")
 	var poison: Node2D = patient.status_icons.get_child(1)
 	assert_true(poison.is_visible_in_tree())
@@ -754,7 +760,7 @@ func test_antidote_removes_poison_on_target_confirmation_and_keeps_other_icons()
 	await wait_until(func() -> bool: return page.phase == "action", 2.0)
 	page.press("ArrowDown")
 	page.press("Enter")
-	assert_eq([progress.inventory["1008"], model.balls[4].statuses.keys()], [1, [7]])
+	assert_eq([progress.inventory["1008"], page.target, model.balls[4].statuses.keys()], [1, 4, [7]])
 	assert_eq([patient.status_icons.get_child_count(), patient.status_icons.get_child(0).is_visible_in_tree()],
 		[1, true], "解除中毒当帧仍保留沉默图标")
 	assert_eq([model.turns, model.actor], [0, 3], "道具效果播放期间仍由使用者行动")

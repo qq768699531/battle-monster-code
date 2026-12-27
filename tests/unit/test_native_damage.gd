@@ -444,19 +444,6 @@ func test_native_passive_revival() -> void:
 	assert_eq([ball.hp, ball.sp, ball.speed, ball.ai_target_group], [30, 100, 5, 0])
 
 
-func test_extra_commands_during_defence_are_ignored_without_an_error() -> void:
-	var battle := _setup()
-	battle.balls[3].speed = 450
-	battle.balls[4].hp = 1
-	assert_true(battle.act("guard", 0, {}, {}, true).ok)
-	var item := {"id": 1000, "detail_slots": [0, 0, 0, 0, 0, 0, 0, 0, 30, 0]}
-	var ignored := battle.use_item(item, 4)
-	battle.act("guard", 0)
-	assert_true(ignored.is_empty(), "防御期间的用药指令不产生道具结果或错误提示")
-	battle.finish_deferred_action()
-	assert_eq([battle.turns, battle.balls[3].speed, battle.balls[4].hp], [1, 250, 1])
-
-
 func test_native_item_delay() -> void:
 	var item := {"id": 1000, "detail_slots": [0, 0, 0, 0, 0, 0, 0, 0, 30, 0, 0, 0, 0, 0]}
 	for wait in [0, 2]:

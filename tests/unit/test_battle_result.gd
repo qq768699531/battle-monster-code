@@ -590,13 +590,14 @@ func test_invalid_action_stops_without_a_title_prompt() -> void:
 func test_item_consumption_failure_stops_without_a_title_prompt() -> void:
 	var view: FixtureBattleView = FixtureBattleView.new()
 	view.battle = ItemUseBattle.new()
+	view.phase = "target_exit"
 	view.selected_item = {"id": 42}
 	view._progress = {"inventory": {42: 1}}
 	view._consume_item = func(_id: int, _count: int) -> bool: return false
 	view._use_item()
 	assert_push_error("战斗道具扣除失败")
 	assert_eq(view.process_mode, Node.PROCESS_MODE_DISABLED)
-	assert_eq(view.phase, "target")
+	assert_eq(view.phase, "target_exit")
 	assert_eq(view.failure_message, "")
 	assert_false(view.exit_action.is_valid())
 	view.free()
