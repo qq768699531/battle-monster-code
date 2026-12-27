@@ -309,7 +309,7 @@ func _update_gamepad_hints() -> void:
 		elif not _field.dialogue.is_empty() and _field._chat_view != null and \
 				_field._chat_view.is_visible_in_tree():
 			text = "A:继续  B:退出"
-		elif _field._field_touch_style() != 0:
+		elif _field.can_control_map():
 			text = "方向:移动 START:菜单 A:交互 X:飞艇 Y:图鉴 LB:存档 RB:地图"
 	elif _runtime != null and _runtime.scene in [PrimeTitleRuntime.NETWORK, PrimeTitleRuntime.CLOUD_SAVE]:
 		if _runtime.id_input_active():

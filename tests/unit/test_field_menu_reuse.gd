@@ -54,6 +54,17 @@ func _field_with_items(parent: Node, inventory: Dictionary) -> FieldRuntime:
 	return field
 
 
+func test_field_menu_does_not_open_with_a_missing_quest_record() -> void:
+	var field := _field_with_items(self, {})
+	field.story.progress.quest = 999999
+	field.press(KEY_ESCAPE)
+	assert_push_error("事件提示记录不存在")
+	assert_eq([field.menu_open, field.menu_view], [false, null], "资源错误不能用占位提示继续开菜单")
+	field.story.progress.quest = -1
+	field.press(KEY_ESCAPE)
+	assert_true(field.menu_open, "正常无任务仍可打开菜单")
+
+
 func test_first_menu_direct_item_use_while_stopping() -> void:
 	var field: FieldRuntime = _field_with_items(self, {"7008": 3})
 	field.story.progress.monsterCapacity = 60

@@ -111,19 +111,15 @@ func test_live_inventory_signal_drives_hud_and_capacity_changes() -> void:
 	assert_false(field.story.consume_items(impossible))
 	assert_eq(changes, [true], "失败的多物品事务不改变背包或通知")
 	assert_eq(field.story.progress.inventory["1003"], 2)
-	field.menu_open = true
-	field._refresh()
+	field.press(KEY_ESCAPE)
 	assert_false(field._bag_full_hud.visible)
-	field.menu_open = false
-	field._refresh()
+	field.menu_view.close_menu()
 	assert_true(field._bag_full_hud.visible)
 	assert_true(field._bag_full_indicator.visible, "满袋状态下恢复 HUD 时警示仍显示")
-	field.menu_open = true
-	field._refresh()
+	field.press(KEY_ESCAPE)
 	assert_true(field.story.consume_item(1003, 2))
 	assert_false(field._bag_full_indicator.visible)
-	field.menu_open = false
-	field._refresh()
+	field.menu_view.close_menu()
 	assert_true(field._bag_full_hud.visible)
 	var capacities: Array[int] = [0, 10, 10, 10, 10, 10]
 	field.story.item_inventory().set_capacities(capacities)

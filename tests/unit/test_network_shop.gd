@@ -224,7 +224,6 @@ func test_red_supplement_countdown_uses_shared_progress() -> void:
 	live.inventory = {"7018": 2, "7008": 1}
 	field.story = Story.new(FixtureWorld.new(), live, StoryBattle)
 	field.menu_view = menu
-	field.menu_open = true
 	menu.story_runtime = field.story
 	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
 	var used := Menu.use_item(menu.story_runtime.progress, catalog, 7018, -1)
@@ -329,7 +328,6 @@ func test_valid_network_purchase_runs_story_item_effect() -> void:
 	var field := FixtureField.new()
 	var menu := FixtureMenu.new()
 	field.menu_view = menu
-	field.menu_open = true
 	field.story = Story.new(FixtureWorld.new(), Story.initial_progress(0, 2), StoryBattle)
 	menu.story_runtime = field.story
 	menu.network_purchase_completed.connect(field._menu_network_purchase_completed)

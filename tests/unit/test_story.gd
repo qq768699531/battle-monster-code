@@ -5053,6 +5053,32 @@ func test_world_warp_pass_and_followers() -> void:
 		story.dispose()
 
 
+func test_field_commands_restart_mining_after_a_quick_step() -> void:
+	var field := _actor_timing_scene(65535, 14, Vector2i(9, 4))
+	var hero: Dictionary = field.story.progress.actors[0]
+	hero.lastDirection = FieldAction.Facing.DOWN
+	field.press(KEY_ENTER)
+	assert_eq(hero.action, FieldAction.Hero.MINE_ORE, "面前是可采集的矿石")
+	var step := InputEventKey.new()
+	step.physical_keycode = KEY_DOWN
+	step.pressed = true
+	field.handle_key(step)
+	var walking: int = hero.action
+	step.pressed = false
+	field.handle_key(step)
+	var stopped: int = hero.action
+	field.press(KEY_ENTER)
+	assert_eq([walking, stopped, hero.action], [FieldAction.Hero.WALK, FieldAction.Hero.IDLE,
+		FieldAction.Hero.MINE_ORE], "移动已打断上次采集，同帧松开后可以重新采集")
+	var hits := []
+	field.effect_requested.connect(func(sound):
+		if sound == MapItemInteraction.HarvestSound.MINE:
+			hits.append(sound))
+	field.advance(1.0)
+	field.advance(1.0)
+	assert_eq([hits.size(), hero.action], [2, FieldAction.Hero.IDLE], "跨过命中帧也只触发两次反应")
+
+
 class GatherActors extends Node2D:
 	var frame := 5
 	var available := true
@@ -5303,6 +5329,31 @@ class DialogueAssets extends Node:
 class NearbyNpc extends Node2D:
 	func nearby_actor_ids(_id: int) -> Array:
 		return [15]
+
+
+class NpcByOre extends NearbyNpc:
+	func object_at(_pixel: Vector2, _direction: int) -> Dictionary:
+		return {"action": 152, "record": {"tile_x": 1, "tile_y": 1}}
+
+
+func test_field_commands_do_not_mine_when_npc_binding_is_missing() -> void:
+	var field := DialogueField.new()
+	field.story = _story(_provider([]))
+	field.story.map.info.map_group = 0
+	field._actors = NpcByOre.new()
+	field.add_child(field._actors)
+	var hero: Dictionary = field.story.progress.actors[0]
+	hero.lastDirection = FieldAction.Facing.DOWN
+	field.story.progress.actors.append({"id": 15, "x": hero.x, "y": hero.y + 1,
+		"action": 0, "direction": FieldAction.Facing.UP})
+	field.press(KEY_ENTER)
+	assert_push_error("NPC 15 没有 NPC 绑定记录")
+	assert_eq(hero.action, FieldAction.Hero.IDLE, "NPC 已接收确认，配置错误不能触发采矿")
+	field.story.progress.actors.pop_back()
+	field.press(KEY_ENTER)
+	assert_eq(hero.action, FieldAction.Hero.MINE_ORE, "没有 NPC 时才操作面前的物件")
+	field.story.dispose()
+	field.free()
 
 
 ## W115–116，Field_Basic_Chat:13–42、Evt_chtFRONT:19–24。
@@ -5624,9 +5675,26 @@ class WarpInputProbe extends WarpContactField:
 	func _open_menu() -> void:
 		received.append("menu")
 
-	func interact_npc() -> bool:
+	func _facing_npc(_hero: Dictionary) -> Dictionary:
+		return {"id": 1}
+
+	func _talk_to_npc(_hero: Dictionary, _actor_data: Dictionary) -> bool:
 		received.append("npc")
 		return true
+
+
+func test_field_commands_wait_for_story_segment_to_finish() -> void:
+	var field := WarpInputProbe.new()
+	field.story = _story(_provider([_record(Story.Op.WAIT, [2, 0, 0, 0, 0])]))
+	var segments := field.story.take_effects().filter(func(effect): return effect.kind == "timeline")
+	for key in [KEY_ESCAPE, KEY_ENTER, KEY_RIGHT]:
+		field.press(key)
+	assert_eq(field.received, [], "剧情等待期间不能打开菜单、交互或移动")
+	assert_true(field.story.complete_scene_segment(segments[0].id))
+	field.press(KEY_ESCAPE)
+	assert_eq(field.received, ["menu"], "等待完成后恢复野外输入")
+	field.story.dispose()
+	field.free()
 
 
 ## W076。离开和落地期间都不能接收确认、移动和菜单，释放输入也不能中断动作。

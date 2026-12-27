@@ -84,8 +84,10 @@ const STICK_RUN_THRESHOLD := 0.95
 ## `Field_Basic_hero_DrawUI:73`：剩余分钟按 `(+7 + 59999) / 60000` 向上取整（`/` 是整数除法）。
 const EXP_BONUS_MINUTE_MS := 60000
 const EXP_BONUS_MINUTE_ROUND_UP := 59999
-const DIRECTION_KEYS := {KEY_LEFT: Vector2i.LEFT, KEY_RIGHT: Vector2i.RIGHT,
-	KEY_UP: Vector2i.UP, KEY_DOWN: Vector2i.DOWN}
+const MAP_KEYS := {KEY_LEFT: TouchCode.Pad.LEFT, KEY_RIGHT: TouchCode.Pad.RIGHT,
+	KEY_UP: TouchCode.Pad.UP, KEY_DOWN: TouchCode.Pad.DOWN,
+	KEY_ENTER: TouchCode.Key.OK, KEY_KP_ENTER: TouchCode.Key.OK, KEY_SPACE: TouchCode.Key.OK,
+	KEY_ESCAPE: TouchCode.Key.BACK}
 ## 地图页触控键（`EFC_mainTouch` 的键码，定义在 `touch_controls.tscn`）。
 ## 同一个数字在不同页面含义不同——42 在地图是图鉴、在战斗是 MON INFO、战斗页的 AUTO 是 48——所以按页面命名。
 ## 地图页的面板键（正数）。确认／菜单／存档分别用通用的 `TouchCode.Key.OK`／`BACK`／`HELP`。
@@ -121,8 +123,11 @@ var note := "":
 		if value.is_empty():
 			return
 		MessageStack.say(value)
-var menu_open := false
-var book_open := false
+## 只有当前挂接的页面持有输入。已关闭的缓存实例不算打开。
+var menu_open: bool:
+	get: return menu_view != null
+var book_open: bool:
+	get: return book_view != null
 ## 原生 `FieldCanvas` 状态 2（`Field_Save_*`）；页面自己在 `$Save` 里跑开窗／写盘／确认三段。
 var save_open := false
 ## 野外服务页：原生 `FieldLink.state_callbacks[]` 里的那些页。原生只有一份
@@ -287,7 +292,7 @@ var _walk_warp_contact: Vector3i = NO_WARP_CONTACT
 var _manual_motion_id := -1
 var _next_runtime_motion_id := -2
 var _manual_motion_blocked := false
-## 进行中的采集：`{kind, tile, facing, action, from_action, play, hit}`。两遍英雄动作，
+## 进行中的采集：两遍英雄动作，
 ## 每遍第 6 帧让物件反应一次，第二遍命中帧才发道具（见 `_tick_map_harvest`）。
 ## 只在主角还播着这场采集的动作时成立：动作被顶替（按移动键走／跑）就整场作废。
 var _harvest: Dictionary = {}
@@ -366,7 +371,7 @@ const SERVICE_ROUTES := {
 ## 其余交互码都先问 `Qst_chtMENU`（`_quest_gate`）。
 const SERVICE_QUEST_GATE_EXEMPT := [
 	InteractionCode.MONSTER_LIST, InteractionCode.WARP, InteractionCode.INN]
-## 服务页按键映射：原生各页 `mKeyPressed` 收到的都是同一次 `JC_keyMODIFY` 的结果码
+## 页面共用按键映射：原生各页 `mKeyPressed` 收到的都是同一次 `JC_keyMODIFY` 的结果码
 ## （`-5` 确认／`-16` 返回／`-3`／`-4` 左右／`-1`／`-2` 上下，见 `Field_Inn_mKeyPressed`），
 ## 这里把物理键折成页面 `handle_key()` 认的动作名。
 const SERVICE_KEYS := {
@@ -651,8 +656,7 @@ func _story_timeline_should_advance() -> bool:
 
 
 func _advance_step(delta: float) -> void:
-	var hud_active := not _island_box_transaction_pending \
-		and story != null and focused and is_finite(delta) and delta >= 0.0
+	var hud_active := not _island_box_transaction_pending and story != null and focused
 	_map_name_view.set_animation_active(hud_active)
 	_warp_blocked_bar.set_animation_active(hud_active)
 	_minimap.set_pulse_active(hud_active and _minimap.visible \
@@ -676,8 +680,7 @@ func _advance_step(delta: float) -> void:
 		_encounter.is_empty() and
 		narration.is_empty() and mastery.is_empty() and
 		not objects_paused)
-	if story == null or not focused or \
-			not is_finite(delta) or delta < 0:
+	if story == null or not focused:
 		return
 	# 预读排在菜单／转场／对话这些等待帧里做，不额外占一帧。
 	_advance_battle_warmup()
@@ -1030,8 +1033,6 @@ func _drain_effects() -> bool:
 	_sync_story_npc_prompt()
 	var music_changed := false
 	for effect: Dictionary in story.take_effects():
-		if false:
-			break
 		match effect.kind:
 			"map":
 				if not _apply_map_effect(effect):
@@ -1168,6 +1169,9 @@ func _actor(id: int) -> Dictionary:
 
 
 func _sync_actors() -> void:
+	# 输入事件可在同一帧内打断采集、松开方向并再次确认。换动作时立即结束旧采集。
+	if not _harvest.is_empty() and not MapItemInteraction.harvest_continues(_harvest, _actor(0).action):
+		_harvest = {}
 	_sync_story_npc_prompt()
 	# Only explicit record-index bindings are accepted; resource IDs are not sprite IDs.
 	Wild.bind(story.progress.actors, story.map.info.get("monster_spawns", []), _assets)
@@ -1567,9 +1571,13 @@ func _on_story_segment_finished(effect_id: int) -> void:
 	_refresh()
 
 
+func _dialogue_visible() -> bool:
+	return not dialogue.is_empty() and not menu_open and not book_open and not save_open and \
+		not service_open() and world_map_view == null
+
+
 func confirm_dialogue() -> bool:
-	if story == null or dialogue.is_empty() or menu_open or book_open or save_open or service_open() or \
-			world_map_view != null or not focused:
+	if not focused or not _dialogue_visible():
 		return false
 	if not _chat_view.is_text_page_complete():
 		_chat_view.reveal_text_page()
@@ -1577,22 +1585,31 @@ func confirm_dialogue() -> bool:
 	if _chat_view.advance_text_page():
 		return true
 	if dialogue_index + 1 >= dialogue.records.size():
-		var ordinary: bool = dialogue.get("ordinary", false)
-		var id := int(dialogue.get("id", -1))
-		var npc_id := int(dialogue.get("npc_id", -1))
-		if not ordinary and not story.complete_effect(id):
-			push_error("对话结束后未能完成剧情等待。")
-			return false
-		dialogue = {}
-		dialogue_index = 0
-		if ordinary:
-			_dispatch_npc_service(npc_id)
-		else:
-			if not _drain_effects():
-				return false
-		_refresh()
-		return true
+		return _finish_dialogue("对话结束后未能完成剧情等待。")
 	dialogue_index += 1
+	_refresh()
+	return true
+
+
+func cancel_dialogue() -> bool:
+	if not focused or not _dialogue_visible():
+		return false
+	return _finish_dialogue("原生对话退出未能完成对应剧情门；未推进后续记录。")
+
+
+## 读完与退出都先交还当前对话，再打开 NPC 服务或消费下一段剧情。
+func _finish_dialogue(failure_message: String) -> bool:
+	var current := dialogue
+	var ordinary: bool = current.get("ordinary", false)
+	if not ordinary and not story.complete_effect(current.id):
+		push_error(failure_message)
+		return false
+	dialogue = {}
+	dialogue_index = 0
+	if ordinary:
+		_dispatch_npc_service(current.npc_id)
+	elif not _drain_effects():
+		return false
 	_refresh()
 	return true
 
@@ -1603,14 +1620,22 @@ func _warp_input_locked() -> bool:
 		int(_actor(0).get("action", FieldAction.Hero.IDLE)) == FieldAction.Hero.ARRIVE)
 
 
+## FieldCanvas_mKeyPressed 分派到地图前先确认输入归属。剧情等待期间即使没有窗口，
+## 地图也不接收指令。独立的 NPC 移动不占用玩家输入。
+func can_control_map() -> bool:
+	return focused and not service_open() and _field_controls_available()
+
+
+func _field_controls_available() -> bool:
+	return story != null and not menu_open and not book_open and not save_open and \
+		battle_view == null and world_map_view == null and _encounter.is_empty() and \
+		dialogue.is_empty() and narration.is_empty() and mastery.is_empty() and \
+		not _mastery_item_active and story_choice.is_empty() and not _warp_input_locked() and \
+		not story.running and story._pending.is_empty() and not story.presentation_active()
+
+
 func _field_touch_style(allow_service: bool = false) -> int:
-	if story == null or menu_open or book_open or save_open or battle_view != null or \
-			(service_open() and not allow_service) or \
-			world_map_view != null or _warp_input_locked() or \
-			not _encounter.is_empty() or \
-			not dialogue.is_empty() or not narration.is_empty() or not mastery.is_empty() or \
-			_mastery_item_active or story.running or not story._pending.is_empty() or \
-			story.presentation_active():
+	if not _field_controls_available() or (service_open() and not allow_service):
 		return 0
 	# 服务页（商店/任务等）的窗口操作是原版窗口态：十字 + OK + CLR，没有野外那套 MENU/SAVE
 	# 页按钮。OK 确认、CLR 关闭，和 `Menu_win_Box_DrawKeyInfo` 的窗口态一致。
@@ -1740,7 +1765,7 @@ func _restore_field_pause() -> void:
 
 
 func _press_field_key(key: int) -> void:
-	if _warp_input_locked():
+	if not can_control_map():
 		return
 	if TouchView.DIRECTIONS.has(key):
 		_begin_walk(TouchView.DIRECTIONS[key])
@@ -1749,18 +1774,21 @@ func _press_field_key(key: int) -> void:
 		TouchCode.Key.OK:
 			# Field_Hero_mKeyPressed:18–21 仅静止时向野外传递确认键。
 			var hero := _actor(0)
-			if hero.is_empty() or int(hero.get("action", 0)) != FieldAction.Hero.IDLE:
+			if int(hero.action) != FieldAction.Hero.IDLE:
 				return
 			# Field_Basic_mKeyPressed:14–37 优先对话，再处理面前物件。
-			if not interact_npc():
-				interact_map_object()
+			var npc := _facing_npc(hero)
+			if npc.is_empty():
+				_interact_map_object(hero)
+			else:
+				_talk_to_npc(hero, npc)
 		TouchCode.Key.BACK:
 			_open_menu()
 		TouchCode.Key.HELP:
 			_open_save()
 		FieldKey.MAP:
 			# Field_Basic_mKeyPressed:80–84 原版按地图文件组限制野外地图入口。
-			if story != null and int(story.map.info.get("map_group", 0)) in range(6):
+			if int(story.map.info.map_group) in range(6):
 				_open_world_map()
 		FieldKey.BOOK:
 			_open_book()
@@ -1776,9 +1804,6 @@ func _begin_walk(direction: Vector2i) -> void:
 
 ## 开始／继续按住一个方向：压栈后以栈顶为准（多键同时按不会互相抢方向）。
 func _start_manual_walk(direction: Vector2i) -> void:
-	if _field_touch_style() == 0 or not _pending_warp.is_empty() or \
-			absi(direction.x) + absi(direction.y) != 1:
-		return
 	var now := Time.get_ticks_msec()
 	_running = _running or (_last_walk_direction == direction and
 		_last_walk_time >= 0 and now - _last_walk_time <= DASH_WINDOW_MS)
@@ -1900,7 +1925,8 @@ func _stop_actor_locomotion(actor_id: int) -> void:
 ## 原生 `Object_objNEAR(3, -1, -1, x, y, direction_code, 900)`：只找 kind 3（NPC），按
 ## `direction_code` 的半平面筛选（上：候选 y ≤ 主角 y；下：≥；左：x ≤；右：≥），
 ## 距离平方 < 900（30 px）取最近。`Field_Basic_mRun:24` 每帧调它。
-func _facing_npc(hero: Dictionary, facing: int) -> Dictionary:
+func _facing_npc(hero: Dictionary) -> Dictionary:
+	var facing := int(hero.lastDirection)
 	var picked: Dictionary = {}
 	var best := 900.0
 	var nearby: Variant = _actors.nearby_actor_ids(0)
@@ -2112,7 +2138,7 @@ func _clear_walk_input() -> void:
 
 ## 摇杆只控制野外移动，不转换成菜单按键；抬回死区恢复仍按住的方向键。
 func handle_stick(event: InputEventJoypadMotion) -> bool:
-	if not focused or _field_touch_style() == 0:
+	if not can_control_map():
 		return false
 	var previous := _walk_stick.direction
 	var was_running := _manual_running()
@@ -2134,26 +2160,19 @@ func handle_key(event: InputEvent) -> bool:
 	var key := GameKeys.keycode_of(event, UiWindows.footer_available(WindowTransitionScript.FooterSlot.MIDDLE))
 	if key == 0:
 		return false
-	if DIRECTION_KEYS.has(key):
-		if GameKeys.is_released(event):
-			_release_walk_direction(DIRECTION_KEYS[key])
-		elif GameKeys.is_pressed(event):
-			if _field_touch_style() != 0 and focused:
-				_begin_walk(DIRECTION_KEYS[key])
-			else:
-				press(key)
-		return true
-	if key in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_ESCAPE, KEY_BACKSPACE]:
+	if MAP_KEYS.has(key) or key == KEY_BACKSPACE:
 		if GameKeys.is_pressed(event):
 			press(key)
+		elif GameKeys.is_released(event) and key != KEY_BACKSPACE and TouchView.DIRECTIONS.has(MAP_KEYS[key]):
+			_release_walk_direction(TouchView.DIRECTIONS[MAP_KEYS[key]])
 		return true
 	# 同一物理键在战斗中对应 AUTO，在野外对应图鉴。
 	if key == KEY_B:
 		if GameKeys.is_pressed(event) and focused:
 			if battle_view != null:
 				battle_view.press("Book")
-			elif _field_touch_style() != 0:
-				show_book({})
+			else:
+				_press_field_key(FieldKey.BOOK)
 		return true
 	if key in [KEY_A, KEY_M, KEY_S, KEY_W, KEY_I, KEY_C]:
 		if not GameKeys.is_pressed(event) or not focused:
@@ -2162,7 +2181,7 @@ func handle_key(event: InputEvent) -> bool:
 			if key in [KEY_A, KEY_M, KEY_S, KEY_I, KEY_C]:
 				battle_view.press({KEY_A: "Book", KEY_M: "Info", KEY_I: "Info",
 					KEY_S: "Capture", KEY_C: "Capture"}[key])
-		elif _field_touch_style() != 0:
+		else:
 			# 野外左右肩键与战斗／市场对应的左右功能相反，键盘快捷键不变。
 			if event is InputEventJoypadButton and key == KEY_M:
 				key = KEY_S
@@ -2176,113 +2195,80 @@ func handle_key(event: InputEvent) -> bool:
 	return false
 
 
-func cancel_dialogue() -> bool:
-	if story == null or dialogue.is_empty() or menu_open or book_open or save_open or service_open() or \
-			not focused:
-		return false
-	var ordinary: bool = dialogue.get("ordinary", false)
-	var id := int(dialogue.get("id", -1))
-	var npc_id := int(dialogue.get("npc_id", -1))
-	if not ordinary and not story.complete_effect(id):
-		push_error("原生对话退出未能完成对应剧情门；未推进后续记录。")
-		return false
-	dialogue = {}
-	dialogue_index = 0
-	if ordinary:
-		_dispatch_npc_service(npc_id)
-	else:
-		if not _drain_effects():
-			return false
-	_refresh()
-	return true
-
-
 func interact_npc() -> bool:
-	if story == null or menu_open or book_open or save_open or service_open() or world_map_view != null or \
-			not focused or _warp_input_locked() or \
-			battle_view != null or \
-			not dialogue.is_empty() or \
-			not narration.is_empty() or not mastery.is_empty() or \
-			story.running or not story._pending.is_empty() or story.presentation_active():
+	if not can_control_map():
 		return false
 	var hero := _actor(0)
-	if hero.is_empty():
-		push_error("传送时主角不存在。")
+	var actor := _facing_npc(hero)
+	if actor.is_empty():
 		return false
-	var facing_npc := _facing_npc(hero, int(hero.get("lastDirection",
-		int(hero.get("direction", FieldAction.Facing.DOWN)))))
-	if facing_npc.is_empty():
-		note = ""
-		_refresh()
-		return false
-	_look_at(hero, facing_npc)
-	for actor: Dictionary in story.progress.actors:
-		if int(actor.id) != int(facing_npc.id):
-			continue
-		_prepare_npc_interaction(actor, hero)
-		if int(story.map.id) == AIRSHIP_MAP_ID and int(actor.id) == Story.DEBUG_NPC_ID:
-			return _open_debug_menu()
-		# 原生 `Field_Basic_mRun` 每帧用 `Object_objNEAR(3, -1, -1, hero.x, hero.y, direction_code, 900)`
-		# 选出「面前最近的 NPC」：朝向上的半平面 + 30 px 半径；`Field_Basic_mKeyPressed` 的 -5
-		# 只对这一个成立，并先 `Object_objLOOK(hero, npc)` 把主角转向 NPC。
-		# 原生 Evt_stdKEY：事件首记录是触发器 4 且定义号匹配时，
-		# 确定键先满足剧情门，不再只播 NPC 的 CHT 组 0。
-		if story.trigger_interaction(int(actor.id)):
-			if not _drain_effects():
-				return true
-			_refresh()
-			return true
-		var bound := false
-		for binding: Dictionary in story.map.info.get("npc_bindings", []):
-			if int(binding.record_index) == int(actor.id):
-				bound = true
-				break
-		if not bound:
-			push_error("NPC %d 没有 NPC 绑定记录；未猜测对话编号。" % int(actor.id))
-			_refresh()
+	return _talk_to_npc(hero, actor)
+
+
+## Field_Basic_mKeyPressed 按面前是否有 NPC 选择交互对象。对话失败不改变本次确认的目标。
+func _talk_to_npc(hero: Dictionary, actor: Dictionary) -> bool:
+	_look_at(hero, actor)
+	_prepare_npc_interaction(actor, hero)
+	if int(story.map.id) == AIRSHIP_MAP_ID and int(actor.id) == Story.DEBUG_NPC_ID:
+		return _open_debug_menu()
+	# 原生 `Field_Basic_mRun` 每帧用 `Object_objNEAR(3, -1, -1, hero.x, hero.y, direction_code, 900)`
+	# 选出「面前最近的 NPC」：朝向上的半平面 + 30 px 半径；`Field_Basic_mKeyPressed` 的 -5
+	# 只对这一个成立，并先 `Object_objLOOK(hero, npc)` 把主角转向 NPC。
+	# 原生 Evt_stdKEY：事件首记录是触发器 4 且定义号匹配时，
+	# 确定键先满足剧情门，不再只播 NPC 的 CHT 组 0。
+	if story.trigger_interaction(int(actor.id)):
+		if not _drain_effects():
 			return false
-		var npc_id := int(actor.id)
-		var source := _npc_dialogue_source(npc_id)
-		if source.is_empty():
-			push_error("NPC %d 的地图节点没有声明 npc_dialogue；未猜测对话编号。" % npc_id)
-			_refresh()
-			return false
-		# `Field_Basic_Chat:13-42`：`Qst_icoGET(npc_id)` 是 2／3／4 时**不读 NPC CHT**，
-		# 改读 `qst/qst%04d.cht`（任务号来自 `Qst_stdQuest`），组号 0／1／2 对应
-		# 可接／进行中／目标达成；读不到才回退到 NPC CHT 轮播组。
-		var group := 0
-		var doc: Variant = null
-		var icon := _quest_icon_code(npc_id, story.event_step())
-		if icon in [2, 3, 4]:
-			var quest_dialogue := _quest_dialogue(npc_id, icon)
-			if not quest_dialogue.is_empty():
-				doc = quest_dialogue.doc
-				source = quest_dialogue.source
-				group = quest_dialogue.group
-		if doc == null:
-			# 原版默认 NPC 对白可以不存在；加载不到时交互直接结束，不伪造对白或改动姿态。
-			if source == "npc/npc%04d.cht" % npc_id and not _assets.has_text(source):
-				_refresh()
-				return true
-			doc = _dialogue_doc(source)
-			# Field_Basic_Chat:29–42 传 -1，Evt_chtFRONT:19–24 用共享计数轮播。
-			if doc is Dictionary and not doc.groups.is_empty():
-				group = _ordinary_dialogue_count % doc.groups.size()
-				_ordinary_dialogue_count += 1
-		var records: Array = _dialogue_records(doc, group)
-		if records.is_empty():
-			push_error("NPC %d 的 CHT 组 %d 缺失或契约不兼容：%s" % [npc_id, group, source])
-			_refresh()
-			return false
-		dialogue = {"ordinary": true, "source": source, "group": group,
-			"npc_id": npc_id, "records": records.duplicate(true)}
-		dialogue_index = 0
-		note = ""
 		_refresh()
 		return true
+	var bound := false
+	for binding: Dictionary in story.map.info.get("npc_bindings", []):
+		if int(binding.record_index) == int(actor.id):
+			bound = true
+			break
+	if not bound:
+		push_error("NPC %d 没有 NPC 绑定记录；未猜测对话编号。" % int(actor.id))
+		_refresh()
+		return false
+	var npc_id := int(actor.id)
+	var source := _npc_dialogue_source(npc_id)
+	if source.is_empty():
+		push_error("NPC %d 的地图节点没有声明 npc_dialogue；未猜测对话编号。" % npc_id)
+		_refresh()
+		return false
+	# `Field_Basic_Chat:13-42`：`Qst_icoGET(npc_id)` 是 2／3／4 时**不读 NPC CHT**，
+	# 改读 `qst/qst%04d.cht`（任务号来自 `Qst_stdQuest`），组号 0／1／2 对应
+	# 可接／进行中／目标达成；读不到才回退到 NPC CHT 轮播组。
+	var group := 0
+	var doc: Variant = null
+	var icon := _quest_icon_code(npc_id, story.event_step())
+	if icon in [2, 3, 4]:
+		var quest_dialogue := _quest_dialogue(npc_id, icon)
+		if not quest_dialogue.is_empty():
+			doc = quest_dialogue.doc
+			source = quest_dialogue.source
+			group = quest_dialogue.group
+	if doc == null:
+		# 原版默认 NPC 对白可以不存在；加载不到时交互直接结束，不伪造对白或改动姿态。
+		if source == "npc/npc%04d.cht" % npc_id and not _assets.has_text(source):
+			_refresh()
+			return true
+		doc = _dialogue_doc(source)
+		# Field_Basic_Chat:29–42 传 -1，Evt_chtFRONT:19–24 用共享计数轮播。
+		if doc is Dictionary and not doc.groups.is_empty():
+			group = _ordinary_dialogue_count % doc.groups.size()
+			_ordinary_dialogue_count += 1
+	var records: Array = _dialogue_records(doc, group)
+	if records.is_empty():
+		push_error("NPC %d 的 CHT 组 %d 缺失或契约不兼容：%s" % [npc_id, group, source])
+		_refresh()
+		return false
+	dialogue = {"ordinary": true, "source": source, "group": group,
+		"npc_id": npc_id, "records": records.duplicate(true)}
+	dialogue_index = 0
 	note = ""
 	_refresh()
-	return false
+	return true
 
 
 func _open_debug_menu() -> bool:
@@ -2605,14 +2591,9 @@ func _open_warp_confirm() -> bool:
 	# Field_Basic_mKeyPressed:88–95 状态 25/26 禁止登船，终章直接落在未知岛不受此限。
 	if _visiting_island:
 		return false
-	if story == null or warp_confirm_view != null or _assets == null or \
-			not _pending_warp.is_empty() or menu_open or book_open or save_open or \
-			service_open() or battle_view != null or world_map_view != null or \
-			not _encounter.is_empty() or not dialogue.is_empty() or not focused:
-		return false
 	# 原生 `Field_Basic_mKeyPressed:88-103` 的 key 48 只按 game mode 与 `map_file_number` 分组判定，
 	# 没有剧情门；37「暂时不可传送」只属于分组 `& 0x14` 那一支。
-	var group := int(story.map.info.get("map_group", -1))
+	var group := int(story.map.info.map_group)
 	if group in WARP_BLOCKED_GROUPS:
 		MessageStack.say_record(Msg.Id.WARP_UNAVAILABLE)
 		return false
@@ -2731,9 +2712,9 @@ func _on_actor_animation_finished(actor_id: int) -> void:
 		# 换图会重建/释放 actor；下一帧 `advance` 开头再执行。
 		_warp_ready = true
 	elif action in [FieldAction.Hero.MINE_ORE, FieldAction.Hero.SHAKE_TREE]:
-		# 采集是「一遍一播 + 显式重播」：每遍末帧算一次，第二遍结束才收回待机并结算。
-		if not _harvest.is_empty() and int(_harvest["action"]) == action:
-			_next_map_harvest_play()
+		# animation_finished 先于 FieldActors.advance 写回帧号，等当前帧的命中判定完成再重播。
+		if not _harvest.is_empty():
+			_harvest["finished"] = true
 		else:
 			_clear_hero_gesture(hero)
 	elif action == FieldAction.Hero.ARRIVE:
@@ -3152,18 +3133,8 @@ func _map_object_state(map_id: int) -> Dictionary:
 ## 只有帧 0／5／10（第 0 组）、152、166、176 会被命中，按帧分派见 `MapItemInteraction`。
 ## 宝箱保留原生三步：`Object_objANI(obj, 177)` → `Field_Box_Set()`（`Map_boxSetExist` +
 ## `Battle_Drop_BOX`）→ `Game_saveSAVE()`。
-func interact_map_object() -> bool:
-	if story == null or menu_open or book_open or save_open or service_open() or world_map_view != null or \
-			not focused or _warp_input_locked() or \
-			battle_view != null or not _encounter.is_empty() or \
-			not dialogue.is_empty() or \
-			not narration.is_empty() or not mastery.is_empty() or \
-			story.running or not story._pending.is_empty() or story.presentation_active():
-		return false
-	var hero := _actor(0)
-	if hero.is_empty():
-		return false
-	var facing: Vector2i = FACING_TILES.get(int(hero.get("lastDirection", FieldAction.Facing.DOWN)), Vector2i.ZERO)
+func _interact_map_object(hero: Dictionary) -> bool:
+	var facing: Vector2i = FACING_TILES.get(int(hero.lastDirection), Vector2i.ZERO)
 	if facing == Vector2i.ZERO:
 		return false
 	# 主角位移是像素级的（actor 的 x/y 是格单位浮点），命中判定也走像素：
@@ -3215,8 +3186,6 @@ func _extinguish_map_object(tile: Vector2i) -> bool:
 ## 每次命中帧（第 6 帧）让物件反应一次；第二遍命中帧才发道具并递减 active_state。
 ## 第一遍的 `same_animation_request_count == 0` 只播反应不发奖，结束回调重播后计数变 1。
 func _start_map_harvest(hero: Dictionary, tile: Vector2i, facing: Vector2i, kind: int, from_action: int) -> bool:
-	if not _harvest.is_empty():
-		return true
 	var action := FieldAction.Hero.SHAKE_TREE
 	if kind == MapItemInteraction.Kind.ORE:
 		action = FieldAction.Hero.MINE_ORE
@@ -3234,22 +3203,14 @@ func _start_map_harvest(hero: Dictionary, tile: Vector2i, facing: Vector2i, kind
 func _tick_map_harvest() -> void:
 	if _harvest.is_empty():
 		return
-	var hero_action := int(_actor(0).get("action", 0))
-	if not MapItemInteraction.harvest_continues(_harvest, hero_action):
-		# 采集动作被顶替（方向键 → 走／跑，见 `MapItemInteraction.harvest_continues`）：
-		# 状态跟着作废，否则 `_start_map_harvest` 会一直拒绝下一次采集
-		# （表现为按 OK 没反应，只有换图才恢复）。
-		_harvest = {}
-		return
-	if bool(_harvest["hit"]):
-		return
-	var hit_frame := MapItemInteraction.SHAKE_HIT_FRAME
-	if int(_harvest.kind) == MapItemInteraction.Kind.ORE:
-		hit_frame = MapItemInteraction.MINE_HIT_FRAME
-	if _actors.hero_frame() < hit_frame:
-		return
-	_harvest["hit"] = true
-	_map_harvest_hit(int(_harvest["play"]) > 0)
+	if not _harvest.hit:
+		var hit_frame := MapItemInteraction.MINE_HIT_FRAME if _harvest.kind == MapItemInteraction.Kind.ORE \
+			else MapItemInteraction.SHAKE_HIT_FRAME
+		if _actors.hero_frame() >= hit_frame:
+			_harvest.hit = true
+			_map_harvest_hit(_harvest.play > 0)
+	if _harvest.erase("finished"):
+		_next_map_harvest_play()
 
 
 ## 一次命中：物件反应；第二遍命中才结算道具与 active_state。
@@ -3283,22 +3244,18 @@ func _map_harvest_hit(second: bool) -> void:
 
 ## 一遍采集动作播完：第一遍结束重播，第二遍结束回待机（奖励已在命中帧结算）。
 func _next_map_harvest_play() -> void:
-	var hero := _actor(0)
-	if hero.is_empty():
-		_harvest = {}
+	if not _harvest.hit:
+		push_error("采集动作 %d 结束前未到达命中帧" % _harvest.action)
 		return
-	# 低帧率把命中帧整帧跳掉时补一次，避免漏发反应与道具。
-	if not bool(_harvest["hit"]):
-		_harvest["hit"] = true
-		_map_harvest_hit(int(_harvest["play"]) > 0)
 	var play := int(_harvest["play"]) + 1
 	if play < MapItemInteraction.HARVEST_SWINGS:
 		_harvest["play"] = play
 		_harvest["hit"] = false
-		_actors.restart_hero_action()
+		if not _actors.restart_hero_action():
+			push_error("采集动作 %d 无法重播" % _harvest.action)
 		return
 	_harvest = {}
-	_clear_hero_gesture(hero)
+	_clear_hero_gesture(_actor(0))
 	_refresh()
 
 
@@ -3564,11 +3521,6 @@ func _persist_state(state: Dictionary, save_location: bool = true) -> int:
 ## 否则 `Game_infoInit(-1, 38)`「现在无法存档」。这道门连同「稳定快照」一起收在
 ## `save_blocked()` 里，拒绝时不进页、只推那条 38。
 func _open_save() -> void:
-	if save_open or service_open() or story == null or not focused or menu_open or book_open or \
-			battle_view != null or world_map_view != null or not _encounter.is_empty() or \
-			not dialogue.is_empty() or not narration.is_empty() or \
-			not mastery.is_empty():
-		return
 	if save_blocked():
 		MessageStack.say_record(Msg.Id.FIELD_SAVE_UNAVAILABLE)
 		return
@@ -3601,27 +3553,14 @@ func _close_save() -> void:
 
 
 func _open_world_map() -> void:
-	if world_map_view != null:
-		_close_world_map()
-		return
-	# 野外任务详情页（`ServicePage.QUEST`）不走这里：它的世界地图是 `Qst_chtKeyPress` 的层 1，
-	# 由 `field/quest_detail` 自己那扇 `menu/world_map` 窗承担（`service_open()` 会挡住本入口）。
-	if story == null or menu_open or save_open or service_open() or battle_view != null or not _encounter.is_empty() or \
-			not dialogue.is_empty() or not focused:
-		return
-	var catalog: Node = get_node_or_null("/root/AssetCatalog")
-	var data: Variant = null
-	if catalog != null and catalog.has_method("load_world_map"):
-		data = catalog.call("load_world_map")
+	var data: Resource = _assets.load_world_map()
 	if data == null:
-		note = "世界地图节点表缺失；未打开世界地图。"
-		_refresh()
 		return
 	world_map_view = WorldMapScene.instantiate()
 	world_map_view.z_index = 250
 	_windows.add_child(world_map_view)
 	world_map_view.close_requested.connect(_close_world_map)
-	if not world_map_view.open(catalog, data, int(story.map.get("id", -1)),
+	if not world_map_view.open(_assets, data, int(story.map.id),
 			story.progress.warpEnabled, story.progress.warpPassed):
 		ContentMount.retire(world_map_view)
 		world_map_view = null
@@ -3651,22 +3590,14 @@ func _free_world_map() -> void:
 ## `knowledge` 留空就显示存档里的获得记录；传自定义表可以只看指定范围
 ## 指定收录范围（调试、剧情演出用），存档本身不变。
 func show_book(knowledge: Dictionary = {}) -> bool:
+	if not can_control_map():
+		return false
 	return _open_book(knowledge)
 
 
 func _open_book(knowledge: Dictionary = {}) -> bool:
-	if book_view != null:
-		return false
-	if story == null or menu_open or book_open or save_open or service_open() or battle_view != null or \
-			world_map_view != null or \
-			not _encounter.is_empty() or not dialogue.is_empty() or not focused:
-		return false
-	var catalog: GameplayData = null
-	if _resources != null:
-		catalog = _resources.call("load_gameplay")
+	var catalog: GameplayData = _resources.load_gameplay()
 	if catalog == null:
-		note = "玩法数值目录缺失；未打开图鉴。"
-		_refresh()
 		return false
 	book_view = BookScene.instantiate()
 	book_view.z_index = 250
@@ -3675,10 +3606,7 @@ func _open_book(knowledge: Dictionary = {}) -> bool:
 	if not book_view.open(_assets, catalog, story.progress, knowledge):
 		ContentMount.retire(book_view)
 		book_view = null
-		note = "图鉴打不开：玩法数值目录缺失。"
-		_refresh()
 		return false
-	book_open = true
 	_clear_walk_input()
 	_refresh()
 	return true
@@ -3689,33 +3617,23 @@ func _close_book() -> void:
 		return
 	ContentMount.retire(book_view)
 	book_view = null
-	book_open = false
 	_restore_field_pause()
 	_refresh()
 
 
 func _open_menu() -> void:
-	if menu_view != null or not _encounter.is_empty() or book_view != null:
+	# 资源入口负责报告具体错误。数据齐备后再切换输入归属或唤醒缓存窗口。
+	var catalog: GameplayData = _resources.load_gameplay()
+	if catalog == null:
 		return
-	var catalog: GameplayData = null
-	if _resources != null:
-		catalog = _resources.call("load_gameplay")
-	var quest: Variant = null
-	if story != null and _resources != null and _resources.has_method("quest_label"):
-		quest = _resources.call("quest_label", story.progress.quest)
-	if not quest is String:
-		quest = "【事件提示资源缺失或尚未接通；未替换任务文本】"
+	var quest: Variant = _resources.quest_label(story.progress.quest)
+	if quest == null:
+		return
 	_activate_menu()
 	menu_view.option_save_blocked = save_blocked()
-	var quest_count := 0
-	if story != null:
-		quest_count = story.main_quest_count()
-	menu_view.bind(story, catalog, quest, quest_count)
+	menu_view.bind(story, catalog, quest, story.main_quest_count())
 	menu_view.show()
-	menu_open = true
 	menu_view.set_touch_key(_touch_key)
-	if catalog == null:
-		push_error("游戏数值目录缺失；菜单没有生成替代数值。")
 	note = ""
 	_refresh()
 
@@ -3769,7 +3687,7 @@ func _menu_touch_key_released(key: int) -> void:
 ## 第 7 组 16 的页面：原生 `Ball_stdUse` 扣道具后 `SetNext(CHARACTER_SELECT_17)`，
 ## 选完回 FIELD；本工程复用初始流派页，只把结果写进 `preferredMastery`。
 func _menu_mastery_change_requested() -> void:
-	if not menu_open or menu_view == null or story == null:
+	if not menu_open:
 		return
 	_close_menu()
 	_mastery_stage = Story.MasteryStage.MASTERY
@@ -3793,7 +3711,6 @@ func _close_menu() -> void:
 		else:
 			ContentMount.retire(menu_view)
 		menu_view = null
-	menu_open = false
 	_restore_field_pause()
 	_sync_actors()
 	_refresh()
@@ -4183,11 +4100,8 @@ func press(key: int) -> void:
 		if _starter_active():
 			# 状态 16 是图鉴页实例：四方向、OK 与 CLR 都在页内按 `Game_Book_Monster_mKeyPressed`
 			# 分派（含确认框的翻项与关框）。
-			var starter_keys := {KEY_ENTER: "Enter", KEY_KP_ENTER: "Enter", KEY_SPACE: "Space",
-				KEY_UP: "ArrowUp", KEY_DOWN: "ArrowDown", KEY_LEFT: "ArrowLeft",
-				KEY_RIGHT: "ArrowRight", KEY_ESCAPE: "Escape", KEY_BACKSPACE: "Escape"}
-			if starter_keys.has(key):
-				_starter_view.handle_key(starter_keys[key])
+			if SERVICE_KEYS.has(key):
+				_starter_view.handle_key(SERVICE_KEYS[key])
 		else:
 			if _mastery_view.handle_key(key):
 				_refresh()
@@ -4201,50 +4115,28 @@ func press(key: int) -> void:
 					submit_mastery()
 		_refresh()
 		return
+	if not SERVICE_KEYS.has(key):
+		return
+	var command: String = SERVICE_KEYS[key]
 	if world_map_view != null:
 		# 原生 Field_MiniMap_mKeyPressed 把按键交给 Map_worldKEY，-16／35 退出；方向键平移。
-		var map_keys := {KEY_ENTER: "Enter", KEY_KP_ENTER: "Enter", KEY_SPACE: "Space",
-			KEY_LEFT: "ArrowLeft", KEY_RIGHT: "ArrowRight", KEY_UP: "ArrowUp",
-			KEY_DOWN: "ArrowDown", KEY_ESCAPE: "Escape", KEY_BACKSPACE: "Escape"}
-		if map_keys.has(key):
-			world_map_view.handle_key(map_keys[key])
+		world_map_view.handle_key(command)
 		return
 	if battle_view != null:
-		var keys := {KEY_ENTER: "Enter", KEY_KP_ENTER: "Enter", KEY_SPACE: "Space",
-			KEY_LEFT: "ArrowLeft", KEY_RIGHT: "ArrowRight", KEY_UP: "ArrowUp",
-			KEY_DOWN: "ArrowDown", KEY_ESCAPE: "Escape", KEY_BACKSPACE: "Escape"}
-		if keys.has(key):
-			battle_view.press(keys[key])
+		battle_view.press(command)
 		return
 	if book_view != null:
-		var book_keys := {KEY_ENTER: "Enter", KEY_KP_ENTER: "Enter", KEY_SPACE: "Space",
-			KEY_LEFT: "ArrowLeft", KEY_RIGHT: "ArrowRight", KEY_UP: "ArrowUp",
-			KEY_DOWN: "ArrowDown", KEY_ESCAPE: "Escape", KEY_BACKSPACE: "Escape"}
-		if book_keys.has(key):
-			book_view.press(book_keys[key])
+		book_view.press(command)
 		return
 	if menu_open:
-		var keys := {KEY_ENTER: "Enter", KEY_KP_ENTER: "Enter", KEY_SPACE: "Space",
-			KEY_LEFT: "ArrowLeft", KEY_RIGHT: "ArrowRight", KEY_UP: "ArrowUp",
-			KEY_DOWN: "ArrowDown", KEY_ESCAPE: "Escape", KEY_BACKSPACE: "Escape"}
-		if keys.has(key):
-			menu_view.press(keys[key])
+		menu_view.press(command)
 	elif not dialogue.is_empty():
 		if key in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
 			confirm_dialogue()
 		elif key in [KEY_ESCAPE, KEY_BACKSPACE]:
 			cancel_dialogue()
-	elif _warp_input_locked():
-		return
-	elif key == KEY_ESCAPE:
-		_open_menu()
-	elif false:
-		return
-	elif key in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
-		_press_field_key(TouchCode.Key.OK)
-	else:
-		if DIRECTION_KEYS.has(key):
-			_begin_walk(DIRECTION_KEYS[key])
+	elif MAP_KEYS.has(key):
+		_press_field_key(MAP_KEYS[key])
 	_refresh()
 
 
@@ -4280,18 +4172,15 @@ func _refresh() -> void:
 	_hero_summary.visible = style != 0
 	_bag_full_hud.visible = style != 0
 	_sync_exp_bonus_hud(style)
-	_minimap.visible = style != 0 and world_map_view == null
+	_minimap.visible = style != 0
 	if style != 0:
 		_hero_summary.present(story.progress.parameter)
 		_minimap.present(story.progress.actors, story.progress.warpEnabled,
 			_world_viewport.canvas_transform.origin + _point(_actor(0)))
 	if style == 0:
 		_clear_walk_input()
-	_chat_view.visible = not menu_open and not book_open and not save_open and not service_open() and \
-		not dialogue.is_empty()
-	if false:
-		_actors.set_dialogue_speaker(-1)
-	elif not dialogue.is_empty():
+	_chat_view.visible = _dialogue_visible()
+	if not dialogue.is_empty():
 		var record: Dictionary = dialogue.records[dialogue_index]
 		_actors.set_dialogue_speaker(int(record.get("portrait_id", 999)))
 		_chat_view.present_record(record, _speaker_name(int(record.get("portrait_id", 999))),

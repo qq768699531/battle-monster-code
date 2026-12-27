@@ -22,7 +22,10 @@ class WarpField:
 	func _refresh() -> void:
 		pass
 
-	func interact_npc() -> bool:
+	func _facing_npc(_hero: Dictionary) -> Dictionary:
+		return {"id": 1}
+
+	func _talk_to_npc(_hero: Dictionary, _actor_data: Dictionary) -> bool:
 		interactions += 1
 		return true
 
@@ -235,7 +238,7 @@ class InputField extends WarpField:
 	func _open_world_map() -> void:
 		maps += 1
 
-	func interact_map_object() -> bool:
+	func _interact_map_object(_hero: Dictionary) -> bool:
 		objects += 1
 		return true
 

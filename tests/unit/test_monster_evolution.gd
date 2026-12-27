@@ -226,7 +226,6 @@ func test_menu_queues_evolution_after_shared_progress_changes() -> void:
 	add_child_autofree(menu)
 	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
 	field.menu_view = menu
-	field.menu_open = true
 	var progress: Dictionary = Story.initial_progress(0, 2)
 	progress.monsters = [{"species": 49, "level": 5, "nativeArguments": [49, 5, 0, -1, 0],
 		"nickname": 0, "hp": 5, "sp": 5, "food": 10, "feel": 998}]

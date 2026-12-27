@@ -17,9 +17,6 @@ class AirshipField:
 
 	var received_keys: Array[int] = []
 
-	func _field_touch_style(_allow_service: bool = false) -> int:
-		return 1
-
 	func _press_field_key(key: int) -> void:
 		received_keys.append(key)
 
@@ -28,6 +25,9 @@ class DialogueField:
 	extends "res://game/field/runtime/field_runtime/field_runtime.gd"
 
 	var actions: Array[String] = []
+
+	func can_control_map() -> bool:
+		return focused and dialogue.is_empty() and not menu_open and battle_view == null
 
 	func confirm_dialogue() -> bool:
 		actions.append("confirm")
@@ -63,8 +63,8 @@ class StickField:
 
 	var hero := {"id": 0, "x": 1.0, "y": 1.0, "direction": 32, "lastDirection": 32, "action": 0}
 
-	func _field_touch_style(_allow_service: bool = false) -> int:
-		return 1
+	func can_control_map() -> bool:
+		return focused and battle_view == null
 
 	func _actor(_id: int) -> Dictionary:
 		return hero
@@ -200,11 +200,9 @@ func test_dialogue_gamepad_confirm_and_cancel_do_not_open_menu() -> void:
 		"START、键盘 ESC 和退格保持原有菜单行为")
 	var menu := MenuReceiver.new()
 	field.menu_view = menu
-	field.menu_open = true
 	button.button_index = JOY_BUTTON_B
 	field.handle_key(button)
 	assert_eq(menu.keys, ["Escape"], "菜单打开时 B 仍然返回")
-	field.menu_open = false
 	field.menu_view = null
 	field.battle_view = menu
 	field.handle_key(button)
