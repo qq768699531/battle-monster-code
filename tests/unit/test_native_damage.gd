@@ -445,14 +445,27 @@ func test_native_passive_revival() -> void:
 
 
 func test_native_item_delay() -> void:
-	var battle := _setup()
-	battle.balls[3].speed = 250
 	var item := {"id": 1000, "detail_slots": [0, 0, 0, 0, 0, 0, 0, 0, 30, 0, 0, 0, 0, 0]}
-	assert_false(battle.use_item(item, 4).consumed)
-	assert_eq(battle.balls[3].speed, 250)
-	battle.balls[4].hp = 1
-	assert_true(battle.use_item(item, 4).consumed)
-	assert_eq(battle.balls[3].speed, 50)
+	for wait in [0, 2]:
+		var battle := _setup()
+		for ball: Dictionary in battle.balls:
+			ball.speed = 0
+		var user: Dictionary = battle.balls[3]
+		user.speed = 250
+		user.ai_target_group = wait
+		user.sp = 3
+		battle.balls[4].speed = 150
+		battle.balls[4].ai_target_group = 2
+		var full := battle.use_item(item, 4)
+		assert_eq([full.consumed, battle.turns, battle.actor, user.speed, Battle.skill_wait_turns(user)],
+			[false, 0, 3, 250, wait], "满血时保留行动和技能间隔")
+		battle.balls[4].hp = 1
+		var healed := battle.use_item(item, 4)
+		assert_eq([healed.consumed, battle.turns, battle.actor, user.speed],
+			[true, 1, 4, 50], "用药占一次行动，重新按速度选人")
+		assert_eq([user.sp, Battle.skill_wait_turns(user), Battle.skill_available(user),
+				Battle.skill_wait_turns(battle.balls[4])],
+			[3, 0 if wait == 0 else 1, wait == 0, 2], "只推进使用者已有的技能间隔")
 
 
 func test_native_item_revival() -> void:

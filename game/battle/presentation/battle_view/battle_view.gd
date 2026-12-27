@@ -400,11 +400,12 @@ func _action_finished() -> void:
 ## 只保留站位会丢掉 ANI 图层内部的整体平移，造成身体与阴影瞬间横跳。
 ## 工程回槽曲线由 `battle_action.tscn` 的半程关键帧定义。
 func _state_25() -> void:
-	if phase == "action" and _action_kind in ["attack", "skill", "guard"]:
+	# ITEM2 与攻击、技能、防御一样，在进入 POSITION 时结算，回位复活检查后再选人。
+	if phase == "action" and _action_kind in ["attack", "skill", "guard", "item"]:
 		battle.finish_deferred_action()
 		_selection_pending = true
 	else:
-		# 毒发等路径直接进入回位，没有攻击或技能的行动收尾。
+		# 毒发等路径直接进入回位，没有待结算的行动。
 		battle.clear_defeated_statuses()
 	_display_balls = battle.presentation_balls()
 	var from := {}
@@ -1033,7 +1034,7 @@ func _use_item() -> void:
 		_set_note("道具数量不足。")
 		_refresh_display()
 		return
-	var response: Dictionary = battle.use_item(selected_item, target)
+	var response: Dictionary = battle.use_item(selected_item, target, true)
 	if not response.get("ok", false):
 		push_error("战斗道具使用失败：%s" % str(response.get("error", "")))
 		process_mode = Node.PROCESS_MODE_DISABLED

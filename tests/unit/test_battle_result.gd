@@ -237,12 +237,12 @@ class FailedActionBattle extends RefCounted:
 
 
 class ItemUseBattle extends RefCounted:
-	func use_item(_item: Dictionary, _target: int) -> Dictionary:
+	func use_item(_item: Dictionary, _target: int, _defer_resolution := false) -> Dictionary:
 		return {"ok": true, "code": 0, "consumed": true}
 
 
 class InvalidItemBattle extends RefCounted:
-	func use_item(_item: Dictionary, _target: int) -> Dictionary:
+	func use_item(_item: Dictionary, _target: int, _defer_resolution := false) -> Dictionary:
 		return {"ok": false, "error": "道具配置无效"}
 
 

@@ -724,6 +724,9 @@ func test_antidote_removes_poison_on_target_confirmation_and_keeps_other_icons()
 	var model := Battle.new([_ball(0), {}, {}], [_ball(49), _ball(62), {}],
 		func(limit: int) -> int: return limit - 1)
 	model.actor = 3
+	model.balls[0].speed = 100
+	model.balls[3].speed = 250
+	model.balls[4].speed = 150
 	model.balls[4].statuses = {28: {"remaining": 3, "stacks": 1, "value": 50},
 		7: {"remaining": -2, "stacks": 1}}
 	var page: Control = BattleScene.instantiate()
@@ -751,6 +754,11 @@ func test_antidote_removes_poison_on_target_confirmation_and_keeps_other_icons()
 	assert_eq([progress.inventory["1008"], model.balls[4].statuses.keys()], [0, [7]])
 	assert_eq([patient.status_icons.get_child_count(), patient.status_icons.get_child(0).is_visible_in_tree()],
 		[1, true], "解除中毒当帧仍保留沉默图标")
+	assert_eq([model.turns, model.actor], [0, 3], "道具效果播放期间仍由使用者行动")
+	await wait_until(func() -> bool: return page.phase == "position", 2.0)
+	assert_eq([model.turns, model.actor], [1, 3], "道具演出结束时结算一回合，回位后再选人")
+	await wait_until(func() -> bool: return page.phase == "command", 2.0)
+	assert_eq([model.turns, model.actor, model.balls[3].speed], [1, 4, 50], "回位后由速度最高的队友行动")
 
 
 func test_item_effects_and_completion_are_driven_by_scene() -> void:
