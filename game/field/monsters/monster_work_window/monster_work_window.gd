@@ -125,11 +125,9 @@ func _select_monster(index: int) -> void:
 	_on_monster_activated(index)
 
 
-## 两页材料表的光标、空格校验和焦点刷新相同；具体相位与选中效果由页面传入。
+## 原生合成、强化的 −5 确认空栏位时按 −16 返回。点击与按键都交给页面处理。
 func _select_work_item(slot: int, active: bool, selection: Callable) -> void:
 	if _closing or is_transitioning() or not active:
-		return
-	if slot >= _items.size():
 		return
 	item_cursor = slot
 	selection.call()
@@ -256,29 +254,23 @@ func _allocated_value(slot: int) -> int:
 	return int(allocated[slot])
 
 
-## `_mKeyPressed` 子状态 2 的换页跨度：`v7 = 6 * ((数量 + 5) / 6)`。
-func _item_span() -> int:
-	return MONSTER_COLUMNS * ((_items.size() + MONSTER_COLUMNS - 1) / MONSTER_COLUMNS)
-
-
 ## 子状态 2 的道具表游标移动（−1／−2 换页 ×6、−3／−4 单格）。
-func _move_item(step: int, _span: int) -> bool:
+func _move_item(step: int) -> bool:
 	%Items/Grid.move_step(step)
 	return true
 
 
 ## 两页共用材料格的键位；选择动作与返回确认状态由各自页面提供。
 func _handle_material_key(key: String, select_action: Callable, back_action: Callable) -> bool:
-	var span := _item_span()
 	match key:
 		"ArrowLeft":
-			return _move_item(-1, span)
+			return _move_item(-1)
 		"ArrowRight":
-			return _move_item(1, span)
+			return _move_item(1)
 		"ArrowUp":
-			return _move_item(-MONSTER_COLUMNS, span)
+			return _move_item(-MONSTER_COLUMNS)
 		"ArrowDown":
-			return _move_item(MONSTER_COLUMNS, span)
+			return _move_item(MONSTER_COLUMNS)
 		"Enter", "Space":
 			select_action.call()
 			return true
@@ -394,10 +386,11 @@ func _monster_slot_capacity() -> int:
 		SaveData.party_order(_story.progress).size())
 
 
-## 道具表上限：袋子容量由全局存档数据决定。
+## Game_Monster_Mix_SetJewel 和 Game_Monster_Enchant_SetJewel：
+## 只按筛出的材料数补齐整行，至少显示一行，空栏位也能确认返回。
 func _item_slot_capacity() -> int:
-	var bag := ItemInventoryRules.bag_of(ItemKind.Kind.CASH_ITEM, 0)
-	return SaveData.item_capacity(_story.progress, bag)
+	var rows := maxi(1, (_items.size() + MONSTER_COLUMNS - 1) / MONSTER_COLUMNS)
+	return rows * MONSTER_COLUMNS
 
 
 ## 精灵表：6 格一页由通用 `slot_grid` 管，空栏位也照画格底。
@@ -419,7 +412,7 @@ func _describe_monster(entry: Variant, index: int) -> Dictionary:
 	}
 
 
-## 道具表：空格同样照画格底；上限由袋容量决定，页/滚动条在 `slot_grid`。
+## 道具表的翻页和滚动条由 `slot_grid` 统一处理。
 func _refresh_item_cells() -> void:
 	var grid := %Items/Grid
 	grid.bind(_items, _item_slot_capacity(), _describe_item)

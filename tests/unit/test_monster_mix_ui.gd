@@ -50,9 +50,9 @@ func test_monster_change_reports_autosave_failure() -> void:
 	stack.free()
 
 
-func _view(count := 3) -> Control:
+func _view(count := 3, first_species := 1) -> Control:
 	var monsters: Array = []
-	for species in range(1, count + 1):
+	for species in range(first_species, first_species + count):
 		monsters.append({"species": species, "level": 2, "brainCurrent": 0,
 			"brainLimit": 99, "nickname": 0,
 			"nativeArguments": [species, 5, 0, -1, 0]})
@@ -305,6 +305,41 @@ func test_selected_stone_shows_center_cell_and_marker() -> void:
 	view._select_stone(0)
 	assert_eq(center.frame_view.texture, SlotFilled, "取消合成石后恢复普通空栏位")
 	assert_false(bool(material.get_shader_parameter("grade_enabled")), "空栏位不保留道具品级边框")
+
+
+func test_lucky_stone_touch_returns_to_confirm_and_applies_once() -> void:
+	var view := _view(2, 53)
+	for key in ["Enter", "ArrowRight", "Enter"]:
+		view.handle_key(key)
+	var viewport := view.get_viewport()
+	_tap_footer(view.window, view.window.FooterSlot.MIDDLE, true)
+	_tap_point(viewport, view.item_button.get_global_rect().get_center(), true)
+	# Game_Monster_Mix_Draw 的合成石表从 (97, 46) 起，格距 32。点当前格选石，再确认空栏位。
+	_tap_point(viewport, Vector2(112, 61), true)
+	assert_eq(view.stone_index, 4, "第一格可选中「幸运的宝石」")
+	_tap_point(viewport, Vector2(144, 61), true)
+	_tap_point(viewport, Vector2(144, 61), true)
+	assert_eq(view.sub_state, view.Phase.CONFIRM, "确认空栏位应保留选石并返回合成确认页")
+	# 品级 2 基础概率 40%，选石后 68%，掷出 67 必须成功。
+	view.random_roll = func() -> int: return 67
+	_tap_point(viewport, view.run_button.get_global_rect().get_center(), true)
+	view.run_player.advance(view.run_player.get_animation(&"run").length)
+	assert_eq([view.sub_state, view._story.progress.inventory], [view.Phase.SUCCEEDED, {"7004": 1}])
+
+
+func test_lucky_stone_stays_on_only_page_and_is_spent_on_failure() -> void:
+	var view := _view(2, 53)
+	view._story.progress.inventory = {"7005": 1, "7004": 1, "7003": 1}
+	for key in ["Enter", "ArrowRight", "Enter", "Space", "Enter", "ArrowDown", "Enter", "Escape"]:
+		view.handle_key(key)
+	assert_eq(view.stone_index, 4, "两种合成石只占一页，向下翻页仍停在幸运的宝石上")
+	# 同一对亲代掷出 68 应失败，结算仍消耗最后一颗幸运的宝石。
+	view.random_roll = func() -> int: return 68
+	view.handle_key("ArrowDown")
+	view.handle_key("Enter")
+	view.run_player.advance(view.run_player.get_animation(&"run").length)
+	assert_eq(view.sub_state, view.Phase.FAILED)
+	assert_eq(view._story.progress.inventory, {"7005": 1, "7003": 1})
 
 
 func test_confirmation_footer_routes_accept_and_back() -> void:
