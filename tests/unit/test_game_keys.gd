@@ -423,6 +423,8 @@ func test_gamepad_hints_toggle_and_slide_only_for_gamepad() -> void:
 	assert_eq(bar.position.y, 0.0)
 	assert_eq(hints.get_node("Bar/Label").text, "A:确认 B:返回  VIEW:提示")
 	var label: Label = hints.get_node("Bar/Label")
+	assert_eq(label.texture_filter, CanvasItem.TEXTURE_FILTER_PARENT_NODE,
+		"手柄提示文字应跟随画面设置切换鲜明和柔和")
 	var hint := "方向:移动 START:菜单 A:交互 X:飞艇 Y:图鉴 LB:存档 RB:地图  VIEW:提示"
 	var width := label.get_theme_font("font").get_string_size(hint,
 		HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
