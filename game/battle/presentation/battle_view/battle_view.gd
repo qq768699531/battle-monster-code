@@ -497,7 +497,7 @@ func _exit_tree() -> void:
 	_action.stop()
 
 
-## 回合开始由场景播放器驱动友方后移；敌方仍沿用既有的指令帧定位。
+## 回合开始由场景播放器驱动行动方后移。
 func _process(_delta: float) -> void:
 	if not _started or _closed or battle == null:
 		return
@@ -585,11 +585,11 @@ func _next() -> void:
 	_action.reset_poses(battle.balls)
 	_display_balls = battle.presentation_balls()
 	_clear_buttons()
-	if battle.result == null and int(battle.actor) >= 3 and _turn_steps == 0:
-		var targets: Dictionary = $Field.scene_motion_targets(_display_balls, 3)
+	if battle.result == null and int(battle.actor) >= 0 and _turn_steps == 0:
+		var targets: Dictionary = $Field.scene_motion_targets(_display_balls)
 		# Battle_Character_mRun 跳过动作 13。回位仍须绑定所有存活对象。
 		for slot: int in targets.keys():
-			if StatusEffect.uses_control_pose(_display_balls[slot].statuses):
+			if (slot < 3) != (battle.actor < 3) or StatusEffect.uses_control_pose(_display_balls[slot].statuses):
 				targets.erase(slot)
 		$Field.set_scene_motion_targets(targets)
 		$Actions.bind_retreat(targets, int(battle.actor))
@@ -1722,7 +1722,7 @@ func _camera_focus(seat_actor: int) -> Vector2:
 ## POISON→MENU。它和「指令窗口图标出现」是同一时刻开始的，所以直接跟指令图标的 `action_000`
 ## （7 帧 / 0.35 秒）同步，保证「其他己方怪物后移」与「选项按钮出现」同步。
 ## 同一回合里只增不减（取消目标选择会重播图标动画，但原生 CHARACTER 一回合只跑一次）。
-## 友方后移由指令场景的位置轨直接驱动；计数继续为敌方定位及行动时的固定偏移提供数据。
+## 双方后移共用指令场景的位置轨，计数保留行动时的固定偏移。
 func _run_counter() -> float:
 	if phase == "command":
 		var player: AnimationPlayer = $Actions/Commands/Art/AnimationPlayer

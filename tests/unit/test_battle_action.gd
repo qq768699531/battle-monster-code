@@ -274,6 +274,31 @@ func test_controlled_companion_stays_in_place_during_command_retreat() -> void:
 		"Battle_Character_mRun 不移动处于控制姿态的队友")
 
 
+func test_enemy_turn_retreats_left_without_turning_or_moving_party() -> void:
+	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
+	var enemy: Dictionary = Battle.make_ball(catalog, [13, 41, -1, 0, 0, 0, 0, 0, -1, -1], 0)
+	var party: Dictionary = Battle.make_ball(catalog, [35, 41, -1, 0, 0, 1, 0, 0, -1, -1], 1)
+	var battle = Battle.new([enemy, {}, enemy.duplicate(true)], [party, {}, {}], func(_limit: int) -> int: return 0)
+	var view: Control = BattleScene.instantiate()
+	add_child_autofree(view)
+	assert_true(view.start(battle, null, AssetCatalog))
+	battle.actor = 2
+	view._turn_steps = 0
+	view._next()
+	var player: AnimationPlayer = view.get_node("Actions").fade_player
+	var field: Control = view.get_node("Field")
+	player.advance(STEP * 0.5)
+	view._process(0.0)
+	assert_almost_eq(field.actor_shift(0).x, -2.5, 0.001)
+	assert_almost_eq(field.actor_shift(2).x, -0.5, 0.001)
+	assert_eq(field.actor_shift(3).x, 0.0)
+	assert_eq(view._display_balls[2].direction, 0)
+	assert_eq(view._display_balls[3].direction, 1)
+	player.advance(STEP * 4.5)
+	assert_almost_eq(field.actor_shift(0).x, -25.0, 0.001)
+	assert_almost_eq(field.actor_shift(2).x, -5.0, 0.001)
+
+
 func test_party_turn_binds_retreat_without_field_overwriting_it() -> void:
 	var catalog: GameplayData = AssetCatalog.load_gameplay_catalog()
 	var enemy: Dictionary = Battle.make_ball(catalog, [13, 41, -1, 0, 0, 0, 0, 0, -1, -1], 0)

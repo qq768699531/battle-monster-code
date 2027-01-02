@@ -46,16 +46,16 @@ func clear() -> void:
 ## 将场景中的后退关键帧绑定到本回合的对象，和指令轮盘同时开始。
 func bind_retreat(targets: Dictionary, actor: int) -> void:
 	var clip := fade_player.get_animation(&"retreat")
+	var first := 0 if actor < 3 else 3
+	var sign_x := -1.0 if first == 0 else 1.0
 	for track in clip.get_track_count():
-		var index := track + 3
+		var index := track + first
 		clip.track_set_enabled(track, targets.has(index))
 		if not targets.has(index):
 			continue
 		var target: Control = targets[index]
 		clip.track_set_path(track, NodePath("%s:motion_offset" % get_path_to(target)))
-		var distance := 5.0
-		if index == actor:
-			distance = 1.0
+		var distance := sign_x * (1.0 if index == actor else 5.0)
 		for key in clip.track_get_key_count(track):
 			clip.track_set_key_value(track, key,
 				Vector2(float(_retreat_template.track_get_key_value(track, key)) * distance, 0.0))
